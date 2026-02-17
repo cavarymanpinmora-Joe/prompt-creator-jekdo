@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Prompt Creator</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Import Map for Gemini SDK -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/generative-ai": "https://esm.run/@google/generative-ai"
+        }
+      }
+    </script>
+</head>
+
+<body>
+    <div class="background-globes">
+        <div class="globe globe-1"></div>
+        <div class="globe globe-2"></div>
+        <div class="globe globe-3"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <!-- Top Toolbar (Links & Status) -->
+        <div class="top-bar">
+            <!-- API Status (Left) -->
+            <div class="api-status" id="apiStatusIndicator">
+                <span class="status-dot"></span>
+                <span class="status-text">Key</span>
+            </div>
+
+            <!-- External Links (Right) -->
+            <div class="external-links">
+                <a href="https://labs.google/fx/tools/flow" target="_blank" class="link-btn small"><i
+                        class="fa-solid fa-image"></i> Image Gen</a>
+                <a href="https://grok.com/imagine" target="_blank" class="link-btn small"><i
+                        class="fa-solid fa-video"></i> Video Gen</a>
+            </div>
+        </div>
+
+        <!-- Clean Header -->
+        <header class="app-header-clean">
+            <h1>Prompt Creator <span class="highlight">by Jekdo</span></h1>
+            <p>สร้าง Prompt แฟชั่นระดับมืออาชีพ สำหรับ TikTok</p>
+        </header>
+
+        <!-- Main Content -->
+        <main>
+            <!-- Settings Section -->
+            <section class="glass-panel settings-panel">
+                <div class="panel-header" onclick="toggleSettings()">
+                    <h2><i class="fa-solid fa-sliders"></i> การตั้งค่า (Settings)</h2>
+                    <i class="fa-solid fa-chevron-down" id="settingsToggleIcon"></i>
+                </div>
+                <div class="panel-content" id="settingsContent" style="display: none;">
+                    <div class="input-group">
+                        <label for="apiKey">Gemini API Key</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="apiKey" placeholder="วาง API Key ของคุณที่นี่ (AI Studio)">
+                            <button id="toggleApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
+                        </div>
+                        <small>Key จะถูกบันทึกในเครื่องของคุณเท่านั้น (Local Storage)</small>
+                    </div>
+                    <div class="input-group">
+                        <label for="modelSelect">เลือกโมเดล (Model)</label>
+                        <select id="modelSelect">
+                            <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Default)</option>
+                            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Unlimited)</option>
+                            <option value="gemini-2.0-flash">Gemini 2 Flash (Unlimited)</option>
+                        </select>
+                    </div>
+                    <button id="saveSettingsBtn" class="btn-primary">บันทึกการตั้งค่า</button>
+                </div>
+            </section>
+
+            <!-- Upload Section -->
+            <section class="upload-grid">
+                <!-- Product Image -->
+                <div class="upload-card glass-panel">
+                    <div class="card-header">
+                        <i class="fa-solid fa-shirt"></i>
+                        <h3>รูปสินค้า (Product)</h3>
+                    </div>
+                    <div class="drop-zone" id="dropZoneProduct">
+                        <input type="file" id="fileInputProduct" accept="image/*" hidden>
+                        <div class="upload-placeholder" id="placeholderProduct">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
+                        </div>
+                        <img id="previewProduct" class="preview-img" hidden>
+                        <button class="remove-btn" id="removeProduct" hidden><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+
+                <!-- Model Image -->
+                <div class="upload-card glass-panel">
+                    <div class="card-header">
+                        <i class="fa-solid fa-user-astronaut"></i>
+                        <h3>รูปนางแบบ (Model)</h3>
+                    </div>
+                    <div class="drop-zone" id="dropZoneModel">
+                        <input type="file" id="fileInputModel" accept="image/*" hidden>
+                        <div class="upload-placeholder" id="placeholderModel">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
+                        </div>
+                        <img id="previewModel" class="preview-img" hidden>
+                        <button class="remove-btn" id="removeModel" hidden><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Persona Section -->
+            <section class="glass-panel persona-panel">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-robot"></i> บทบาท AI (AI Persona)</h2>
+                </div>
+                <div class="panel-content">
+                    <div class="input-group">
+                        <label for="personaSelect">เลือกบทบาท (AI Persona)</label>
+                        <div class="persona-controls" style="display: flex; gap: 0.5rem;">
+                            <select id="personaSelect" style="flex: 1;">
+                                <option value="">-- เลือกบทบาท (Select Role) --</option>
+                            </select>
+                            <button id="addPersonaBtn" class="btn-icon primary" title="เพิ่มบทบาทใหม่"><i
+                                    class="fa-solid fa-plus"></i></button>
+                            <button id="editPersonaBtn" class="btn-icon secondary" title="แก้ไขบทบาท"><i
+                                    class="fa-solid fa-pen"></i></button>
+                            <button id="deletePersonaBtn" class="btn-icon danger" title="ลบบทบาท"><i
+                                    class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                    <!-- Hidden input to store current persona content for generation -->
+                    <input type="hidden" id="personaInput">
+                </div>
+            </section>
+
+            <!-- Context Inputs Section -->
+            <section class="glass-panel context-panel">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-list-check"></i> รายละเอียดเพิ่มเติม (Context Details)</h2>
+                </div>
+                <div class="panel-content">
+                    <div class="input-group">
+                        <label for="productContext">1. ชื่อสินค้า / รายละเอียดสินค้า (Product Details)</label>
+                        <textarea id="productContext"
+                            placeholder="เช่น: เสื้อยืด Oversize สีดำ สกรีนลายกราฟิกแนว Street..."></textarea>
+                    </div>
+                    <div class="input-group">
+                        <label for="sceneContext">2. สถานที่ / บรรยากาศ (Scene & Vibe)</label>
+                        <textarea id="sceneContext"
+                            placeholder="เช่น: ถ่ายในคาเฟ่แสงธรรมชาติ, บรรยากาศอบอุ่น, หรือ Rooftop ตอนกลางคืน..."></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Action Section -->
+            <div class="action-container">
+                <button id="generateBtn" class="btn-generate">
+                    <i class="fa-solid fa-bolt"></i> สร้าง Prompt (Generate)
+                </button>
+            </div>
+
+            <!-- Result Section -->
+            <section class="results-container" id="resultsSection" hidden>
+                <!-- Image Prompt -->
+                <div class="result-card glass-panel">
+                    <div class="card-header">
+                        <i class="fa-solid fa-image"></i>
+                        <h3>Image Prompt</h3>
+                        <button class="copy-btn" onclick="copyToClipboard('resultImage')"><i
+                                class="fa-regular fa-copy"></i> Copy</button>
+                    </div>
+                    <div class="result-content" id="resultImage">Waiting for generation...</div>
+                </div>
+
+                <!-- Video Prompt 1: Walking -->
+                <div class="result-card glass-panel video-compact">
+                    <div class="card-header-compact">
+                        <div class="header-title">
+                            <i class="fa-solid fa-video"></i>
+                            <h3>Video Prompt 1: เดิน (Walking)</h3>
+                        </div>
+                        <button class="copy-btn-large" onclick="copyToClipboard('resultVideoWalk')"><i
+                                class="fa-regular fa-copy"></i> COPY PROMPT</button>
+                    </div>
+                    <!-- Hidden Textarea for Copy Function -->
+                    <textarea id="resultVideoWalk" hidden></textarea>
+                </div>
+
+                <!-- Video Prompt 2: Zoom -->
+                <div class="result-card glass-panel video-compact">
+                    <div class="card-header-compact">
+                        <div class="header-title">
+                            <i class="fa-solid fa-video"></i>
+                            <h3>Video Prompt 2: ซูม (Zoom)</h3>
+                        </div>
+                        <button class="copy-btn-large" onclick="copyToClipboard('resultVideoZoom')"><i
+                                class="fa-regular fa-copy"></i> COPY PROMPT</button>
+                    </div>
+                    <!-- Hidden Textarea for Copy Function -->
+                    <textarea id="resultVideoZoom" hidden></textarea>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast">Message</div>
+
+    <!-- Add Persona Modal -->
+    <div id="personaModal" class="modal">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h2>สร้างบทบาทใหม่ (New Persona)</h2>
+                <span id="closeModal" class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label>ชื่อบทบาท (Persona Name)</label>
+                    <input type="text" id="modalPersonaName"
+                        placeholder="เช่น: Fashion Specialist, Cinematic Portrait...">
+                </div>
+                <div class="input-group">
+                    <label>คำสั่งบทบาท (Role Description)</label>
+                    <textarea id="modalPersonaContent" placeholder="ใส่ Prompt ยาวๆ ได้เต็มที่ที่นี่..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="resetDefaultBtn" class="btn-danger" style="display: none; margin-right: auto;">Reset to
+                    Default</button>
+                <button id="cancelPersonaBtn" class="btn-secondary">ยกเลิก</button>
+                <button id="saveModalPersonaBtn" class="btn-primary">บันทึก (Save)</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="main.js"></script>
+</body>
+
+</html>
