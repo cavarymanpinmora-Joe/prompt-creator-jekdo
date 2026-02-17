@@ -179,6 +179,16 @@ body {
     transition: all 0.3s ease;
 }
 
+.settings-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 0.5rem;
+}
+
+.settings-actions button {
+    flex: 1;
+}
+
 /* Inputs */
 .input-group {
     display: flex;

@@ -526,6 +526,18 @@ function setupSettingsEvents() {
             showToast("กรุณาใส่ API Key", "error");
         }
     });
+
+    // Clear API Key (Logout)
+    els.clearApiKeyBtn.addEventListener('click', () => {
+        if (confirm("ยืนยันการถอด API Key ออกจากเครื่องนี้? (คุณจะต้องระบุใหม่เมื่อกลับมาใช้งาน)")) {
+            localStorage.removeItem("gemini_api_key");
+            state.apiKey = "";
+            els.apiKeyInput.value = "";
+            updateApiStatus(false);
+            showToast("ถอด API Key เรียบร้อยแล้ว", "info");
+            toggleSettings(); // Close
+        }
+    });
 }
 
 function toggleSettings() {
