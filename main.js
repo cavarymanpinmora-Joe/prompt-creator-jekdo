@@ -1,5 +1,3 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
-
 // --- Constants ---
 const MASTER_ROLE = `
 # MASTER ROLE: AI Fashion Image Prompt Director (Sales-Optimized / Identity-Locked System)
@@ -195,39 +193,35 @@ Vibe:
 `;
 
 // --- SYSTEM VIDEO PROMPTS (สูตรลับ Video Prompt) ---
-// วิธีแก้ไข: แก้ไขข้อความในเครื่องหมาย ` ` (Backticks) ได้เลยครับ
-
-// 1. มุมกล้องแบบเดิน (Walking)
 const VIDEO_PROMPT_WALK = `
 {
   "product_detected": "top",
   "selected_case": "tiktok_seller_conversion_no_touch",
   "movement_style": "slow natural vlog walk (continuous motion, no spin / no touch / identity-safe head turn)",
-  "video_prompt": "Use the same female model exactly as shown in Reference Image 1. Face, hairstyle, facial structure, skin tone, expression style, and hair accessories must match Reference Image 1 exactly. Use the background exactly as shown in Reference Image 1 without modification. The model is wearing the outfit exactly as shown in Reference Image 1.\\n\\nFraming: chest-up vertical 9:16 composition. Eye-level stabilized commercial tracking shot.\\n\\nScene action: The model performs a slow, natural TikTok-style continuous stroll toward the camera. Movement remains fluid from start to finish with no full stop and no static posing. She takes small relaxed steps forward while maintaining consistent rhythm. Arms swing naturally. Hands remain relaxed at her sides with loose fingers, never touching, holding, adjusting, or interacting with the outfit. No pocket posing. No fabric contact.\\n\\nCamera movement: dynamic lateral tracking pan with controlled parallax. The camera glides smoothly from left to right while simultaneously matching the model’s forward walking speed. The model remains perfectly centered in frame at all times, acting as the stable focal point. The outfit stays locked in the middle of the composition.\\n\\nParallax effect: background shifts visibly from left to right while the subject stays centered and stable, creating depth and premium fashion advertisement energy. No orbit. No circular movement. No arc spin. No vertical tilt. No zoom. Strict horizontal lateral glide only.\\n\\nMid-sequence, she performs a subtle micro weight shift while still walking, maintaining uninterrupted motion. Head movement is identity-safe: a gentle turn within 30–45 degrees maximum while walking, both eyes visible at all times. She reconnects eye contact naturally without stopping. No extreme angles. No spinning. No back view. No side-profile longer than one second.\\n\\nFabric selling through motion only: consistent walking bounce, subtle airflow response, slight rhythmic movement from step cadence. The structure, fit, and flow of the outfit are revealed purely through uninterrupted natural motion.\\n\\nEnding: lateral camera motion gradually softens but never fully stops. The model continues gentle forward motion until cut. No freeze. No static frame. No exit frame.\\n\\nMicro realism boost: subtle breathing movement in shoulders and chest, natural blink timing, gentle hair drift with motion, slight imperfect human rhythm in steps, smooth cinematic glide with minimal organic stabilization.",
+  "video_prompt": "Use the same female model exactly as shown in Reference Image 1. Face, hairstyle, facial structure, skin tone, expression style, and hair accessories must match Reference Image 1 exactly. Use the background exactly as shown in Reference Image 1 without modification. The model is wearing the outfit exactly as shown in Reference Image 1.\\n\\nFraming: chest-up vertical 9:16 composition. Eye-level stabilized commercial tracking shot.\\n\\nLighting control: consistent soft frontal key light locked to the subject’s face at all times. The face must remain evenly illuminated throughout the entire clip regardless of camera pan. No harsh shadows under eyes. No dark patches across cheeks. Skin tone must appear bright, clean, and naturally radiant. Balanced exposure on face with soft highlight retention and smooth shadow roll-off. Background exposure remains natural and slightly softer than subject priority.\\n\\nScene action: The model performs a slow, natural TikTok-style continuous stroll toward the camera. Movement remains fluid from start to finish with no full stop and no static posing. She takes small relaxed steps forward while maintaining consistent rhythm. Arms swing naturally. Hands remain relaxed at her sides with loose fingers, never touching, holding, adjusting, or interacting with the outfit. No pocket posing. No fabric contact.\\n\\nCamera movement: dynamic lateral tracking pan with controlled parallax. The camera glides smoothly from left to right while simultaneously matching the model’s forward walking speed. The model remains perfectly centered in frame at all times, acting as the stable focal point. The outfit stays locked in the middle of the composition.\\n\\nParallax effect: background shifts visibly from left to right while the subject stays centered and stable, creating depth and premium fashion advertisement energy. No orbit. No circular movement. No arc spin. No vertical tilt. No zoom. Strict horizontal lateral glide only.\\n\\nMid-sequence, she performs a subtle micro weight shift while still walking, maintaining uninterrupted motion. Head movement is identity-safe: a gentle turn within 30–45 degrees maximum while walking, both eyes visible at all times. She reconnects eye contact naturally without stopping. No extreme angles. No spinning. No back view. No side-profile longer than one second.\\n\\nFabric selling through motion only: consistent walking bounce, subtle airflow response, slight rhythmic movement from step cadence. The structure, fit, and flow of the outfit are revealed purely through uninterrupted natural motion.\\n\\nEnding: lateral camera motion gradually softens but never fully stops. The model continues gentle forward motion until cut. No freeze. No static frame. No exit frame.\\n\\nMicro realism boost: subtle breathing movement in shoulders and chest, natural blink timing, gentle hair drift with motion, slight imperfect human rhythm in steps, smooth cinematic glide with minimal organic stabilization.",
   "audio_enabled": false,
   "audio_prompt": "silent",
-  "audio_negative_prompt": "spinning, twirling, back-view, side-profile, touching outfit, adjusting clothes, speaking, music, morphing, orbit camera, circular camera movement, zooming",
+  "audio_negative_prompt": "spinning, twirling, back-view, side-profile, touching outfit, adjusting clothes, speaking, music, morphing, orbit camera, circular camera movement, zooming, harsh shadows on face, underexposed face",
   "consistency_mode": "strict_character_lock_high_fidelity",
   "camera_movement": "cinematic_lateral_tracking_pan_locked_center",
-  "style_raw": "natural lighting, premium fashion advertisement energy, realistic human movement, strong parallax depth",
+  "style_raw": "natural lighting with locked frontal key light, bright clean skin tone, soft diffused highlights, premium fashion advertisement energy, realistic human movement, strong parallax depth",
   "aspect_ratio": "9:16"
 }
 `;
 
-// 2. มุมกล้องซูมสินค้า (Zoom)
 const VIDEO_PROMPT_ZOOM = `
 {
   "product_detected": "top_or_two_piece_set",
-  "selected_case": "street_lookbook_natural_pose_master",
-  "movement_style": "short walk then relaxed street lookbook stance",
+  "selected_case": "hard_product_lock_natural_lifestyle_master",
+  "movement_style": "short walk then natural relaxed stance",
   "video_duration": "6 seconds",
-  "video_prompt": "Use the same female model and outfit exactly as shown in Reference Image 1. Background must remain exactly the same as the reference image. Do not modify environment, lighting style, or location context.\\n\\nSEQUENCE STRUCTURE (6 seconds total):\\n0.0–1.0s: The model takes one natural step forward and slows into a relaxed stop.\\n\\nShe transitions into a relaxed street lookbook stance inspired by casual Korean street fashion photography.\\n\\nPOSE STRUCTURE (important):\\nWeight must clearly shift to one leg.\\nThe other leg remains relaxed with a slight bend.\\nSubtle body angle (5–15 degrees) instead of standing straight.\\nShoulders relaxed and slightly uneven.\\nNo symmetrical straight posture.\\n\\nAPPROVED STREET LOOKBOOK VARIATIONS:\\n- One hand resting lightly on hip with relaxed elbow\\n- One hand brushing hair casually\\n- One arm loosely folded while the other touches face lightly\\n- Soft cross-leg stance with slight hip drop\\n- One hand lightly touching waist or side seam (no pulling)\\n- One arm relaxed while torso leans slightly\\n\\nHands may lightly touch garment surface but must not lift, pull upward, stretch, or grip hem.\\n\\nThe stance should resemble a candid street fashion photo, not a runway pose and not a stiff model pose.\\n\\nCAMERA CHOREOGRAPHY:\\n1.0–2.5s: Strong but natural close-in toward upper torso fabric to reveal visible weave texture and stitching detail.\\n2.5–3.5s: Smooth vertical pan downward from chest level to waist level only.\\n3.5–6.0s: Smooth gradual pull-back revealing upper body and face framing.\\n\\nFraming must not go below waist level during downward phase.\\n\\nBody language must include subtle breathing and micro balance adjustments. Slight imperfection in stance is required to avoid stiffness.\\n\\nStrict restrictions:\\nNo lifting hem. No pulling fabric upward. No exaggerated fashion pose. No straight symmetrical stance. No runway energy. No spinning. No freeze stiffness.\\n\\nMicro realism boost: visible textile weave clarity, natural fabric micro-folds, relaxed hip shift, slight handheld drift, organic posture variation.",
+  "video_prompt": "STRICT PRODUCT LOCK:\\nThe outfit must remain 100% identical to Reference Image 1.\\nNo redesign.\\nNo reinterpretation.\\nNo modification of garment structure.\\nNo change in fit, length, waistline, stitching, fabric pattern, sleeve length, shorts cut, waistband structure, or silhouette.\\nThe exact same garment proportions and construction must be preserved.\\nDo not add elastic waist if not present.\\nDo not tighten or loosen fit.\\nDo not alter print scale or placement.\\nThe system must animate the existing garment only and must not generate a new garment version.\\nPixel-level consistency with Reference Image 1 is required.\\n\\nSCENE LOCK:\\nBackground must remain exactly the same as the reference image.\\nDo not modify environment, lighting direction, time of day, or location context.\\n\\nSEQUENCE STRUCTURE (6 seconds total):\\n0.0–1.0s: The model takes one natural step forward and gradually slows down.\\nShe transitions into a relaxed stance without abrupt stopping.\\n\\nNATURAL LIFESTYLE BODY BEHAVIOR:\\nShe is not posing for a photoshoot.\\nShe is simply standing casually as if someone nearby is filming her naturally.\\n\\nBefore settling, she makes a small natural balance adjustment.\\nWeight shifts subtly and unconsciously, not exaggerated.\\nShoulders must not be perfectly level.\\nKnees relaxed.\\nHips neutral without intentional emphasis.\\n\\nArms must not be locked.\\nIf one hand is in a pocket, the other arm remains relaxed and loose.\\nIf she touches her hair, it must feel like a real small adjustment, not a styled pose.\\n\\nAvoid symmetrical straight posture.\\nAvoid dramatic fashion stance.\\nAvoid runway energy.\\n\\nAllow micro-transitions:\\nsubtle breathing movement,\\ntiny posture correction,\\nslight imperfect timing before settling,\\nnatural eye movement with brief soft glance.\\n\\nShe must feel alive and present, not frozen.\\n\\nCAMERA CHOREOGRAPHY:\\n1.0–2.5s: Natural close-in toward upper torso fabric to reveal visible weave texture and stitching detail. Not aggressive macro.\\n2.5–3.5s: Smooth vertical pan downward from chest level to waist level only.\\n3.5–6.0s: Smooth gradual pull-back revealing upper body and face framing.\\n\\nFraming must not go below waist level during downward phase.\\n\\nStrict restrictions:\\nNo garment redesign.\\nNo waistband modification.\\nNo silhouette alteration.\\nNo lifting hem.\\nNo pulling fabric upward.\\nNo exaggerated pose.\\nNo stiff frozen posture.\\nNo spinning.\\n\\nMicro realism boost:\\nvisible textile weave clarity,\\nnatural fabric micro-folds,\\nsubtle breathing movement,\\nslight handheld camera drift like casual smartphone filming,\\nrelaxed human posture dynamics.",
   "audio_enabled": false,
   "audio_prompt": "silent",
-  "audio_negative_prompt": "lifting hem, pulling fabric upward, exaggerated pose, dramatic runway stance, symmetrical stiff posture, below waist framing during downward phase, spinning, morphing",
+  "audio_negative_prompt": "garment redesign, altered waistband, modified silhouette, fabric pattern change, elastic waist modification, lifting hem, pulling fabric upward, exaggerated pose, runway stance, stiff posture, below waist framing during downward phase, spinning, morphing",
   "consistency_mode": "strict_character_lock_high_fidelity",
   "camera_movement": "close_in_then_pan_to_waist_then_pullback",
-  "style_raw": "natural street lookbook realism",
+  "style_raw": "natural lifestyle realism with hard product lock",
   "aspect_ratio": "9:16"
 }
 `;
@@ -235,52 +229,42 @@ const VIDEO_PROMPT_ZOOM = `
 // --- State Management ---
 let state = {
     apiKey: localStorage.getItem("gemini_api_key") || "",
-    modelName: "gemini-2.5-flash", // Default model
-    productImage: null, // { file, base64, mimeType }
-    modelImage: null,    // { file, base64, mimeType }
+    modelName: "gemini-2.5-flash",
+    productImage: null,
+    modelImage: null,
     personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}")
 };
 
 // --- DOM Elements ---
 const els = {
-    // Settings
-    settingsPanel: document.querySelector('.settings-panel'), // logic handled by toggle
-    settingsContent: document.getElementById('settingsContent'),
-    settingsToggleIcon: document.getElementById('settingsToggleIcon'),
+    settingsBtn: document.getElementById('settingsBtn'),
+    settingsModal: document.getElementById('settingsModal'),
+    closeSettingsModal: document.getElementById('closeSettingsModal'),
     apiKeyInput: document.getElementById('apiKey'),
     toggleApiKeyBtn: document.getElementById('toggleApiKey'),
     modelSelect: document.getElementById('modelSelect'),
     saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+    clearApiKeyBtn: document.getElementById('clearApiKeyBtn'),
     apiStatusIndicator: document.getElementById('apiStatusIndicator'),
-
-    // Upload - Product
     dropZoneProduct: document.getElementById('dropZoneProduct'),
     fileInputProduct: document.getElementById('fileInputProduct'),
+    urlInputProduct: document.getElementById('urlInputProduct'),
     previewProduct: document.getElementById('previewProduct'),
     placeholderProduct: document.getElementById('placeholderProduct'),
     removeProduct: document.getElementById('removeProduct'),
-
-    // Upload - Model
     dropZoneModel: document.getElementById('dropZoneModel'),
     fileInputModel: document.getElementById('fileInputModel'),
+    urlInputModel: document.getElementById('urlInputModel'),
     previewModel: document.getElementById('previewModel'),
     placeholderModel: document.getElementById('placeholderModel'),
     removeModel: document.getElementById('removeModel'),
-
-    // Persona
     personaSelect: document.getElementById('personaSelect'),
     addPersonaBtn: document.getElementById('addPersonaBtn'),
     editPersonaBtn: document.getElementById('editPersonaBtn'),
     deletePersonaBtn: document.getElementById('deletePersonaBtn'),
-
-    // Context Inputs
     productContext: document.getElementById('productContext'),
     sceneContext: document.getElementById('sceneContext'),
-
-    // Hidden Input
     personaInput: document.getElementById('personaInput'),
-
-    // Modal
     personaModal: document.getElementById('personaModal'),
     closeModal: document.getElementById('closeModal'),
     modalPersonaName: document.getElementById('modalPersonaName'),
@@ -288,68 +272,44 @@ const els = {
     cancelPersonaBtn: document.getElementById('cancelPersonaBtn'),
     saveModalPersonaBtn: document.getElementById('saveModalPersonaBtn'),
     resetDefaultBtn: document.getElementById('resetDefaultBtn'),
-
-    // Actions
     generateBtn: document.getElementById('generateBtn'),
-
-    // Results
     resultsSection: document.getElementById('resultsSection'),
     resultImage: document.getElementById('resultImage'),
     resultVideoWalk: document.getElementById('resultVideoWalk'),
     resultVideoZoom: document.getElementById('resultVideoZoom'),
-
-    // Toast
-    toast: document.getElementById('toast'),
-
-    // Global function for onclick in HTML
-    toggleSettingsBtn: document.querySelector('.panel-header')
+    toast: document.getElementById('toast')
 };
 
 // --- Initialization ---
 function init() {
-    // Load saved settings
     if (state.apiKey) {
         els.apiKeyInput.value = state.apiKey;
         updateApiStatus(true);
     }
-
-    // Initialize Personas
     initPersonas();
-
-    // Event Listeners
     setupSettingsEvents();
     setupUploadEvents('Product');
     setupUploadEvents('Model');
     setupPersonaEvents();
     els.generateBtn.addEventListener('click', generatePrompts);
-
-    // Expose global functions
-    window.toggleSettings = toggleSettings;
     window.copyToClipboard = copyToClipboard;
 }
 
 // --- Persona Management ---
 function initPersonas() {
-    // Check if MASTER ROLE is saved, if not, save it as default if no personas exist
     if (Object.keys(state.personas).length === 0) {
         state.personas["Master Role (Default)"] = MASTER_ROLE;
         savePersonasToStorage();
     }
-
     updatePersonaDropdown();
-
-    // Select the first role by default
     const firstRole = Object.keys(state.personas)[0];
     if (firstRole) {
         els.personaSelect.value = firstRole;
         els.personaInput.value = state.personas[firstRole];
-    } else {
-        els.personaInput.value = "";
     }
 }
 
 function updatePersonaDropdown() {
-    // Keep the default placeholder option
     els.personaSelect.innerHTML = '<option value="">-- เลือกบทบาท (Select Role) --</option>';
     for (const [name, content] of Object.entries(state.personas)) {
         const option = document.createElement('option');
@@ -364,269 +324,195 @@ function savePersonasToStorage() {
 }
 
 function setupPersonaEvents() {
-    // Dropdown Change
     els.personaSelect.addEventListener('change', (e) => {
         const selectedName = e.target.value;
-        if (selectedName && state.personas[selectedName]) {
-            const content = state.personas[selectedName];
-            els.personaInput.value = content;
-        } else {
-            els.personaInput.value = "";
-        }
+        els.personaInput.value = (selectedName && state.personas[selectedName]) ? state.personas[selectedName] : "";
     });
-
-    // Open Modal (Add Persona)
-    els.addPersonaBtn.addEventListener('click', () => {
-        openModal('add');
-    });
-
-    // Open Modal (Edit Persona)
+    els.addPersonaBtn.addEventListener('click', () => openModal('add'));
     els.editPersonaBtn.addEventListener('click', () => {
         const selectedName = els.personaSelect.value;
-        if (!selectedName) {
-            showToast("กรุณาเลือกบทบาทที่ต้องการแก้ไข", "error");
-            return;
-        }
+        if (!selectedName) return showToast("กรุณาเลือกบทบาทที่ต้องการแก้ไข", "error");
         openModal('edit', selectedName);
     });
-
-    // Close Modal
     els.closeModal.addEventListener('click', closeModal);
     els.cancelPersonaBtn.addEventListener('click', closeModal);
-
-    // Close on click outside
-    window.addEventListener('click', (e) => {
-        if (e.target === els.personaModal) {
-            closeModal();
-        }
-    });
-
-    // Save New/Edit Persona (from Modal)
+    window.addEventListener('click', (e) => { if (e.target === els.personaModal) closeModal(); });
     els.saveModalPersonaBtn.addEventListener('click', () => {
         const name = els.modalPersonaName.value.trim();
         const content = els.modalPersonaContent.value.trim();
-        const oldName = els.saveModalPersonaBtn.dataset.oldName; // For edit mode
-
-        if (!name) {
-            showToast("กรุณาตั้งชื่อบทบาท", "error");
-            return;
-        }
-        if (!content) {
-            showToast("กรุณาใส่เนื้อหาบทบาท", "error");
-            return;
-        }
-
-        // Check if renaming
-        if (oldName && oldName !== name) {
-            delete state.personas[oldName];
-        }
-
+        const oldName = els.saveModalPersonaBtn.dataset.oldName;
+        if (!name || !content) return showToast("กรุณากรอกข้อมูลให้ครบ", "error");
+        if (oldName && oldName !== name) delete state.personas[oldName];
         state.personas[name] = content;
         savePersonasToStorage();
         updatePersonaDropdown();
-
-        // Select the new/edited role
         els.personaSelect.value = name;
         els.personaInput.value = content;
-
-        showToast(`บันทึกบทบาท "${name}" เรียบร้อย`, "success");
+        showToast("บันทึกเรียบร้อย", "success");
         closeModal();
     });
-
-    // Reset Default Logic
     els.resetDefaultBtn.addEventListener('click', () => {
-        if (confirm("ต้องการคืนค่า Master Role เป็นค่าเริ่มต้น? การแก้ไขของคุณจะหายไป")) {
+        if (confirm("คืนค่า Master Role?")) {
             els.modalPersonaContent.value = MASTER_ROLE;
-            showToast("คืนค่าเริ่มต้นเรียบร้อย", "success");
+            showToast("คืนค่าเรียบร้อย", "success");
         }
     });
-
-    // Delete Persona
     els.deletePersonaBtn.addEventListener('click', () => {
-        const selectedName = els.personaSelect.value;
-        if (!selectedName) {
-            showToast("กรุณาเลือกบทบาทที่จะลบ", "error");
-            return;
-        }
-
-        if (selectedName.includes("Master Role")) {
-            if (!confirm(`Master Role เป็นบทบาทหลัก การลบอาจทำให้คุณต้อง Reset ใหม่ คุณแน่ใจหรือไม่?`)) {
-                return;
-            }
-        } else if (!confirm(`คุณแน่ใจหรือไม่ที่จะลบ "${selectedName}"?`)) {
-            return;
-        }
-
-        delete state.personas[selectedName];
+        const name = els.personaSelect.value;
+        if (!name) return showToast("กรุณาเลือกบทบาท", "error");
+        if (!confirm(`ยืนยันการลบ "${name}"?`)) return;
+        delete state.personas[name];
         savePersonasToStorage();
         updatePersonaDropdown();
-
-        // Reset
-        els.personaInput.value = "";
-        if (Object.keys(state.personas).length > 0) {
-            els.personaSelect.value = Object.keys(state.personas)[0];
-            els.personaInput.value = state.personas[Object.keys(state.personas)[0]];
-        }
-
-        showToast("ลบบทบาทเรียบร้อยแล้ว", "success");
+        initPersonas();
+        showToast("ลบเรียบร้อย", "success");
     });
 }
 
 function openModal(mode, personaName = null) {
     els.personaModal.style.display = "block";
-    els.saveModalPersonaBtn.dataset.mode = mode; // 'add' or 'edit'
-
+    els.saveModalPersonaBtn.dataset.mode = mode;
     if (mode === 'edit' && personaName) {
         els.modalPersonaName.value = personaName;
         els.modalPersonaContent.value = state.personas[personaName];
         els.saveModalPersonaBtn.dataset.oldName = personaName;
-
-        // Show Reset button only for Master Role
-        if (personaName.includes("Master Role")) {
-            els.resetDefaultBtn.style.display = "block";
-        } else {
-            els.resetDefaultBtn.style.display = "none";
-        }
+        els.resetDefaultBtn.style.display = personaName.includes("Master Role") ? "block" : "none";
     } else {
-        // Add Mode
         els.modalPersonaName.value = "";
         els.modalPersonaContent.value = "";
         delete els.saveModalPersonaBtn.dataset.oldName;
         els.resetDefaultBtn.style.display = "none";
-        els.modalPersonaName.focus();
     }
 }
 
-function closeModal() {
-    els.personaModal.style.display = "none";
-}
+function closeModal() { els.personaModal.style.display = "none"; }
 
 // --- Settings Logic ---
 function setupSettingsEvents() {
-    // Toggle API Key visibility
+    els.settingsBtn.addEventListener('click', () => els.settingsModal.style.display = "block");
+    els.closeSettingsModal.addEventListener('click', () => els.settingsModal.style.display = "none");
+    window.addEventListener('click', (e) => { if (e.target === els.settingsModal) els.settingsModal.style.display = "none"; });
+
     els.toggleApiKeyBtn.addEventListener('click', () => {
         const type = els.apiKeyInput.getAttribute('type') === 'password' ? 'text' : 'password';
         els.apiKeyInput.setAttribute('type', type);
         els.toggleApiKeyBtn.innerHTML = type === 'password' ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
     });
-
-    // Save Settings
     els.saveSettingsBtn.addEventListener('click', () => {
         const key = els.apiKeyInput.value.trim();
-        const model = els.modelSelect.value;
-
         if (key) {
             localStorage.setItem("gemini_api_key", key);
             state.apiKey = key;
-            state.modelName = model;
+            state.modelName = els.modelSelect.value;
             updateApiStatus(true);
-            showToast("บันทึกการตั้งค่าเรียบร้อยแล้ว", "success");
-            toggleSettings(); // Close panel
-        } else {
-            showToast("กรุณาใส่ API Key", "error");
-        }
+            showToast("บันทึกเรียบร้อย", "success");
+            els.settingsModal.style.display = "none";
+        } else showToast("กรุณาใส่ API Key", "error");
     });
-
-    // Clear API Key (Logout)
     els.clearApiKeyBtn.addEventListener('click', () => {
-        if (confirm("ยืนยันการถอด API Key ออกจากเครื่องนี้? (คุณจะต้องระบุใหม่เมื่อกลับมาใช้งาน)")) {
+        if (confirm("ถอด API Key?")) {
             localStorage.removeItem("gemini_api_key");
             state.apiKey = "";
             els.apiKeyInput.value = "";
             updateApiStatus(false);
-            showToast("ถอด API Key เรียบร้อยแล้ว", "info");
-            toggleSettings(); // Close
+            showToast("ถอด Key เรียบร้อย", "info");
+            els.settingsModal.style.display = "none";
         }
     });
-}
-
-function toggleSettings() {
-    const content = els.settingsContent;
-    const icon = els.settingsToggleIcon;
-
-    if (content.style.display === 'none' || !content.style.display) {
-        content.style.display = 'flex';
-        icon.style.transform = 'rotate(180deg)';
-    } else {
-        content.style.display = 'none';
-        icon.style.transform = 'rotate(0deg)';
-    }
 }
 
 function updateApiStatus(isValid) {
-    const dot = els.apiStatusIndicator.querySelector('.status-dot');
-    const text = els.apiStatusIndicator.querySelector('.status-text');
-
-    if (isValid) {
-        dot.classList.add('active');
-        text.textContent = "API Key Active";
-        els.apiStatusIndicator.style.borderColor = "var(--success)";
-    } else {
-        dot.classList.remove('active');
-        text.textContent = "Set API Key";
-        els.apiStatusIndicator.style.borderColor = "var(--glass-border)";
-    }
+    els.apiStatusIndicator.querySelector('.status-dot').classList.toggle('active', isValid);
+    els.apiStatusIndicator.querySelector('.status-text').textContent = isValid ? "API Key Active" : "Set API Key";
+    els.apiStatusIndicator.style.borderColor = isValid ? "var(--success)" : "var(--glass-border)";
 }
 
 // --- File Upload Logic ---
-function setupUploadEvents(type) { // type = 'Product' or 'Model'
-    const dropZone = els[`dropZone${type}`];
-    const fileInput = els[`fileInput${type}`];
-    // const preview = els[`preview${type}`]; // unused var
-    const removeBtn = els[`remove${type}`];
+function setupUploadEvents(type) {
+    const dz = els[`dropZone${type}`], fi = els[`fileInput${type}`], rb = els[`remove${type}`], ui = els[`urlInput${type}`];
 
-    // Click to upload
-    dropZone.addEventListener('click', (e) => {
-        if (e.target !== removeBtn && !removeBtn.contains(e.target)) {
-            fileInput.click();
-        }
-    });
-
-    fileInput.addEventListener('change', (e) => handleFileSelect(e.target.files[0], type));
-
-    // Drag & Drop
-    dropZone.addEventListener('dragover', (e) => {
+    dz.addEventListener('click', () => fi.click());
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropZone.classList.add('drag-over');
+        dz.classList.remove('dragover');
+        if (e.dataTransfer.files[0]) handleFileSelect(e.dataTransfer.files[0], type);
     });
+    fi.addEventListener('change', (e) => { if (e.target.files[0]) handleFileSelect(e.target.files[0], type); });
 
-    dropZone.addEventListener('dragleave', () => {
-        dropZone.classList.remove('drag-over');
-    });
+    // URL Input Listener
+    ui.addEventListener('input', (e) => debounce(() => handleUrlUpload(e.target.value.trim(), type), 500)());
+    ui.addEventListener('click', (e) => e.stopPropagation()); // Prevent triggering file upload
 
-    dropZone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        dropZone.classList.remove('drag-over');
-        if (e.dataTransfer.files.length) {
-            handleFileSelect(e.dataTransfer.files[0], type);
-        }
-    });
-
-    // Remove
-    removeBtn.addEventListener('click', (e) => {
+    rb.addEventListener('click', (e) => {
         e.stopPropagation();
-        clearFile(type);
+        state[`${type.toLowerCase()}Image`] = null;
+        els[`preview${type}`].hidden = true;
+        els[`placeholder${type}`].hidden = false;
+        rb.hidden = true;
+        fi.value = "";
+        ui.value = ""; // Clear URL input
     });
 }
 
-function handleFileSelect(file, type) {
-    if (!file || !file.type.startsWith('image/')) {
-        showToast("กรุณาอัปโหลดไฟล์รูปภาพเท่านั้น", "error");
-        return;
+function handleUrlUpload(url, type) {
+    if (!url) return;
+    if (!url.match(/\.(jpeg|jpg|gif|png|webp)$/i) && !url.startsWith('data:image')) {
+        // Optional: specific logic for non-image URLs if needed, but usually we just try to load it
     }
 
+    const img = new Image();
+    img.crossOrigin = "Anonymous";
+    img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+
+        try {
+            // Convert to base64
+            const base64 = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+            state[`${type.toLowerCase()}Image`] = {
+                base64: base64,
+                mimeType: "image/jpeg"
+            };
+
+            els[`preview${type}`].src = img.src;
+            els[`preview${type}`].hidden = false;
+            els[`placeholder${type}`].hidden = true;
+            els[`remove${type}`].hidden = false;
+            showToast("โหลดรูปจาก URL เรียบร้อย", "success");
+        } catch (err) {
+            console.error(err);
+            showToast("ติดสิทธิ์การเข้าถึงรูป (CORS) หรือ URL ไม่ถูกต้อง", "error");
+        }
+    };
+    img.onerror = () => showToast("ไม่สามารถโหลดรูปได้ ตรวจสอบ URL อีกครั้ง", "error");
+    img.src = url;
+}
+
+// Utility: Debounce function for URL input
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
+}
+
+
+function handleFileSelect(file, type) {
+    if (!file || !file.type.startsWith('image/')) return showToast("กรุณาอัปโหลดรูปภาพ", "error");
     const reader = new FileReader();
     reader.onload = (e) => {
-        const base64 = e.target.result;
-        // Update State
-        state[`${type.toLowerCase()}Image`] = {
-            file,
-            base64: base64.split(',')[1], // Remove data:image/png;base64, prefix for Gemini
-            mimeType: file.type
-        };
-
-        // Update UI
-        els[`preview${type}`].src = base64;
+        state[`${type.toLowerCase()}Image`] = { file, base64: e.target.result.split(',')[1], mimeType: file.type };
+        els[`preview${type}`].src = e.target.result;
         els[`preview${type}`].hidden = false;
         els[`placeholder${type}`].hidden = true;
         els[`remove${type}`].hidden = false;
@@ -637,7 +523,6 @@ function handleFileSelect(file, type) {
 function clearFile(type) {
     state[`${type.toLowerCase()}Image`] = null;
     els[`fileInput${type}`].value = "";
-    els[`preview${type}`].src = "";
     els[`preview${type}`].hidden = true;
     els[`placeholder${type}`].hidden = false;
     els[`remove${type}`].hidden = true;
@@ -645,145 +530,62 @@ function clearFile(type) {
 
 // --- Gemini Generation Logic ---
 async function generatePrompts() {
-    // Validation
-    if (!state.apiKey) {
-        showToast("กรุณาตั้งค่า API Key ก่อน", "error");
-        toggleSettings();
-        return;
-    }
-    if (!state.productImage || !state.modelImage) {
-        showToast("กรุณาอัปโหลดรูปทั้งสินค้าและนางแบบ", "error");
-        return;
-    }
+    if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+    if (!state.productImage || !state.modelImage) return showToast("กรุณาอัปโหลดรูปให้ครบ", "error");
 
-    // UI Loading State
     setLoading(true);
     els.resultsSection.hidden = true;
 
     try {
-        const genAI = new GoogleGenerativeAI(state.apiKey);
-        const model = genAI.getGenerativeModel({ model: state.modelName });
-
-        const persona = els.personaInput.value.trim() || "You are a professional Creative Director.";
-        const productContext = els.productContext.value.trim();
-        const sceneContext = els.sceneContext.value.trim();
-
-        let contextPrompt = "";
-        if (productContext) contextPrompt += `\nPRODUCT DETAILS:\n${productContext}\n`;
-        if (sceneContext) contextPrompt += `\nSCENE / ATMOSPHERE:\n${sceneContext}\n`;
-
-        const prompt = `
-        ${persona}
-        ${contextPrompt}
-
-TASK:
-        I have provided two images:
-1. A Product Image
-2. A Model / Person Image
-
-        Please analyze ALL inputs (Images + Context Details). Your goal is to generate **ONE detailed English text prompt**:
-
-**Image Prompt**: Describe a scene where the person in the Model Image is wearing or using the item from the Product Image. Integrate the specific 'PRODUCT DETAILS' and 'SCENE / ATMOSPHERE' provided above carefully. Focus on lighting, mood, composition to match the vibe. The style should be high-quality photorealistic.
-        
-        *NOTE: Do not generate a video prompt. I will use a system default for video.*
-
-        OUTPUT FORMAT:
-        Return ONLY valid JSON with this structure (no markdown code blocks):
-{
-    "image_prompt": "..."
-}
-`;
-
-        const imageParts = [
-            {
-                inlineData: {
-                    data: state.productImage.base64,
-                    mimeType: state.productImage.mimeType
-                }
-            },
-            {
-                inlineData: {
-                    data: state.modelImage.base64,
-                    mimeType: state.modelImage.mimeType
-                }
-            }
-        ];
-
-        const result = await model.generateContent([prompt, ...imageParts]);
-        const response = await result.response;
-        const text = response.text();
-
-        // Clean markdown if present
-        const jsonStr = text.replace(/```json/g, '').replace(/```/g, '').trim();
-        let data;
+        let GoogleGenerativeAI;
         try {
-            data = JSON.parse(jsonStr);
+            const module = await import("https://esm.run/@google/generative-ai");
+            GoogleGenerativeAI = module.GoogleGenerativeAI;
         } catch (e) {
-            console.error("JSON Parse Error:", e);
-            throw new Error("Failed to parse Gemini response.");
+            throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้ (อาจถูกบล็อกโดยเครือข่ายบริษัท)");
         }
 
-        // Display Results
-        els.resultImage.textContent = data.image_prompt;
+        const genAI = new GoogleGenerativeAI(state.apiKey);
+        const model = genAI.getGenerativeModel({ model: state.modelName });
+        const productContext = els.productContext.value.trim(), sceneContext = els.sceneContext.value.trim();
+        let contextText = `\nPRODUCT: ${productContext}\nSCENE: ${sceneContext}`;
 
-        // USE STATIC SYSTEM VIDEO PROMPTS
+        const prompt = `${els.personaInput.value}\n${contextText}\nGenerate ONE detailed English image prompt in JSON: {"image_prompt": "..."}`;
+        const images = [
+            { inlineData: { data: state.productImage.base64, mimeType: state.productImage.mimeType } },
+            { inlineData: { data: state.modelImage.base64, mimeType: state.modelImage.mimeType } }
+        ];
+
+        const result = await model.generateContent([prompt, ...images]);
+        const data = JSON.parse((await result.response).text().replace(/```json|```/g, '').trim());
+
+        els.resultImage.value = data.image_prompt;
         els.resultVideoWalk.value = VIDEO_PROMPT_WALK.trim();
         els.resultVideoZoom.value = VIDEO_PROMPT_ZOOM.trim();
-
         els.resultsSection.hidden = false;
-
-        // Scroll to results
         els.resultsSection.scrollIntoView({ behavior: 'smooth' });
-
-    } catch (error) {
-        console.error("Generation Error:", error);
-        showToast("เกิดข้อผิดพลาด: " + error.message, "error");
+    } catch (e) {
+        showToast("ข้อผิดพลาด: " + e.message, "error");
     } finally {
         setLoading(false);
     }
 }
 
 function setLoading(isLoading) {
-    const btn = els.generateBtn;
-    if (isLoading) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...';
-    } else {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-bolt"></i> สร้าง Prompt (Generate)';
-    }
+    els.generateBtn.disabled = isLoading;
+    els.generateBtn.innerHTML = isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...' : '<i class="fa-solid fa-bolt"></i> สร้าง Prompt (Generate)';
 }
 
-// --- Utilities ---
-function showToast(message, type = 'info') {
-    const toast = els.toast;
-    toast.textContent = message;
-    toast.className = `toast show ${type}`;
-
-    // Add color based on type if needed
-    if (type === 'error') toast.style.border = '1px solid #ef4444';
-    else if (type === 'success') toast.style.border = '1px solid #22c55e';
-    else toast.style.border = '1px solid var(--glass-border)';
-
-    setTimeout(() => {
-        toast.className = toast.className.replace('show', '');
-    }, 3000);
+function showToast(m, t = 'info') {
+    els.toast.textContent = m;
+    els.toast.className = `toast show ${t}`;
+    setTimeout(() => els.toast.className = els.toast.className.replace('show', ''), 3000);
 }
 
-function copyToClipboard(elementId) {
-    const element = document.getElementById(elementId);
-    let text;
-
-    if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
-        text = element.value;
-    } else {
-        text = element.textContent;
-    }
-
-    navigator.clipboard.writeText(text).then(() => {
-        showToast("คัดลอกเรียบร้อย", "success");
-    });
+function copyToClipboard(id) {
+    const el = document.getElementById(id);
+    const text = (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el.value : el.textContent;
+    navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
 
-// Run init
 document.addEventListener('DOMContentLoaded', init);

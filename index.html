@@ -43,10 +43,11 @@
 
             <!-- External Links (Right) -->
             <div class="external-links">
-                <a href="https://labs.google/fx/tools/flow" target="_blank" class="link-btn small"><i
+                <a href="https://labs.google/fx/tools/flow" target="_blank" class="link-btn modern"><i
                         class="fa-solid fa-image"></i> Image Gen</a>
-                <a href="https://grok.com/imagine" target="_blank" class="link-btn small"><i
+                <a href="https://grok.com/imagine" target="_blank" class="link-btn modern"><i
                         class="fa-solid fa-video"></i> Video Gen</a>
+                <button id="settingsBtn" class="link-btn modern"><i class="fa-solid fa-sliders"></i> Settings</button>
             </div>
         </div>
 
@@ -58,75 +59,7 @@
 
         <!-- Main Content -->
         <main>
-            <!-- Settings Section -->
-            <section class="glass-panel settings-panel">
-                <div class="panel-header" onclick="toggleSettings()">
-                    <h2><i class="fa-solid fa-sliders"></i> การตั้งค่า (Settings)</h2>
-                    <i class="fa-solid fa-chevron-down" id="settingsToggleIcon"></i>
-                </div>
-                <div class="panel-content" id="settingsContent" style="display: none;">
-                    <div class="input-group">
-                        <label for="apiKey">Gemini API Key</label>
-                        <div class="password-wrapper">
-                            <input type="password" id="apiKey" placeholder="วาง API Key ของคุณที่นี่ (AI Studio)">
-                            <button id="toggleApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
-                        </div>
-                        <small>Key จะถูกบันทึกในเครื่องของคุณเท่านั้น (Local Storage)</small>
-                    </div>
-                    <div class="input-group">
-                        <label for="modelSelect">เลือกโมเดล (Model)</label>
-                        <select id="modelSelect">
-                            <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Default)</option>
-                            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Unlimited)</option>
-                            <option value="gemini-2.0-flash">Gemini 2 Flash (Unlimited)</option>
-                        </select>
-                    </div>
-                    <div class="settings-actions">
-                        <button id="saveSettingsBtn" class="btn-primary">บันทึกการตั้งค่า</button>
-                        <button id="clearApiKeyBtn" class="btn-secondary" title="ลบ API Key ออกจากเครื่องนี้"><i
-                                class="fa-solid fa-right-from-bracket"></i> ถอดรหัส/Logout</button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Upload Section -->
-            <section class="upload-grid">
-                <!-- Product Image -->
-                <div class="upload-card glass-panel">
-                    <div class="card-header">
-                        <i class="fa-solid fa-shirt"></i>
-                        <h3>รูปสินค้า (Product)</h3>
-                    </div>
-                    <div class="drop-zone" id="dropZoneProduct">
-                        <input type="file" id="fileInputProduct" accept="image/*" hidden>
-                        <div class="upload-placeholder" id="placeholderProduct">
-                            <i class="fa-solid fa-cloud-arrow-up"></i>
-                            <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
-                        </div>
-                        <img id="previewProduct" class="preview-img" hidden>
-                        <button class="remove-btn" id="removeProduct" hidden><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                </div>
-
-                <!-- Model Image -->
-                <div class="upload-card glass-panel">
-                    <div class="card-header">
-                        <i class="fa-solid fa-user-astronaut"></i>
-                        <h3>รูปนางแบบ (Model)</h3>
-                    </div>
-                    <div class="drop-zone" id="dropZoneModel">
-                        <input type="file" id="fileInputModel" accept="image/*" hidden>
-                        <div class="upload-placeholder" id="placeholderModel">
-                            <i class="fa-solid fa-cloud-arrow-up"></i>
-                            <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
-                        </div>
-                        <img id="previewModel" class="preview-img" hidden>
-                        <button class="remove-btn" id="removeModel" hidden><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Persona Section -->
+            <!-- Persona Section (Moved to Top) -->
             <section class="glass-panel persona-panel">
                 <div class="panel-header">
                     <h2><i class="fa-solid fa-robot"></i> บทบาท AI (AI Persona)</h2>
@@ -150,6 +83,49 @@
                     <input type="hidden" id="personaInput">
                 </div>
             </section>
+
+            <!-- Upload Section -->
+            <section class="upload-grid">
+                <!-- Product Image -->
+                <div class="upload-card glass-panel">
+                    <div class="card-header">
+                        <i class="fa-solid fa-shirt"></i>
+                        <h3>รูปสินค้า (Product)</h3>
+                    </div>
+                    <div class="drop-zone" id="dropZoneProduct">
+                        <input type="file" id="fileInputProduct" accept="image/*" hidden>
+                        <div class="upload-placeholder" id="placeholderProduct">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
+                            <input type="text" class="url-input" id="urlInputProduct"
+                                placeholder="หรือวางลิงค์รูป... (URL)" onclick="event.stopPropagation()">
+                        </div>
+                        <img id="previewProduct" class="preview-img" hidden>
+                        <button class="remove-btn" id="removeProduct" hidden><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+
+                <!-- Model Image -->
+                <div class="upload-card glass-panel">
+                    <div class="card-header">
+                        <i class="fa-solid fa-user-astronaut"></i>
+                        <h3>รูปนางแบบ (Model)</h3>
+                    </div>
+                    <div class="drop-zone" id="dropZoneModel">
+                        <input type="file" id="fileInputModel" accept="image/*" hidden>
+                        <div class="upload-placeholder" id="placeholderModel">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
+                            <input type="text" class="url-input" id="urlInputModel"
+                                placeholder="หรือวางลิงค์รูป... (URL)" onclick="event.stopPropagation()">
+                        </div>
+                        <img id="previewModel" class="preview-img" hidden>
+                        <button class="remove-btn" id="removeModel" hidden><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+            </section>
+
+
 
             <!-- Context Inputs Section -->
             <section class="glass-panel context-panel">
@@ -180,14 +156,17 @@
             <!-- Result Section -->
             <section class="results-container" id="resultsSection" hidden>
                 <!-- Image Prompt -->
-                <div class="result-card glass-panel">
-                    <div class="card-header">
-                        <i class="fa-solid fa-image"></i>
-                        <h3>Image Prompt</h3>
-                        <button class="copy-btn" onclick="copyToClipboard('resultImage')"><i
-                                class="fa-regular fa-copy"></i> Copy</button>
+                <div class="result-card glass-panel video-compact">
+                    <div class="card-header-compact">
+                        <div class="header-title">
+                            <i class="fa-solid fa-image"></i>
+                            <h3>Image Prompt</h3>
+                        </div>
+                        <button class="copy-btn-large" onclick="copyToClipboard('resultImage')"><i
+                                class="fa-regular fa-copy"></i> COPY PROMPT</button>
                     </div>
-                    <div class="result-content" id="resultImage">Waiting for generation...</div>
+                    <!-- Hidden Textarea for Copy Function -->
+                    <textarea id="resultImage" hidden></textarea>
                 </div>
 
                 <!-- Video Prompt 1: Walking -->
@@ -195,7 +174,7 @@
                     <div class="card-header-compact">
                         <div class="header-title">
                             <i class="fa-solid fa-video"></i>
-                            <h3>Video Prompt 1: เดิน (Walking)</h3>
+                            <h3>Video Prompt 1: มุมกล้องเดิน (Camera Walk)</h3>
                         </div>
                         <button class="copy-btn-large" onclick="copyToClipboard('resultVideoWalk')"><i
                                 class="fa-regular fa-copy"></i> COPY PROMPT</button>
@@ -209,7 +188,7 @@
                     <div class="card-header-compact">
                         <div class="header-title">
                             <i class="fa-solid fa-video"></i>
-                            <h3>Video Prompt 2: ซูม (Zoom)</h3>
+                            <h3>Video Prompt 2: ซูมสินค้า (Product Zoom)</h3>
                         </div>
                         <button class="copy-btn-large" onclick="copyToClipboard('resultVideoZoom')"><i
                                 class="fa-regular fa-copy"></i> COPY PROMPT</button>
@@ -247,6 +226,39 @@
                     Default</button>
                 <button id="cancelPersonaBtn" class="btn-secondary">ยกเลิก</button>
                 <button id="saveModalPersonaBtn" class="btn-primary">บันทึก (Save)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-sliders"></i> การตั้งค่า (Settings)</h2>
+                <span id="closeSettingsModal" class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label for="apiKey">Gemini API Key</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="apiKey" placeholder="วาง API Key ของคุณที่นี่ (AI Studio)">
+                        <button id="toggleApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
+                    </div>
+                    <small>Key จะถูกบันทึกในเครื่องของคุณเท่านั้น (Local Storage)</small>
+                </div>
+                <div class="input-group" style="margin-top: 1rem;">
+                    <label for="modelSelect">เลือกโมเดล (Model)</label>
+                    <select id="modelSelect">
+                        <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Default)</option>
+                        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Unlimited)</option>
+                        <option value="gemini-2.0-flash">Gemini 2 Flash (Unlimited)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="clearApiKeyBtn" class="btn-danger" style="margin-right: auto;" title="ลบ API Key"><i
+                        class="fa-solid fa-trash"></i> Logout</button>
+                <button id="saveSettingsBtn" class="btn-primary">บันทึกการตั้งค่า (Save)</button>
             </div>
         </div>
     </div>

@@ -767,10 +767,90 @@ textarea#personaInput {
     transform: translateY(-2px);
 }
 
-.link-btn:nth-child(2):hover {
-    color: var(--primary);
-    border-color: var(--primary);
+
+
+.link-btn.modern {
+    background: rgba(0, 0, 0, 0.2) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    padding: 6px 14px !important;
+    border-radius: 30px !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex !important;
+    align-items: center;
+    gap: 6px !important;
+    color: rgba(255, 255, 255, 0.6) !important;
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(5px);
+    width: auto !important;
+    height: auto !important;
+    line-height: normal !important;
 }
+
+.link-btn.modern::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+    transform: translateX(-100%);
+    transition: 0.6s;
+}
+
+.link-btn.modern:hover::before {
+    transform: translateX(100%);
+}
+
+.link-btn.modern:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-white);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.link-btn.modern i {
+    font-size: 0.9rem;
+    transition: transform 0.3s ease;
+}
+
+.link-btn.modern:hover i {
+    transform: scale(1.1);
+}
+
+/* URL Input Styles */
+.url-input {
+    margin-top: 10px;
+    width: 80%;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    color: var(--text-white);
+    font-size: 0.8rem;
+    text-align: center;
+    transition: all 0.3s ease;
+    outline: none;
+}
+
+.url-input:focus {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: var(--primary);
+    width: 90%;
+}
+
+.url-input::placeholder {
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.link-btn.modern:hover i {
+    transform: scale(1.1);
+}
+
 
 
 /* Compact Video Card & Copy Buttons */
