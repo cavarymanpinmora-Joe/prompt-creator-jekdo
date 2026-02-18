@@ -890,29 +890,30 @@ textarea#personaInput {
     transition: transform 0.3s ease;
 }
 
-.link-btn.modern:hover i {
-    transform: scale(1.1);
+/* URL Input Styles */
+.url-input-container {
+    padding: 10px 15px;
+    border-top: 1px solid var(--glass-border);
+    background: rgba(0, 0, 0, 0.2);
 }
 
-/* URL Input Styles */
 .url-input {
-    margin-top: 10px;
-    width: 80%;
-    padding: 6px 12px;
+    width: 100%;
+    padding: 10px 15px;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 20px;
+    border-radius: 8px;
     color: var(--text-white);
-    font-size: 0.8rem;
-    text-align: center;
+    font-size: 0.9rem;
+    text-align: left;
     transition: all 0.3s ease;
     outline: none;
+    margin-top: 0;
 }
 
 .url-input:focus {
     background: rgba(255, 255, 255, 0.1);
     border-color: var(--primary);
-    width: 90%;
 }
 
 textarea,
@@ -1083,5 +1084,5 @@ textarea:focus,
     }
 }
 
-/* Trigger Vercel Deployment *// *   F o r c e   S y n c   v 3   * /  
- 
+/* Trigger Vercel Deployment */
+/ *   F o r c e   S y n c   v 3   * /     

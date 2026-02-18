@@ -102,11 +102,14 @@
                         <div class="upload-placeholder" id="placeholderProduct">
                             <i class="fa-solid fa-cloud-arrow-up"></i>
                             <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
-                            <input type="text" class="url-input" id="urlInputProduct"
-                                placeholder="หรือวางลิงค์รูป... (URL)" onclick="event.stopPropagation()">
                         </div>
                         <img id="previewProduct" class="preview-img" hidden>
                         <button class="remove-btn" id="removeProduct" hidden><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <!-- Moved URL Input Outside -->
+                    <div class="url-input-container">
+                        <input type="text" class="url-input" id="urlInputProduct" placeholder="หรือวางลิงค์รูป... (URL)"
+                            onclick="event.stopPropagation()">
                     </div>
                 </div>
 
@@ -121,11 +124,14 @@
                         <div class="upload-placeholder" id="placeholderModel">
                             <i class="fa-solid fa-cloud-arrow-up"></i>
                             <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
-                            <input type="text" class="url-input" id="urlInputModel"
-                                placeholder="หรือวางลิงค์รูป... (URL)" onclick="event.stopPropagation()">
                         </div>
                         <img id="previewModel" class="preview-img" hidden>
                         <button class="remove-btn" id="removeModel" hidden><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <!-- Moved URL Input Outside -->
+                    <div class="url-input-container">
+                        <input type="text" class="url-input" id="urlInputModel" placeholder="หรือวางลิงค์รูป... (URL)"
+                            onclick="event.stopPropagation()">
                     </div>
                 </div>
             </section>
