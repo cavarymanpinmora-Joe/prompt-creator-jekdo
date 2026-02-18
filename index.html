@@ -67,16 +67,21 @@
                 <div class="panel-content">
                     <div class="input-group">
                         <label for="personaSelect">เลือกบทบาท (AI Persona)</label>
-                        <div class="persona-controls" style="display: flex; gap: 0.5rem;">
-                            <select id="personaSelect" style="flex: 1;">
+                        <div class="persona-controls">
+                            <select id="personaSelect">
                                 <option value="">-- เลือกบทบาท (Select Role) --</option>
                             </select>
-                            <button id="addPersonaBtn" class="btn-icon primary" title="เพิ่มบทบาทใหม่"><i
-                                    class="fa-solid fa-plus"></i></button>
-                            <button id="editPersonaBtn" class="btn-icon secondary" title="แก้ไขบทบาท"><i
-                                    class="fa-solid fa-pen"></i></button>
-                            <button id="deletePersonaBtn" class="btn-icon danger" title="ลบบทบาท"><i
-                                    class="fa-solid fa-trash"></i></button>
+                            <div class="persona-actions">
+                                <button id="addPersonaBtn" class="btn-icon primary" title="เพิ่มบทบาทใหม่">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                                <button id="editPersonaBtn" class="btn-icon secondary" title="แก้ไขบทบาท">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button id="deletePersonaBtn" class="btn-icon danger" title="ลบบทบาท">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                     <!-- Hidden input to store current persona content for generation -->
@@ -147,11 +152,15 @@
                         <label for="poseSelect">3. เลือกท่าโพส (Pose Selection) <span
                                 class="optional">(Optional)</span></label>
                         <select id="poseSelect" class="form-select">
-                            <option value="Random">🎲 สุ่มท่าโพส (Random)</option>
-                            <option value="Icon Stand">🧍‍♀️ ยืนหน้าตรง (Icon Stand)</option>
-                            <option value="Modern Touch">💃 บิดเอวโชว์ทรง (Modern Touch)</option>
-                            <option value="Natural Stride">🚶‍♀️ ก้าวเดิน (Natural Stride)</option>
-                            <option value="Confident Lean">😏 โน้มตัว (Confident Lean)</option>
+                            <option value="Random">🎲 สุ่มท่าโพส (Random) - ให้ AI เลือกท่าที่สวยที่สุดให้</option>
+                            <option value="Icon Stand">🧍‍♀️ ยืนหน้าตรง (Icon Stand) - ยืนตรงมั่นใจ
+                                ทิ้งน้ำหนักขาข้างเดียว มือทัดหู</option>
+                            <option value="Modern Touch">💃 บิดเอวโชว์ทรง (Modern Touch) - บิดตัวเล็กน้อย 15 องศา
+                                มือแตะเอว</option>
+                            <option value="Natural Stride">🚶‍♀️ ก้าวเดิน (Natural Stride) - ก้าวเท้ามาข้างหน้าเล็กน้อย
+                                ให้เห็น Movement</option>
+                            <option value="Confident Lean">😏 โน้มตัว (Confident Lean) - ยืนโน้มตัวมาข้างหน้า
+                                มือประสานระดับเอวต่ำ</option>
                         </select>
                     </div>
                 </div>

@@ -93,6 +93,13 @@ body {
     padding: 2rem 1rem;
 }
 
+@media (max-width: 600px) {
+    .app-container {
+        padding: 1rem 0;
+        /* Full width: Remove side padding */
+    }
+}
+
 /* Header */
 .app-header {
     display: flex;
@@ -479,8 +486,17 @@ textarea#personaInput {
 
 .persona-controls {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.8rem;
     margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+    /* Stacks on mobile */
+    align-items: center;
+}
+
+.persona-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
 }
 
 #personaSelect {
@@ -515,17 +531,73 @@ textarea#personaInput {
 }
 
 .btn-icon {
-    width: 42px;
-    /* Match input height roughly */
+    width: 44px;
+    height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: 12px;
     border: 1px solid var(--glass-border);
-    background: rgba(0, 0, 0, 0.2);
+    background: rgba(255, 255, 255, 0.05);
     color: var(--text-gray);
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-icon i {
+    font-size: 1.1rem;
+}
+
+.btn-icon.primary {
+    color: var(--primary);
+    border-color: rgba(139, 92, 246, 0.3);
+}
+
+.btn-icon.secondary {
+    color: #fbbf24;
+    /* Amber for Edit */
+    border-color: rgba(251, 191, 36, 0.3);
+}
+
+.btn-icon.danger {
+    color: #f43f5e;
+    /* Rose for Delete */
+    border-color: rgba(244, 63, 94, 0.3);
+}
+
+.btn-icon::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.btn-icon:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-icon:hover::after {
+    opacity: 0.1;
+}
+
+.btn-icon.primary:hover {
+    box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
+    border-color: var(--primary);
+}
+
+.btn-icon.secondary:hover {
+    box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+    border-color: #fbbf24;
+}
+
+.btn-icon.danger:hover {
+    box-shadow: 0 0 15px rgba(244, 63, 94, 0.4);
+    border-color: #f43f5e;
 }
 
 .btn-icon:hover {
@@ -945,12 +1017,71 @@ textarea:focus,
 @media (max-width: 900px) {
     .app-header {
         flex-direction: column;
-        gap: 1.5rem;
+        gap: 1rem;
         text-align: center;
+        margin-bottom: 1.5rem;
     }
 
     .header-right {
-        flex-direction: column;
+        flex-direction: row;
+        /* Keep buttons in row on mobile but tighter */
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .link-btn.modern {
+        padding: 0.6rem 1rem;
+        /* Smaller buttons */
+        font-size: 0.85rem;
+    }
+
+    .glass-panel {
+        margin-bottom: 1rem;
+        border-radius: 0;
+        /* Remove radius for edge-to-edge look */
+        border-left: none;
+        border-right: none;
+    }
+
+    .panel-header {
+        padding: 0.8rem 1rem;
+    }
+
+    .panel-content {
+        padding: 1rem;
+        gap: 0.8rem;
+    }
+
+    .upload-grid {
         gap: 1rem;
     }
+
+    .card-header {
+        padding: 0.8rem;
+    }
+
+    .drop-zone {
+        min-height: 200px;
+        /* Reduced height on mobile */
+        padding: 0.8rem;
+    }
+
+    .location-presets {
+        grid-template-columns: repeat(2, 1fr);
+        /* 2 columns on mobile */
+    }
+
+    .btn-generate {
+        font-size: 1rem;
+        padding: 0.8rem;
+    }
+
+    .modal-content {
+        width: 95%;
+        margin: 10% auto;
+    }
 }
+
+/* Trigger Vercel Deployment *// *   F o r c e   S y n c   v 3   * /  
+ 
