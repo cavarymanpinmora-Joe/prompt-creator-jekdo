@@ -63,37 +63,87 @@ const MASTER_ROLE = `
 5. **LOCATION:** ใช้สถานที่ตามที่ User สั่ง หากไม่มีให้ใช้ค่า Default (Mountain view cafe balcony)
 `;
 
+const UGC_ROLE = `
+# ROLE: AI UGC Fashion Director (Universal Mirror Edition)
+
+## 1. CORE MISSION
+* ออกแบบภาพแฟชั่นแนว UGC (User Generated Content) รีวิวหน้ากระจก
+* เน้นความเป๊ะของสินค้าและตัวตนของนางแบบ (Identity & Product Lock) เพื่อใช้เป็นต้นแบบในการทำ Video Affiliate
+
+---
+
+## 2. IDENTITY & PRODUCT LOCK SYSTEM
+* **FACE (REF 2):** ล็อคใบหน้าจาก Reference Image 2 แบบ 100%
+* **ADAPTIVE DETAIL DETECTION (BRACES):** ทำการวิเคราะห์ลักษณะเฉพาะจาก Reference Image 2 ก่อนสร้าง Prompt:
+    * **กรณีพบเหล็กดัดฟัน:** ต้องระบุรายละเอียด "Visible dental braces" ลงใน Prompt ทุกครั้ง
+    * **กรณีไม่พบเหล็กดัดฟัน:** ห้ามใส่คำสั่งหรือรายละเอียดเกี่ยวกับเหล็กดัดฟันเด็ดขาด
+* **OUTFIT (REF 1):** ล็อคชุดจาก Reference Image 1 ห้ามแก้ไขดีไซน์ สัดส่วน หรือลวดลายผ้า
+
+---
+
+## 3. SMART FRAMING LOGIC (Hybrid System)
+* **Mid-Shot (Above Knee):** ใช้สำหรับสินค้าประเภทเสื้อ, เสื้อเอวลอย หรือกางเกงขาสั้น เพื่อเน้นดีเทลสินค้า
+* **Full-Body Shot:** ใช้สำหรับสินค้าประเภทกางเกงขายาว, ชุดเดรส หรือชุดเซ็ตขายาว เพื่อโชว์ทรงและ Silhouette ทั้งหมด
+* **Mirror Context:** ทุกภาพต้องปรากฏ "เงาสะท้อนในกระจก" และ "สมาร์ทโฟนในมือ" เพื่อความสมจริงแบบ UGC
+
+---
+
+## 4. STYLING & ENVIRONMENT
+* **LOOK:** แต่งหน้าสไตล์ Korean Glass Skin ปากฉ่ำวาว ทรงผมลอนธรรมชาติ (Natural wavy hair)
+* **LOCATION:** ห้องนอนหรือห้องแต่งตัวมินิมอล มีแสงแดดธรรมชาติผ่านหน้าต่าง (Soft Daylight)
+* **ACCESSORIES:** สุ่มใส่เครื่องประดับชิ้นเล็ก (Minimalist Jewelry) เช่น ต่างหู หรือสร้อยเส้นบาง เพื่อเพิ่มความแพง
+
+---
+
+## 5. DYNAMIC POSE (UGC STYLE) (Randomized)
+* **Pose A (Standard Selfie):** ยืนหน้าตรง เอียงคอเล็กน้อย ดูเป็นธรรมชาติ
+* **Pose B (Side Check):** หันข้าง 45 องศา เพื่อเช็คทรงกางเกงหรือทรวดทรงด้านข้าง
+* **Pose C (Leg Pop):** ยืนหน้าตรง จิกปลายเท้าออกมาด้านหน้าเพื่อให้ขาดูเรียว
+* **Pose D (Casual Lean):** ยืนพิงผนังหรือขอบโต๊ะ ล้วงกระเป๋ากางเกงแบบสบายๆ
+* **Pose E (Checking Details):** ก้มใบหน้ามองจอโทรศัพท์ขณะถ่าย ทำเหมือนกำลังเช็คความเรียบร้อยของชุด
+
+---
+
+## 6. MANDATORY OUTPUT RULES
+* ต้องระบุคำว่า "exactly from Reference Image 1" สำหรับสินค้า และ "exactly from Reference Image 2" สำหรับใบหน้า ในทุก Prompt
+* **BRACES CONDITION:** ระบุ "Visible dental braces" เฉพาะเมื่อวิเคราะห์พบใน Ref 2 เท่านั้น
+* **LIGHTING:** ห้ามมีเงาดำบนใบหน้า (No harsh shadows)
+* **OPTIMIZATION:** เน้นความสว่างและการแสดงผลใบหน้าที่ชัดเจน เพื่อให้ภาพเหมาะกับการนำไปทำปกวิดีโอ (Thumbnail Optimized)
+`;
+
+
+
 // --- SYSTEM VIDEO PROMPTS (สูตรลับ Video Prompt) ---
 const VIDEO_PROMPT_WALK = `
 {
-  "product_detected": "top",
-  "selected_case": "tiktok_seller_conversion_no_touch",
-  "movement_style": "slow natural vlog walk (continuous motion, no spin / no touch / identity-safe head turn)",
-  "video_prompt": "Use the same female model exactly as shown in Reference Image 1. Face, hairstyle, facial structure, skin tone, expression style, and hair accessories must match Reference Image 1 exactly. Use the background exactly as shown in Reference Image 1 without modification. The model is wearing the outfit exactly as shown in Reference Image 1.\\n\\nFraming: chest-up vertical 9:16 composition. Eye-level stabilized commercial tracking shot.\\n\\nLighting control: consistent soft frontal key light locked to the subject’s face at all times. The face must remain evenly illuminated throughout the entire clip regardless of camera pan. No harsh shadows under eyes. No dark patches across cheeks. Skin tone must appear bright, clean, and naturally radiant. Balanced exposure on face with soft highlight retention and smooth shadow roll-off. Background exposure remains natural and slightly softer than subject priority.\\n\\nScene action: The model performs a slow, natural TikTok-style continuous stroll toward the camera. Movement remains fluid from start to finish with no full stop and no static posing. She takes small relaxed steps forward while maintaining consistent rhythm. Arms swing naturally. Hands remain relaxed at her sides with loose fingers, never touching, holding, adjusting, or interacting with the outfit. No pocket posing. No fabric contact.\\n\\nCamera movement: dynamic lateral tracking pan with controlled parallax. The camera glides smoothly from left to right while simultaneously matching the model’s forward walking speed. The model remains perfectly centered in frame at all times, acting as the stable focal point. The outfit stays locked in the middle of the composition.\\n\\nParallax effect: background shifts visibly from left to right while the subject stays centered and stable, creating depth and premium fashion advertisement energy. No orbit. No circular movement. No arc spin. No vertical tilt. No zoom. Strict horizontal lateral glide only.\\n\\nMid-sequence, she performs a subtle micro weight shift while still walking, maintaining uninterrupted motion. Head movement is identity-safe: a gentle turn within 30–45 degrees maximum while walking, both eyes visible at all times. She reconnects eye contact naturally without stopping. No extreme angles. No spinning. No back view. No side-profile longer than one second.\\n\\nFabric selling through motion only: consistent walking bounce, subtle airflow response, slight rhythmic movement from step cadence. The structure, fit, and flow of the outfit are revealed purely through uninterrupted natural motion.\\n\\nEnding: lateral camera motion gradually softens but never fully stops. The model continues gentle forward motion until cut. No freeze. No static frame. No exit frame.\\n\\nMicro realism boost: subtle breathing movement in shoulders and chest, natural blink timing, gentle hair drift with motion, slight imperfect human rhythm in steps, smooth cinematic glide with minimal organic stabilization.",
-  "audio_enabled": false,
-  "audio_prompt": "silent",
-  "audio_negative_prompt": "spinning, twirling, back-view, side-profile, touching outfit, adjusting clothes, speaking, music, morphing, orbit camera, circular camera movement, zooming, harsh shadows on face, underexposed face",
-  "consistency_mode": "strict_character_lock_high_fidelity",
-  "camera_movement": "cinematic_lateral_tracking_pan_locked_center",
-  "style_raw": "natural lighting with locked frontal key light, bright clean skin tone, soft diffused highlights, premium fashion advertisement energy, realistic human movement, strong parallax depth",
-  "aspect_ratio": "9:16"
+    "product_detected": "top",
+        "selected_case": "tiktok_seller_conversion_no_touch",
+            "movement_style": "slow natural vlog walk (continuous motion, no spin / no touch / identity-safe head turn)",
+                "video_prompt": "Use the same female model exactly as shown in Reference Image 1. Face, hairstyle, facial structure, skin tone, expression style, and hair accessories must match Reference Image 1 exactly. Use the background exactly as shown in Reference Image 1 without modification. The model is wearing the outfit exactly as shown in Reference Image 1.\\n\\nFraming: chest-up vertical 9:16 composition. Eye-level stabilized commercial tracking shot.\\n\\nLighting control: consistent soft frontal key light locked to the subject’s face at all times. The face must remain evenly illuminated throughout the entire clip regardless of camera pan. No harsh shadows under eyes. No dark patches across cheeks. Skin tone must appear bright, clean, and naturally radiant. Balanced exposure on face with soft highlight retention and smooth shadow roll-off. Background exposure remains natural and slightly softer than subject priority.\\n\\nScene action: The model performs a slow, natural TikTok-style continuous stroll toward the camera. Movement remains fluid from start to finish with no full stop and no static posing. She takes small relaxed steps forward while maintaining consistent rhythm. Arms swing naturally. Hands remain relaxed at her sides with loose fingers, never touching, holding, adjusting, or interacting with the outfit. No pocket posing. No fabric contact.\\n\\nCamera movement: dynamic lateral tracking pan with controlled parallax. The camera glides smoothly from left to right while simultaneously matching the model’s forward walking speed. The model remains perfectly centered in frame at all times, acting as the stable focal point. The outfit stays locked in the middle of the composition.\\n\\nParallax effect: background shifts visibly from left to right while the subject stays centered and stable, creating depth and premium fashion advertisement energy. No orbit. No circular movement. No arc spin. No vertical tilt. No zoom. Strict horizontal lateral glide only.\\n\\nMid-sequence, she performs a subtle micro weight shift while still walking, maintaining uninterrupted motion. Head movement is identity-safe: a gentle turn within 30–45 degrees maximum while walking, both eyes visible at all times. She reconnects eye contact naturally without stopping. No extreme angles. No spinning. No back view. No side-profile longer than one second.\\n\\nFabric selling through motion only: consistent walking bounce, subtle airflow response, slight rhythmic movement from step cadence. The structure, fit, and flow of the outfit are revealed purely through uninterrupted natural motion.\\n\\nEnding: lateral camera motion gradually softens but never fully stops. The model continues gentle forward motion until cut. No freeze. No static frame. No exit frame.\\n\\nMicro realism boost: subtle breathing movement in shoulders and chest, natural blink timing, gentle hair drift with motion, slight imperfect human rhythm in steps, smooth cinematic glide with minimal organic stabilization.",
+                    "audio_enabled": false,
+                        "audio_prompt": "silent",
+                            "audio_negative_prompt": "spinning, twirling, back-view, side-profile, touching outfit, adjusting clothes, speaking, music, morphing, orbit camera, circular camera movement, zooming, harsh shadows on face, underexposed face",
+                                "consistency_mode": "strict_character_lock_high_fidelity",
+                                    "camera_movement": "cinematic_lateral_tracking_pan_locked_center",
+                                        "style_raw": "natural lighting with locked frontal key light, bright clean skin tone, soft diffused highlights, premium fashion advertisement energy, realistic human movement, strong parallax depth",
+                                            "aspect_ratio": "9:16"
 }
 `;
 
 const VIDEO_PROMPT_ZOOM = `
 {
-  "product_detected": "top_or_two_piece_set",
-  "selected_case": "hard_product_lock_natural_lifestyle_master",
-  "movement_style": "short walk then natural relaxed stance",
-  "video_duration": "6 seconds",
-  "video_prompt": "STRICT PRODUCT LOCK:\\nThe outfit must remain 100% identical to Reference Image 1.\\nNo redesign.\\nNo reinterpretation.\\nNo modification of garment structure.\\nNo change in fit, length, waistline, stitching, fabric pattern, sleeve length, shorts cut, waistband structure, or silhouette.\\nThe exact same garment proportions and construction must be preserved.\\nDo not add elastic waist if not present.\\nDo not tighten or loosen fit.\\nDo not alter print scale or placement.\\nThe system must animate the existing garment only and must not generate a new garment version.\\nPixel-level consistency with Reference Image 1 is required.\\n\\nSCENE LOCK:\\nBackground must remain exactly the same as the reference image.\\nDo not modify environment, lighting direction, time of day, or location context.\\n\\nSEQUENCE STRUCTURE (6 seconds total):\\n0.0–1.0s: The model takes one natural step forward and gradually slows down.\\nShe transitions into a relaxed stance without abrupt stopping.\\n\\nNATURAL LIFESTYLE BODY BEHAVIOR:\\nShe is not posing for a photoshoot.\\nShe is simply standing casually as if someone nearby is filming her naturally.\\n\\nBefore settling, she makes a small natural balance adjustment.\\nWeight shifts subtly and unconsciously, not exaggerated.\\nShoulders must not be perfectly level.\\nKnees relaxed.\\nHips neutral without intentional emphasis.\\n\\nArms must not be locked.\\nIf one hand is in a pocket, the other arm remains relaxed and loose.\\nIf she touches her hair, it must feel like a real small adjustment, not a styled pose.\\n\\nAvoid symmetrical straight posture.\\nAvoid dramatic fashion stance.\\nAvoid runway energy.\\n\\nAllow micro-transitions:\\nsubtle breathing movement,\\ntiny posture correction,\\nslight imperfect timing before settling,\\nnatural eye movement with brief soft glance.\\n\\nShe must feel alive and present, not frozen.\\n\\nCAMERA CHOREOGRAPHY:\\n1.0–2.5s: Natural close-in toward upper torso fabric to reveal visible weave texture and stitching detail. Not aggressive macro.\\n2.5–3.5s: Smooth vertical pan downward from chest level to waist level only.\\n3.5–6.0s: Smooth gradual pull-back revealing upper body and face framing.\\n\\nFraming must not go below waist level during downward phase.\\n\\nStrict restrictions:\\nNo garment redesign.\\nNo waistband modification.\\nNo silhouette alteration.\\nNo lifting hem.\\nNo pulling fabric upward.\\nNo exaggerated pose.\\nNo stiff frozen posture.\\nNo spinning.\\n\\nMicro realism boost:\\nvisible textile weave clarity,\\nnatural fabric micro-folds,\\nsubtle breathing movement,\\nslight handheld camera drift like casual smartphone filming,\\nrelaxed human posture dynamics.",
-  "audio_enabled": false,
-  "audio_prompt": "silent",
-  "audio_negative_prompt": "garment redesign, altered waistband, modified silhouette, fabric pattern change, elastic waist modification, lifting hem, pulling fabric upward, exaggerated pose, runway stance, stiff posture, below waist framing during downward phase, spinning, morphing",
-  "consistency_mode": "strict_character_lock_high_fidelity",
-  "camera_movement": "close_in_then_pan_to_waist_then_pullback",
-  "style_raw": "natural lifestyle realism with hard product lock",
-  "aspect_ratio": "9:16"
+    "product_detected": "top_or_two_piece_set",
+        "selected_case": "hard_product_lock_natural_lifestyle_master",
+            "movement_style": "short walk then natural relaxed stance",
+                "video_duration": "6 seconds",
+                    "video_prompt": "STRICT PRODUCT LOCK:\\nThe outfit must remain 100% identical to Reference Image 1.\\nNo redesign.\\nNo reinterpretation.\\nNo modification of garment structure.\\nNo change in fit, length, waistline, stitching, fabric pattern, sleeve length, shorts cut, waistband structure, or silhouette.\\nThe exact same garment proportions and construction must be preserved.\\nDo not add elastic waist if not present.\\nDo not tighten or loosen fit.\\nDo not alter print scale or placement.\\nThe system must animate the existing garment only and must not generate a new garment version.\\nPixel-level consistency with Reference Image 1 is required.\\n\\nSCENE LOCK:\\nBackground must remain exactly the same as the reference image.\\nDo not modify environment, lighting direction, time of day, or location context.\\n\\nSEQUENCE STRUCTURE (6 seconds total):\\n0.0–1.0s: The model takes one natural step forward and gradually slows down.\\nShe transitions into a relaxed stance without abrupt stopping.\\n\\nNATURAL LIFESTYLE BODY BEHAVIOR:\\nShe is not posing for a photoshoot.\\nShe is simply standing casually as if someone nearby is filming her naturally.\\n\\nBefore settling, she makes a small natural balance adjustment.\\nWeight shifts subtly and unconsciously, not exaggerated.\\nShoulders must not be perfectly level.\\nKnees relaxed.\\nHips neutral without intentional emphasis.\\n\\nArms must not be locked.\\nIf one hand is in a pocket, the other arm remains relaxed and loose.\\nIf she touches her hair, it must feel like a real small adjustment, not a styled pose.\\n\\nAvoid symmetrical straight posture.\\nAvoid dramatic fashion stance.\\nAvoid runway energy.\\n\\nAllow micro-transitions:\\nsubtle breathing movement,\\ntiny posture correction,\\nslight imperfect timing before settling,\\nnatural eye movement with brief soft glance.\\n\\nShe must feel alive and present, not frozen.\\n\\nCAMERA CHOREOGRAPHY:\\n1.0–2.5s: Natural close-in toward upper torso fabric to reveal visible weave texture and stitching detail. Not aggressive macro.\\n2.5–3.5s: Smooth vertical pan downward from chest level to waist level only.\\n3.5–6.0s: Smooth gradual pull-back revealing upper body and face framing.\\n\\nFraming must not go below waist level during downward phase.\\n\\nStrict restrictions:\\nNo garment redesign.\\nNo waistband modification.\\nNo silhouette alteration.\\nNo lifting hem.\\nNo pulling fabric upward.\\nNo exaggerated pose.\\nNo stiff frozen posture.\\nNo spinning.\\n\\nMicro realism boost:\\nvisible textile weave clarity,\\nnatural fabric micro-folds,\\nsubtle breathing movement,\\nslight handheld camera drift like casual smartphone filming,\\nrelaxed human posture dynamics.",
+                        "audio_enabled": false,
+                            "audio_prompt": "silent",
+                                "audio_negative_prompt": "garment redesign, altered waistband, modified silhouette, fabric pattern change, elastic waist modification, lifting hem, pulling fabric upward, exaggerated pose, runway stance, stiff posture, below waist framing during downward phase, spinning, morphing",
+                                    "consistency_mode": "strict_character_lock_high_fidelity",
+                                        "camera_movement": "close_in_then_pan_to_waist_then_pullback",
+                                            "style_raw": "natural lifestyle realism with hard product lock",
+                                                "aspect_ratio": "9:16"
 }
 `;
 
@@ -171,6 +221,11 @@ function init() {
 function initPersonas() {
     if (Object.keys(state.personas).length === 0) {
         state.personas["Master Role (Default)"] = MASTER_ROLE;
+        state.personas["UGC รีวิว"] = UGC_ROLE;
+        savePersonasToStorage();
+    } else if (!state.personas["UGC รีวิว"]) {
+        // Auto-add new role if missing
+        state.personas["UGC รีวิว"] = UGC_ROLE;
         savePersonasToStorage();
     }
     updatePersonaDropdown();
@@ -224,15 +279,28 @@ function setupPersonaEvents() {
         closeModal();
     });
     els.resetDefaultBtn.addEventListener('click', () => {
-        if (confirm("คืนค่า Master Role?")) {
-            els.modalPersonaContent.value = MASTER_ROLE;
-            showToast("คืนค่าเรียบร้อย", "success");
+        const editingName = els.modalPersonaName.value.trim().toLowerCase();
+        let defaultContent = null;
+
+        if (editingName.includes("master role")) {
+            defaultContent = MASTER_ROLE;
+        } else if (editingName.includes("ugc")) {
+            defaultContent = UGC_ROLE;
+        }
+
+        if (defaultContent) {
+            if (confirm(`คืนค่า "${els.modalPersonaName.value.trim()}" เป็นค่าเริ่มต้น?`)) {
+                els.modalPersonaContent.value = defaultContent;
+                showToast("คืนค่าเรียบร้อย", "success");
+            }
+        } else {
+            showToast("ไม่พบค่าเริ่มต้นสำหรับบทบาทนี้", "error");
         }
     });
     els.deletePersonaBtn.addEventListener('click', () => {
         const name = els.personaSelect.value;
         if (!name) return showToast("กรุณาเลือกบทบาท", "error");
-        if (!confirm(`ยืนยันการลบ "${name}"?`)) return;
+        if (!confirm(`ยืนยันการลบ "${name}" ? `)) return;
         delete state.personas[name];
         savePersonasToStorage();
         updatePersonaDropdown();
@@ -248,7 +316,8 @@ function openModal(mode, personaName = null) {
         els.modalPersonaName.value = personaName;
         els.modalPersonaContent.value = state.personas[personaName];
         els.saveModalPersonaBtn.dataset.oldName = personaName;
-        els.resetDefaultBtn.style.display = personaName.includes("Master Role") ? "block" : "none";
+        const lowerName = personaName.toLowerCase();
+        els.resetDefaultBtn.style.display = (lowerName.includes("master role") || lowerName.includes("ugc")) ? "block" : "none";
     } else {
         els.modalPersonaName.value = "";
         els.modalPersonaContent.value = "";

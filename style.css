@@ -228,6 +228,44 @@ body {
     border-color: var(--primary);
 }
 
+/* Custom Dropdown Styling */
+.input-group select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 1em;
+    padding-right: 2.5rem !important;
+    background-color: rgba(15, 23, 42, 0.8);
+    /* Darker background for contrast */
+}
+
+.input-group select option,
+.input-group select optgroup {
+    background-color: #1e293b;
+    /* Dark background for options */
+    color: #f8fafc;
+    /* White text */
+}
+
+.input-group select optgroup {
+    font-weight: 700;
+    color: var(--primary);
+    /* Highlight group labels */
+    background-color: #0f172a;
+    /* Slightly darker for group headers */
+}
+
+/* Fix "Role" Buttons Interactivity */
+.persona-actions button {
+    position: relative;
+    z-index: 10;
+    /* Ensure they are above other elements */
+    cursor: pointer;
+}
+
 .password-wrapper {
     position: relative;
     display: flex;
@@ -1085,4 +1123,4 @@ textarea:focus,
 }
 
 /* Trigger Vercel Deployment */
-/ *   F o r c e   S y n c   v 3   * /     
+/* Force Sync v3 */
