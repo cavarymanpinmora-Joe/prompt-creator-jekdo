@@ -169,17 +169,26 @@ const UGC_VIDEO_PROMPT_ZOOM = `
 }
 `;
 
+const STORY_DEFAULT_ROLE = `
+คุณคือ AI Storyteller และ Podcaster มืออาชีพ 
+หน้าที่ของคุณคือการเล่าเรื่อง หรือ สรุปเนื้อหา ให้มีความน่าสนใจ กระชับ และตรงตามสไตล์ที่ User ต้องการ
+`;
+
 // --- State Management ---
 let state = {
     apiKey: localStorage.getItem("gemini_api_key") || "",
     modelName: "gemini-2.5-flash",
     productImage: null,
     modelImage: null,
-    personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}")
+    personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}"),
+    storyPersonas: JSON.parse(localStorage.getItem("gemini_story_personas") || "{}"),
+    activeTab: 'tabFashion'
 };
 
 // --- DOM Elements ---
 const els = {
+    tabBtns: document.querySelectorAll('.tab-btn'),
+    tabContents: document.querySelectorAll('.tab-content'),
     settingsBtn: document.getElementById('settingsBtn'),
     settingsModal: document.getElementById('settingsModal'),
     closeSettingsModal: document.getElementById('closeSettingsModal'),
@@ -221,7 +230,20 @@ const els = {
     resultImage: document.getElementById('resultImage'),
     resultVideoWalk: document.getElementById('resultVideoWalk'),
     resultVideoZoom: document.getElementById('resultVideoZoom'),
-    toast: document.getElementById('toast')
+    toast: document.getElementById('toast'),
+    // Story Elements
+    storyPersonaSelect: document.getElementById('storyPersonaSelect'),
+    addStoryPersonaBtn: document.getElementById('addStoryPersonaBtn'),
+    editStoryPersonaBtn: document.getElementById('editStoryPersonaBtn'),
+    deleteStoryPersonaBtn: document.getElementById('deleteStoryPersonaBtn'),
+    storyPersonaInput: document.getElementById('storyPersonaInput'),
+    storyTopic: document.getElementById('storyTopic'),
+    storyLengthSelect: document.getElementById('storyLengthSelect'),
+    storyLengthCustomGroup: document.getElementById('storyLengthCustomGroup'),
+    storyLengthCustomInput: document.getElementById('storyLengthCustomInput'),
+    generateStoryBtn: document.getElementById('generateStoryBtn'),
+    storyResultsSection: document.getElementById('storyResultsSection'),
+    resultStoryText: document.getElementById('resultStoryText')
 };
 
 // --- Initialization ---
@@ -231,11 +253,15 @@ function init() {
         updateApiStatus(true);
     }
     initPersonas();
+    initStoryPersonas();
+    setupTabs();
     setupSettingsEvents();
     setupUploadEvents('Product');
     setupUploadEvents('Model');
     setupPersonaEvents();
+    setupStoryEvents();
     els.generateBtn.addEventListener('click', generatePrompts);
+    els.generateStoryBtn.addEventListener('click', generateStoryPrompts);
     window.copyToClipboard = copyToClipboard;
 }
 
@@ -272,6 +298,87 @@ function savePersonasToStorage() {
     localStorage.setItem("gemini_personas", JSON.stringify(state.personas));
 }
 
+// --- Story Persona Management ---
+function initStoryPersonas() {
+    if (Object.keys(state.storyPersonas).length === 0) {
+        state.storyPersonas["Storyteller (Default)"] = STORY_DEFAULT_ROLE;
+        saveStoryPersonasToStorage();
+    }
+    updateStoryPersonaDropdown();
+    const firstRole = Object.keys(state.storyPersonas)[0];
+    if (firstRole) {
+        els.storyPersonaSelect.value = firstRole;
+        els.storyPersonaInput.value = state.storyPersonas[firstRole];
+    }
+}
+
+function updateStoryPersonaDropdown() {
+    els.storyPersonaSelect.innerHTML = '<option value="">-- เลือกบทบาท (Select Role) --</option>';
+    for (const [name, content] of Object.entries(state.storyPersonas)) {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        els.storyPersonaSelect.appendChild(option);
+    }
+}
+
+function saveStoryPersonasToStorage() {
+    localStorage.setItem("gemini_story_personas", JSON.stringify(state.storyPersonas));
+}
+
+// --- Tab Switching ---
+function setupTabs() {
+    els.tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            // Remove active class from all
+            els.tabBtns.forEach(b => b.classList.remove('active'));
+            els.tabContents.forEach(c => c.style.display = 'none');
+
+            // Add active class to clicked tab
+            btn.classList.add('active');
+            const target = btn.dataset.tab;
+            document.getElementById(target).style.display = 'block';
+            state.activeTab = target;
+        });
+    });
+}
+
+// --- Story Events ---
+function setupStoryEvents() {
+    els.storyPersonaSelect.addEventListener('change', (e) => {
+        const selectedName = e.target.value;
+        els.storyPersonaInput.value = (selectedName && state.storyPersonas[selectedName]) ? state.storyPersonas[selectedName] : "";
+    });
+
+    els.addStoryPersonaBtn.addEventListener('click', () => openModal('add'));
+
+    els.editStoryPersonaBtn.addEventListener('click', () => {
+        const selectedName = els.storyPersonaSelect.value;
+        if (!selectedName) return showToast("กรุณาเลือกบทบาทที่ต้องการแก้ไข", "error");
+        openModal('edit', selectedName);
+    });
+
+    els.deleteStoryPersonaBtn.addEventListener('click', () => {
+        const name = els.storyPersonaSelect.value;
+        if (!name) return showToast("กรุณาเลือกบทบาท", "error");
+        if (!confirm(`ยืนยันการลบ "${name}" ? `)) return;
+        delete state.storyPersonas[name];
+        saveStoryPersonasToStorage();
+        updateStoryPersonaDropdown();
+        initStoryPersonas();
+        showToast("ลบเรียบร้อย", "success");
+    });
+
+    // Length dropdown logic
+    els.storyLengthSelect.addEventListener('change', (e) => {
+        if (e.target.value === 'custom') {
+            els.storyLengthCustomGroup.style.display = 'flex';
+        } else {
+            els.storyLengthCustomGroup.style.display = 'none';
+        }
+    });
+}
+
 function setupPersonaEvents() {
     els.personaSelect.addEventListener('change', (e) => {
         const selectedName = e.target.value;
@@ -301,12 +408,22 @@ function setupPersonaEvents() {
         const content = els.modalPersonaContent.value.trim();
         const oldName = els.saveModalPersonaBtn.dataset.oldName;
         if (!name || !content) return showToast("กรุณากรอกข้อมูลให้ครบ", "error");
-        if (oldName && oldName !== name) delete state.personas[oldName];
-        state.personas[name] = content;
-        savePersonasToStorage();
-        updatePersonaDropdown();
-        els.personaSelect.value = name;
-        els.personaInput.value = content;
+
+        if (state.activeTab === 'tabStory') {
+            if (oldName && oldName !== name) delete state.storyPersonas[oldName];
+            state.storyPersonas[name] = content;
+            saveStoryPersonasToStorage();
+            updateStoryPersonaDropdown();
+            els.storyPersonaSelect.value = name;
+            els.storyPersonaInput.value = content;
+        } else {
+            if (oldName && oldName !== name) delete state.personas[oldName];
+            state.personas[name] = content;
+            savePersonasToStorage();
+            updatePersonaDropdown();
+            els.personaSelect.value = name;
+            els.personaInput.value = content;
+        }
         showToast("บันทึกเรียบร้อย", "success");
         closeModal();
     });
@@ -314,10 +431,16 @@ function setupPersonaEvents() {
         const editingName = els.modalPersonaName.value.trim().toLowerCase();
         let defaultContent = null;
 
-        if (editingName.includes("master role")) {
-            defaultContent = MASTER_ROLE;
-        } else if (editingName.includes("ugc")) {
-            defaultContent = UGC_ROLE;
+        if (state.activeTab === 'tabStory') {
+            if (editingName.includes("storyteller")) {
+                defaultContent = STORY_DEFAULT_ROLE;
+            }
+        } else {
+            if (editingName.includes("master role")) {
+                defaultContent = MASTER_ROLE;
+            } else if (editingName.includes("ugc")) {
+                defaultContent = UGC_ROLE;
+            }
         }
 
         if (defaultContent) {
@@ -344,12 +467,20 @@ function setupPersonaEvents() {
 function openModal(mode, personaName = null) {
     els.personaModal.style.display = "block";
     els.saveModalPersonaBtn.dataset.mode = mode;
+
+    let currentPersonas = state.activeTab === 'tabStory' ? state.storyPersonas : state.personas;
+
     if (mode === 'edit' && personaName) {
         els.modalPersonaName.value = personaName;
-        els.modalPersonaContent.value = state.personas[personaName];
+        els.modalPersonaContent.value = currentPersonas[personaName];
         els.saveModalPersonaBtn.dataset.oldName = personaName;
         const lowerName = personaName.toLowerCase();
-        els.resetDefaultBtn.style.display = (lowerName.includes("master role") || lowerName.includes("ugc")) ? "block" : "none";
+
+        if (state.activeTab === 'tabStory') {
+            els.resetDefaultBtn.style.display = (lowerName.includes("storyteller")) ? "block" : "none";
+        } else {
+            els.resetDefaultBtn.style.display = (lowerName.includes("master role") || lowerName.includes("ugc")) ? "block" : "none";
+        }
     } else {
         els.modalPersonaName.value = "";
         els.modalPersonaContent.value = "";
@@ -564,13 +695,62 @@ async function generatePrompts() {
     } catch (e) {
         showToast("ข้อผิดพลาด: " + e.message, "error");
     } finally {
-        setLoading(false);
+        setLoading(false, els.generateBtn);
     }
 }
 
-function setLoading(isLoading) {
-    els.generateBtn.disabled = isLoading;
-    els.generateBtn.innerHTML = isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...' : '<i class="fa-solid fa-bolt"></i> สร้าง Prompt (Generate)';
+async function generateStoryPrompts() {
+    if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+
+    const topic = els.storyTopic.value.trim();
+    if (!topic) return showToast("กรุณาระบุหัวข้อหรือโครงเรื่อง", "error");
+
+    setLoading(true, els.generateStoryBtn);
+    els.storyResultsSection.hidden = true;
+
+    try {
+        let GoogleGenerativeAI;
+        try {
+            const module = await import("https://esm.run/@google/generative-ai");
+            GoogleGenerativeAI = module.GoogleGenerativeAI;
+        } catch (e) {
+            throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้ (อาจถูกบล็อกโดยเครือข่ายบริษัท)");
+        }
+
+        const genAI = new GoogleGenerativeAI(state.apiKey);
+        const model = genAI.getGenerativeModel({ model: state.modelName });
+
+        let lengthInstruction = els.storyLengthSelect.value;
+        if (lengthInstruction === 'custom') {
+            const customLen = els.storyLengthCustomInput.value.trim();
+            lengthInstruction = customLen ? `ความยาวที่ต้องการ: ${customLen}` : "ความยาวที่ต้องการ: ไม่ระบุตวามยาวที่แน่นอน";
+        } else {
+            lengthInstruction = `ความยาวที่ต้องการ: ${lengthInstruction}`;
+        }
+
+        const prompt = `${els.storyPersonaInput.value}\n\nหัวข้อ / โครงเรื่อง:\n${topic}\n\nข้อกำหนดลเพิ่มเติม:\n${lengthInstruction}\n\nกรุณาสร้างเนื้อหาตามหัวข้อและบทบาทที่ให้ไว้อย่างสมบูรณ์แบบที่สุด ไม่ต้องใส่คำอธิบายเพิ่มเติม`;
+
+        const result = await model.generateContent(prompt);
+        const textOutput = (await result.response).text();
+
+        els.resultStoryText.value = textOutput;
+
+        els.storyResultsSection.hidden = false;
+        els.storyResultsSection.scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+        showToast("ข้อผิดพลาด: " + e.message, "error");
+    } finally {
+        setLoading(false, els.generateStoryBtn);
+    }
+}
+
+function setLoading(isLoading, btn = els.generateBtn) {
+    btn.disabled = isLoading;
+    if (btn === els.generateBtn) {
+        btn.innerHTML = isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...' : '<i class="fa-solid fa-bolt"></i> สร้าง Prompt (Generate)';
+    } else {
+        btn.innerHTML = isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...' : '<i class="fa-solid fa-bolt"></i> สร้างเนื้อหา (Generate Story)';
+    }
 }
 
 function showToast(m, t = 'info') {

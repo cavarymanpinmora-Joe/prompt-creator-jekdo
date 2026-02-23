@@ -537,7 +537,8 @@ textarea#personaInput {
     align-items: center;
 }
 
-#personaSelect {
+#personaSelect,
+#storyPersonaSelect {
     flex: 1;
 }
 
@@ -849,16 +850,81 @@ textarea#personaInput {
 
 /* ... Rest of styles ... */
 
-.external-links {
+.header-tools {
     display: flex;
-    gap: 10px;
+    gap: 12px;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.dropdown-group {
+    position: relative;
+    display: inline-block;
+}
+
+.dropdown-menu {
+    display: none;
+    position: absolute;
+    right: -15px;
+    top: 100%;
+    margin-top: 5px;
+    background: rgba(15, 23, 42, 0.95);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    min-width: 170px;
+    border-radius: 12px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    overflow: visible;
+    /* Changed from hidden for the pseudo-element bridge */
+    animation: fadeIn 0.2s ease;
+}
+
+/* Invisible bridge so hover doesn't break when moving mouse down */
+.dropdown-menu::before {
+    content: '';
+    position: absolute;
+    top: -15px;
+    left: 0;
+    right: 0;
+    height: 15px;
+    background: transparent;
+}
+
+.dropdown-group:hover .dropdown-menu {
+    display: flex;
+    flex-direction: column;
+}
+
+.dropdown-item {
+    padding: 12px 16px;
+    color: var(--text-white);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: background 0.2s;
+}
+
+.dropdown-item i {
+    width: 20px;
+    text-align: center;
+    font-size: 1rem;
+}
+
+.dropdown-item:hover {
+    background: rgba(255, 255, 255, 0.1);
 }
 
 .link-btn {
     text-decoration: none;
-    color: var(--text-secondary);
+    color: var(--text-white);
+    /* Slightly brighter base color */
     background: rgba(255, 255, 255, 0.05);
-    padding: 8px 16px;
+    padding: 8px 18px;
+    /* Slightly wider padding */
     border-radius: 20px;
     font-size: 0.85rem;
     transition: all 0.3s ease;
@@ -1124,3 +1190,64 @@ textarea:focus,
 
 /* Trigger Vercel Deployment */
 /* Force Sync v3 */
+
+/* ==== TAB NAVIGATION STYLES ==== */
+.tabs-container {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.tab-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--glass-border);
+    color: var(--text-gray);
+    padding: 0.8rem 2rem;
+    border-radius: 30px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.tab-btn i {
+    font-size: 1.1rem;
+}
+
+.tab-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-white);
+}
+
+.tab-btn.active {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    border-color: transparent;
+    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+}
+
+/* ==== STORY CREATOR STYLES ==== */
+.story-editable-output {
+    width: 100%;
+    min-height: 400px;
+    background: rgba(0, 0, 0, 0.3) !important;
+    border: 1px solid var(--glass-border) !important;
+    border-radius: 8px;
+    padding: 1.5rem !important;
+    color: #f8fafc !important;
+    font-size: 1.05rem !important;
+    line-height: 1.7 !important;
+    font-family: var(--font-main);
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.3s;
+}
+
+.story-editable-output:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
+}

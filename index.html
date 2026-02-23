@@ -42,11 +42,24 @@
             </div>
 
             <!-- External Links (Right) -->
-            <div class="external-links">
-                <a href="https://labs.google/fx/tools/flow" target="_blank" class="link-btn modern"><i
-                        class="fa-solid fa-image"></i> Image Gen</a>
-                <a href="https://grok.com/imagine" target="_blank" class="link-btn modern"><i
-                        class="fa-solid fa-video"></i> Video Gen</a>
+            <div class="header-tools">
+                <div class="dropdown-group">
+                    <button class="link-btn modern dropdown-toggle">
+                        <i class="fa-solid fa-layer-group"></i> AI Tools <i class="fa-solid fa-chevron-down"
+                            style="font-size: 0.6rem; opacity: 0.7;"></i>
+                    </button>
+                    <div class="dropdown-menu">
+                        <a href="https://labs.google/fx/tools/flow" target="_blank" class="dropdown-item">
+                            <i class="fa-solid fa-image" style="color: var(--primary);"></i> Image Gen
+                        </a>
+                        <a href="https://grok.com/imagine" target="_blank" class="dropdown-item">
+                            <i class="fa-solid fa-video" style="color: var(--secondary);"></i> Video Gen
+                        </a>
+                        <a href="https://aistudio.google.com/generate-speech" target="_blank" class="dropdown-item">
+                            <i class="fa-solid fa-music" style="color: #3b82f6;"></i> Speech Audio
+                        </a>
+                    </div>
+                </div>
                 <button id="settingsBtn" class="link-btn modern"><i class="fa-solid fa-sliders"></i> Settings</button>
             </div>
         </div>
@@ -54,191 +67,289 @@
         <!-- Clean Header -->
         <header class="app-header-clean">
             <h1>Prompt Creator <span class="highlight">by Jekdo</span></h1>
-            <p>สร้าง Prompt แฟชั่นระดับมืออาชีพ สำหรับ TikTok</p>
+            <p>สร้าง Prompt ระดับมืออาชีพ </p>
         </header>
+
+        <!-- Tab Navigation -->
+        <div class="tabs-container">
+            <button class="tab-btn active" data-tab="tabFashion"><i class="fa-solid fa-camera"></i> Fashion
+                Prompt</button>
+            <button class="tab-btn" data-tab="tabStory"><i class="fa-solid fa-book-open"></i> Story Prompt</button>
+        </div>
 
         <!-- Main Content -->
         <main>
-            <!-- Persona Section (Moved to Top) -->
-            <section class="glass-panel persona-panel">
-                <div class="panel-header">
-                    <h2><i class="fa-solid fa-robot"></i> บทบาท AI (AI Persona)</h2>
-                </div>
-                <div class="panel-content">
-                    <div class="input-group">
-                        <label for="personaSelect">เลือกบทบาท (AI Persona)</label>
-                        <div class="persona-controls">
-                            <select id="personaSelect">
-                                <option value="">-- เลือกบทบาท (Select Role) --</option>
-                            </select>
-                            <div class="persona-actions">
-                                <button id="addPersonaBtn" class="btn-icon primary" title="เพิ่มบทบาทใหม่">
-                                    <i class="fa-solid fa-plus"></i>
-                                </button>
-                                <button id="editPersonaBtn" class="btn-icon secondary" title="แก้ไขบทบาท">
-                                    <i class="fa-solid fa-pen"></i>
-                                </button>
-                                <button id="deletePersonaBtn" class="btn-icon danger" title="ลบบทบาท">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
+            <!-- Fashion Tab -->
+            <div id="tabFashion" class="tab-content active">
+                <!-- Persona Section (Moved to Top) -->
+                <section class="glass-panel persona-panel">
+                    <div class="panel-header">
+                        <h2><i class="fa-solid fa-robot"></i> บทบาท AI (AI Persona)</h2>
+                    </div>
+                    <div class="panel-content">
+                        <div class="input-group">
+                            <label for="personaSelect">เลือกบทบาท (AI Persona)</label>
+                            <div class="persona-controls">
+                                <select id="personaSelect">
+                                    <option value="">-- เลือกบทบาท (Select Role) --</option>
+                                </select>
+                                <div class="persona-actions">
+                                    <button id="addPersonaBtn" class="btn-icon primary" title="เพิ่มบทบาทใหม่">
+                                        <i class="fa-solid fa-plus"></i>
+                                    </button>
+                                    <button id="editPersonaBtn" class="btn-icon secondary" title="แก้ไขบทบาท">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button id="deletePersonaBtn" class="btn-icon danger" title="ลบบทบาท">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
+                        <!-- Hidden input to store current persona content for generation -->
+                        <input type="hidden" id="personaInput">
                     </div>
-                    <!-- Hidden input to store current persona content for generation -->
-                    <input type="hidden" id="personaInput">
-                </div>
-            </section>
+                </section>
 
-            <!-- Upload Section -->
-            <section class="upload-grid">
-                <!-- Product Image -->
-                <div class="upload-card glass-panel">
-                    <div class="card-header">
-                        <i class="fa-solid fa-shirt"></i>
-                        <h3>รูปสินค้า (Product)</h3>
-                    </div>
-                    <div class="drop-zone" id="dropZoneProduct">
-                        <input type="file" id="fileInputProduct" accept="image/*" hidden>
-                        <div class="upload-placeholder" id="placeholderProduct">
-                            <i class="fa-solid fa-cloud-arrow-up"></i>
-                            <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
+                <!-- Upload Section -->
+                <section class="upload-grid">
+                    <!-- Product Image -->
+                    <div class="upload-card glass-panel">
+                        <div class="card-header">
+                            <i class="fa-solid fa-shirt"></i>
+                            <h3>รูปสินค้า (Product)</h3>
                         </div>
-                        <img id="previewProduct" class="preview-img" hidden>
-                        <button class="remove-btn" id="removeProduct" hidden><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                    <!-- Moved URL Input Outside -->
-                    <div class="url-input-container">
-                        <input type="text" class="url-input" id="urlInputProduct" placeholder="หรือวางลิงค์รูป... (URL)"
-                            onclick="event.stopPropagation()">
-                    </div>
-                </div>
-
-                <!-- Model Image -->
-                <div class="upload-card glass-panel">
-                    <div class="card-header">
-                        <i class="fa-solid fa-user-astronaut"></i>
-                        <h3>รูปนางแบบ (Model)</h3>
-                    </div>
-                    <div class="drop-zone" id="dropZoneModel">
-                        <input type="file" id="fileInputModel" accept="image/*" hidden>
-                        <div class="upload-placeholder" id="placeholderModel">
-                            <i class="fa-solid fa-cloud-arrow-up"></i>
-                            <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
+                        <div class="drop-zone" id="dropZoneProduct">
+                            <input type="file" id="fileInputProduct" accept="image/*" hidden>
+                            <div class="upload-placeholder" id="placeholderProduct">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
+                            </div>
+                            <img id="previewProduct" class="preview-img" hidden>
+                            <button class="remove-btn" id="removeProduct" hidden><i
+                                    class="fa-solid fa-xmark"></i></button>
                         </div>
-                        <img id="previewModel" class="preview-img" hidden>
-                        <button class="remove-btn" id="removeModel" hidden><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                    <!-- Moved URL Input Outside -->
-                    <div class="url-input-container">
-                        <input type="text" class="url-input" id="urlInputModel" placeholder="หรือวางลิงค์รูป... (URL)"
-                            onclick="event.stopPropagation()">
-                    </div>
-                </div>
-            </section>
-
-
-
-            <!-- Context Inputs Section -->
-            <section class="glass-panel context-panel">
-                <div class="panel-header">
-                    <h2><i class="fa-solid fa-list-check"></i> รายละเอียดเพิ่มเติม (Context Details)</h2>
-                </div>
-                <div class="panel-content">
-                    <div class="input-group">
-                        <label for="productContext">1. ชื่อสินค้า / รายละเอียดสินค้า (Product Details)</label>
-                        <textarea id="productContext"
-                            placeholder="เช่น: เสื้อยืด Oversize สีดำ สกรีนลายกราฟิกแนว Street..."></textarea>
-                    </div>
-                    <div class="input-group">
-                        <label for="sceneContext">2. สถานที่ / บรรยากาศ (Scene & Vibe)</label>
-                        <textarea id="sceneContext"
-                            placeholder="เช่น: ถ่ายในคาเฟ่แสงธรรมชาติ, บรรยากาศอบอุ่น, หรือ Rooftop ตอนกลางคืน..."></textarea>
-                    </div>
-                    <div class="input-group">
-                        <label for="poseSelect">3. เลือกท่าโพส (Pose Selection) <span
-                                class="optional">(Optional)</span></label>
-                        <select id="poseSelect" class="form-select">
-                            <option value="Random">🎲 สุ่มท่าโพส (Random) - ให้ AI เลือกท่าที่สวยที่สุดให้</option>
-
-                            <optgroup label="Master Role Poses">
-                                <option value="Icon Stand">🧍‍♀️ ยืนหน้าตรง (Icon Stand) - ยืนตรงมั่นใจ
-                                    ทิ้งน้ำหนักขาข้างเดียว มือทัดหู</option>
-                                <option value="Modern Touch">💃 บิดเอวโชว์ทรง (Modern Touch) - บิดตัวเล็กน้อย 15 องศา
-                                    มือแตะเอว</option>
-                                <option value="Natural Stride">🚶‍♀️ ก้าวเดิน (Natural Stride) -
-                                    ก้าวเท้ามาข้างหน้าเล็กน้อย ให้เห็น Movement</option>
-                                <option value="Confident Lean">😏 โน้มตัว (Confident Lean) - ยืนโน้มตัวมาข้างหน้า
-                                    มือประสานระดับเอวต่ำ</option>
-                                <option value="Modern Arch">🙆‍♀️ แอ่นอก (Modern Arch) - ยกแขนแตะท้ายทอย กางศอกกว้าง
-                                    เปิดหน้าผ้าชัด 100%</option>
-                                <option value="The Pocket Hook">👖 เกี่ยวเป๋า (The Pocket Hook) - หน้าตรง
-                                    นิ้วเกี่ยวขอบกางเกง กางศอกเล็กน้อย</option>
-                            </optgroup>
-
-                            <optgroup label="UGC รีวิว Poses">
-                                <option value="Pose A (Standard Selfie)">🤳 Pose A (Standard Selfie) - ยืนหน้าตรง
-                                    เอียงคอเล็กน้อย ดูเป็นธรรมชาติ</option>
-                                <option value="Pose C (Leg Pop)">🦵 Pose C (Leg Pop) - ยืนหน้าตรง
-                                    จิกปลายเท้าออกมาด้านหน้าเพื่อให้ขาดูเรียว</option>
-                                <option value="Pose D (Casual Lean)">🧱 Pose D (Casual Lean) - ยืนพิงผนังหรือขอบโต๊ะ
-                                    ล้วงกระเป๋ากางเกงแบบสบายๆ</option>
-                            </optgroup>
-                        </select>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Action Section -->
-            <div class="action-container">
-                <button id="generateBtn" class="btn-generate">
-                    <i class="fa-solid fa-bolt"></i> สร้าง Prompt (Generate)
-                </button>
-            </div>
-
-            <!-- Result Section -->
-            <section class="results-container" id="resultsSection" hidden>
-                <!-- Image Prompt -->
-                <div class="result-card glass-panel video-compact">
-                    <div class="card-header-compact">
-                        <div class="header-title">
-                            <i class="fa-solid fa-image"></i>
-                            <h3>Image Prompt</h3>
+                        <!-- Moved URL Input Outside -->
+                        <div class="url-input-container">
+                            <input type="text" class="url-input" id="urlInputProduct"
+                                placeholder="หรือวางลิงค์รูป... (URL)" onclick="event.stopPropagation()">
                         </div>
-                        <button class="copy-btn-large" onclick="copyToClipboard('resultImage')"><i
-                                class="fa-regular fa-copy"></i> COPY PROMPT</button>
                     </div>
-                    <!-- Hidden Textarea for Copy Function -->
-                    <textarea id="resultImage" hidden></textarea>
+
+                    <!-- Model Image -->
+                    <div class="upload-card glass-panel">
+                        <div class="card-header">
+                            <i class="fa-solid fa-user-astronaut"></i>
+                            <h3>รูปนางแบบ (Model)</h3>
+                        </div>
+                        <div class="drop-zone" id="dropZoneModel">
+                            <input type="file" id="fileInputModel" accept="image/*" hidden>
+                            <div class="upload-placeholder" id="placeholderModel">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <p>ลากรูปมาวาง หรือ คลิกเพื่ออัปโหลด</p>
+                            </div>
+                            <img id="previewModel" class="preview-img" hidden>
+                            <button class="remove-btn" id="removeModel" hidden><i
+                                    class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <!-- Moved URL Input Outside -->
+                        <div class="url-input-container">
+                            <input type="text" class="url-input" id="urlInputModel"
+                                placeholder="หรือวางลิงค์รูป... (URL)" onclick="event.stopPropagation()">
+                        </div>
+                    </div>
+                </section>
+
+
+
+                <!-- Context Inputs Section -->
+                <section class="glass-panel context-panel">
+                    <div class="panel-header">
+                        <h2><i class="fa-solid fa-list-check"></i> รายละเอียดเพิ่มเติม (Context Details)</h2>
+                    </div>
+                    <div class="panel-content">
+                        <div class="input-group">
+                            <label for="productContext">1. ชื่อสินค้า / รายละเอียดสินค้า (Product Details)</label>
+                            <textarea id="productContext"
+                                placeholder="เช่น: เสื้อยืด Oversize สีดำ สกรีนลายกราฟิกแนว Street..."></textarea>
+                        </div>
+                        <div class="input-group">
+                            <label for="sceneContext">2. สถานที่ / บรรยากาศ (Scene & Vibe)</label>
+                            <textarea id="sceneContext"
+                                placeholder="เช่น: ถ่ายในคาเฟ่แสงธรรมชาติ, บรรยากาศอบอุ่น, หรือ Rooftop ตอนกลางคืน..."></textarea>
+                        </div>
+                        <div class="input-group">
+                            <label for="poseSelect">3. เลือกท่าโพส (Pose Selection) <span
+                                    class="optional">(Optional)</span></label>
+                            <select id="poseSelect" class="form-select">
+                                <option value="Random">🎲 สุ่มท่าโพส (Random) - ให้ AI เลือกท่าที่สวยที่สุดให้</option>
+
+                                <optgroup label="Master Role Poses">
+                                    <option value="Icon Stand">🧍‍♀️ ยืนหน้าตรง (Icon Stand) - ยืนตรงมั่นใจ
+                                        ทิ้งน้ำหนักขาข้างเดียว มือทัดหู</option>
+                                    <option value="Modern Touch">💃 บิดเอวโชว์ทรง (Modern Touch) - บิดตัวเล็กน้อย 15
+                                        องศา
+                                        มือแตะเอว</option>
+                                    <option value="Natural Stride">🚶‍♀️ ก้าวเดิน (Natural Stride) -
+                                        ก้าวเท้ามาข้างหน้าเล็กน้อย ให้เห็น Movement</option>
+                                    <option value="Confident Lean">😏 โน้มตัว (Confident Lean) - ยืนโน้มตัวมาข้างหน้า
+                                        มือประสานระดับเอวต่ำ</option>
+                                    <option value="Modern Arch">🙆‍♀️ แอ่นอก (Modern Arch) - ยกแขนแตะท้ายทอย กางศอกกว้าง
+                                        เปิดหน้าผ้าชัด 100%</option>
+                                    <option value="The Pocket Hook">👖 เกี่ยวเป๋า (The Pocket Hook) - หน้าตรง
+                                        นิ้วเกี่ยวขอบกางเกง กางศอกเล็กน้อย</option>
+                                </optgroup>
+
+                                <optgroup label="UGC รีวิว Poses">
+                                    <option value="Pose A (Standard Selfie)">🤳 Pose A (Standard Selfie) - ยืนหน้าตรง
+                                        เอียงคอเล็กน้อย ดูเป็นธรรมชาติ</option>
+                                    <option value="Pose C (Leg Pop)">🦵 Pose C (Leg Pop) - ยืนหน้าตรง
+                                        จิกปลายเท้าออกมาด้านหน้าเพื่อให้ขาดูเรียว</option>
+                                    <option value="Pose D (Casual Lean)">🧱 Pose D (Casual Lean) - ยืนพิงผนังหรือขอบโต๊ะ
+                                        ล้วงกระเป๋ากางเกงแบบสบายๆ</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Action Section -->
+                <div class="action-container">
+                    <button id="generateBtn" class="btn-generate">
+                        <i class="fa-solid fa-bolt"></i> สร้าง Prompt (Generate)
+                    </button>
                 </div>
 
-                <!-- Video Prompt 1: Walking -->
-                <div class="result-card glass-panel video-compact">
-                    <div class="card-header-compact">
-                        <div class="header-title">
-                            <i class="fa-solid fa-video"></i>
-                            <h3>Video Prompt 1: มุมกล้องเดิน (Camera Walk)</h3>
+                <!-- Result Section -->
+                <section class="results-container" id="resultsSection" hidden>
+                    <!-- Image Prompt -->
+                    <div class="result-card glass-panel video-compact">
+                        <div class="card-header-compact">
+                            <div class="header-title">
+                                <i class="fa-solid fa-image"></i>
+                                <h3>Image Prompt</h3>
+                            </div>
+                            <button class="copy-btn-large" onclick="copyToClipboard('resultImage')"><i
+                                    class="fa-regular fa-copy"></i> COPY PROMPT</button>
                         </div>
-                        <button class="copy-btn-large" onclick="copyToClipboard('resultVideoWalk')"><i
-                                class="fa-regular fa-copy"></i> COPY PROMPT</button>
+                        <!-- Hidden Textarea for Copy Function -->
+                        <textarea id="resultImage" hidden></textarea>
                     </div>
-                    <!-- Hidden Textarea for Copy Function -->
-                    <textarea id="resultVideoWalk" hidden></textarea>
+
+                    <!-- Video Prompt 1: Walking -->
+                    <div class="result-card glass-panel video-compact">
+                        <div class="card-header-compact">
+                            <div class="header-title">
+                                <i class="fa-solid fa-video"></i>
+                                <h3>Video Prompt 1: มุมกล้องเดิน (Camera Walk)</h3>
+                            </div>
+                            <button class="copy-btn-large" onclick="copyToClipboard('resultVideoWalk')"><i
+                                    class="fa-regular fa-copy"></i> COPY PROMPT</button>
+                        </div>
+                        <!-- Hidden Textarea for Copy Function -->
+                        <textarea id="resultVideoWalk" hidden></textarea>
+                    </div>
+
+                    <!-- Video Prompt 2: Zoom -->
+                    <div class="result-card glass-panel video-compact">
+                        <div class="card-header-compact">
+                            <div class="header-title">
+                                <i class="fa-solid fa-video"></i>
+                                <h3>Video Prompt 2: ซูมสินค้า (Product Zoom)</h3>
+                            </div>
+                            <button class="copy-btn-large" onclick="copyToClipboard('resultVideoZoom')"><i
+                                    class="fa-regular fa-copy"></i> COPY PROMPT</button>
+                        </div>
+                        <!-- Hidden Textarea for Copy Function -->
+                        <textarea id="resultVideoZoom" hidden></textarea>
+                    </div>
+                </section>
+            </div> <!-- End Fashion Tab -->
+
+            <!-- Story Tab -->
+            <div id="tabStory" class="tab-content" style="display: none;">
+                <!-- Persona Section -->
+                <section class="glass-panel persona-panel">
+                    <div class="panel-header">
+                        <h2><i class="fa-solid fa-robot"></i> บทบาท AI (Story Persona)</h2>
+                    </div>
+                    <div class="panel-content">
+                        <div class="input-group">
+                            <label for="storyPersonaSelect">เลือกบทบาท (AI Persona)</label>
+                            <div class="persona-controls">
+                                <select id="storyPersonaSelect">
+                                    <option value="">-- เลือกบทบาท (Select Role) --</option>
+                                </select>
+                                <div class="persona-actions">
+                                    <button id="addStoryPersonaBtn" class="btn-icon primary" title="เพิ่มบทบาทใหม่">
+                                        <i class="fa-solid fa-plus"></i>
+                                    </button>
+                                    <button id="editStoryPersonaBtn" class="btn-icon secondary" title="แก้ไขบทบาท">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button id="deleteStoryPersonaBtn" class="btn-icon danger" title="ลบบทบาท">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="storyPersonaInput">
+                    </div>
+                </section>
+
+                <!-- Context Inputs Section -->
+                <section class="glass-panel context-panel">
+                    <div class="panel-header">
+                        <h2><i class="fa-solid fa-list-check"></i> รายละเอียดเนื้อหา (Story Details)</h2>
+                    </div>
+                    <div class="panel-content">
+                        <div class="input-group">
+                            <label for="storyTopic">หัวข้อ / โครงเรื่อง (Topic / Storyline)</label>
+                            <textarea id="storyTopic"
+                                placeholder="เช่น: เล่าเรื่องประสบการณ์หลอนในโรงเรียน, สรุปหนังสือพ่อรวยสอนลูก ภายใน 5 นาที..."></textarea>
+                        </div>
+                        <div class="input-group">
+                            <label for="storyLengthSelect">ความยาวของเนื้อหา (Length Target)</label>
+                            <select id="storyLengthSelect" class="form-select">
+                                <option value="8-12 นาที (4000 - 6000 ตัวอักษร)">8-12 นาที (4000 - 6000 ตัวอักษร)
+                                </option>
+                                <option value="13-20 นาที (6500 - 11000 ตัวอักษร)">13-20 นาที (6500 - 11000 ตัวอักษร)
+                                </option>
+                                <option value="custom">กำหนดเอง (Custom)</option>
+                            </select>
+                        </div>
+                        <div class="input-group" id="storyLengthCustomGroup" style="display: none; margin-top: 10px;">
+                            <label for="storyLengthCustomInput">ระบุความยาวที่ต้องการ (Custom Length)</label>
+                            <input type="text" id="storyLengthCustomInput"
+                                placeholder="เช่น: 1000 ตัวอักษร, 2 หน้า A4, 5 นาที">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Action Section -->
+                <div class="action-container">
+                    <button id="generateStoryBtn" class="btn-generate">
+                        <i class="fa-solid fa-bolt"></i> สร้างเนื้อหา (Generate Story)
+                    </button>
                 </div>
 
-                <!-- Video Prompt 2: Zoom -->
-                <div class="result-card glass-panel video-compact">
-                    <div class="card-header-compact">
-                        <div class="header-title">
-                            <i class="fa-solid fa-video"></i>
-                            <h3>Video Prompt 2: ซูมสินค้า (Product Zoom)</h3>
+                <!-- Result Section -->
+                <section class="results-container" id="storyResultsSection" hidden>
+                    <div class="result-card glass-panel video-compact" style="flex-direction: column;">
+                        <div class="card-header-compact"
+                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">
+                            <div class="header-title">
+                                <i class="fa-solid fa-file-lines"></i>
+                                <h3>Story Prompt / Output</h3>
+                            </div>
+                            <button class="copy-btn-large" onclick="copyToClipboard('resultStoryText')"><i
+                                    class="fa-regular fa-copy"></i> COPY TEXT</button>
                         </div>
-                        <button class="copy-btn-large" onclick="copyToClipboard('resultVideoZoom')"><i
-                                class="fa-regular fa-copy"></i> COPY PROMPT</button>
+                        <textarea id="resultStoryText" class="story-editable-output"
+                            placeholder="เนื้อหาจะแสดงที่นี่ สามารถแก้ไขก๊อปปี้เพิ่มได้เลย..."></textarea>
                     </div>
-                    <!-- Hidden Textarea for Copy Function -->
-                    <textarea id="resultVideoZoom" hidden></textarea>
-                </div>
-            </section>
+                </section>
+            </div> <!-- End Story Tab -->
         </main>
     </div>
 
