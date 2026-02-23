@@ -97,10 +97,8 @@ const UGC_ROLE = `
 
 ## 5. DYNAMIC POSE (UGC STYLE) (Randomized)
 * **Pose A (Standard Selfie):** ยืนหน้าตรง เอียงคอเล็กน้อย ดูเป็นธรรมชาติ
-* **Pose B (Side Check):** หันข้าง 45 องศา เพื่อเช็คทรงกางเกงหรือทรวดทรงด้านข้าง
 * **Pose C (Leg Pop):** ยืนหน้าตรง จิกปลายเท้าออกมาด้านหน้าเพื่อให้ขาดูเรียว
 * **Pose D (Casual Lean):** ยืนพิงผนังหรือขอบโต๊ะ ล้วงกระเป๋ากางเกงแบบสบายๆ
-* **Pose E (Checking Details):** ก้มใบหน้ามองจอโทรศัพท์ขณะถ่าย ทำเหมือนกำลังเช็คความเรียบร้อยของชุด
 
 ---
 
@@ -144,6 +142,30 @@ const VIDEO_PROMPT_ZOOM = `
                                         "camera_movement": "close_in_then_pan_to_waist_then_pullback",
                                             "style_raw": "natural lifestyle realism with hard product lock",
                                                 "aspect_ratio": "9:16"
+}
+`;
+
+const UGC_VIDEO_PROMPT_STATIC = `
+{
+  "template_name": "UGC_Mirror_CameraFocus_NoSpeech",
+  "video_duration": "6 seconds",
+  "aspect_ratio": "9:16",
+  "style_raw": "UGC, authentic mirror selfie, raw smartphone footage, natural home environment",
+  "product_consistency": "STRICT PRODUCT LOCK: Maintain 100% visual fidelity of the outfit from image_0.png. STRICT ANATOMY LOCK: Ensure only two arms and two hands. LIP-SYNC LOCK: Mouth must remain completely still and closed as in image_0.png; no lip movement or talking.",
+  "video_prompt": "A silent handheld mirror selfie video of the woman in image_0.png.\\n\\nSTRICT BEHAVIOR RULES:\\n- NO SPEECH: The model is not speaking and there is no dialogue.\\n- ZERO MOUTH MOVEMENT: The lips must remain 100% stationary. The facial expression stays fixed as a natural smile or neutral look from image_0.png throughout the entire 6 seconds.\\n- FIXED POSE: The model remains in a natural standing position holding the phone, not turning her body.\\n\\nCAMERA CHOREOGRAPHY (The Only Movement):\\n- [0s-2s] The handheld camera slowly pushes in towards the mirror reflection to focus on the fabric texture and waistline detail.\\n- [2s-4s] A smooth, natural handheld pan down from the waist to the bottom of the garment (shorts/pants).\\n- [4s-6s] The camera gradually pulls back to the original framing, revealing the full look again.\\n\\nHANDHELD DYNAMICS:\\nThe only movement comes from the camera (phone in reflection). It must feature organic, slight micro-shakes and natural handheld drift to feel like a real person filming a quick fit check without speaking.",
+  "negative_prompt": "talking, mouth moving, lip-sync, whispering, smiling changes, teeth showing, body rotation, extra limbs, third arm, floating phone, robotic camera, static tripod, blurred face"
+}
+`;
+
+const UGC_VIDEO_PROMPT_ZOOM = `
+{
+  "template_name": "UGC_Mirror_ZoomPan_Reveal",
+  "video_duration": "6 seconds",
+  "aspect_ratio": "9:16",
+  "style_raw": "UGC, authentic mirror selfie, raw smartphone footage, natural home environment, dynamic camera movement",
+  "product_consistency": "STRICT PRODUCT LOCK: Maintain 100% visual fidelity of the outfit from image_0.png. No modifications to fabric, fit, or design.",
+  "video_prompt": "A dynamic handheld mirror selfie video of the woman in image_0.png, focusing on showcasing outfit details through camera movement.\\n\\nCAMERA & ACTION SEQUENCE (6s total):\\n\\n[0s - 3.0s: The Close-in & Pan Down]\\n- Start with a medium shot. The camera (holding smartphone) physically moves closer towards the mirror reflection.\\n- As it gets closer, the camera tilts smoothly downwards, starting focus on the chest/top area, scanning down past the waistline, and ending focused on the pants/shorts area.\\n- The movement should feel like a natural inspection of the fabric texture and fit.\\n\\n[3.0s - 6.0s: The Pull-back Reveal]\\n- Without cutting, the camera smoothly pulls back away from the mirror.\\n- The frame widens to reveal the full-body view of the woman standing naturally in the complete outfit, similar to the initial framing but now showing the whole look after seeing the details.\\n\\nHANDHELD DYNAMICS:\\nThe movements (push-in, tilt down, pull-back) must feel organic and handheld, not like a mechanical zoom lens or a robotic slider. Slight natural hand tremors and imperfect framing adjustments are essential for authenticity.",
+  "negative_prompt": "static shot, tripod stabilization, optical zoom lens effect, jerky camera movements, too fast, blurry details, breaking reflections"
 }
 `;
 
@@ -254,6 +276,16 @@ function setupPersonaEvents() {
     els.personaSelect.addEventListener('change', (e) => {
         const selectedName = e.target.value;
         els.personaInput.value = (selectedName && state.personas[selectedName]) ? state.personas[selectedName] : "";
+
+        // Dynamically update Video Prompt UI headers when persona changes
+        const isUGC = selectedName && selectedName.toLowerCase().includes("ugc");
+        if (isUGC) {
+            document.querySelector('#resultsSection .result-card:nth-child(2) h3').innerHTML = '<i class="fa-solid fa-video"></i> Video Prompt 1: ยืนนิ่งหน้ากระจก (Camera Focus)';
+            document.querySelector('#resultsSection .result-card:nth-child(3) h3').innerHTML = '<i class="fa-solid fa-video"></i> Video Prompt 2: ซูมรายละเอียด (Detail Reveal)';
+        } else {
+            document.querySelector('#resultsSection .result-card:nth-child(2) h3').innerHTML = '<i class="fa-solid fa-video"></i> Video Prompt 1: มุมกล้องเดิน (Camera Walk)';
+            document.querySelector('#resultsSection .result-card:nth-child(3) h3').innerHTML = '<i class="fa-solid fa-video"></i> Video Prompt 2: ซูมสินค้า (Product Zoom)';
+        }
     });
     els.addPersonaBtn.addEventListener('click', () => openModal('add'));
     els.editPersonaBtn.addEventListener('click', () => {
@@ -507,9 +539,26 @@ async function generatePrompts() {
         const result = await model.generateContent([prompt, ...images]);
         const data = JSON.parse((await result.response).text().replace(/```json|```/g, '').trim());
 
+        // Check selected persona to determine which video prompts to output
+        const selectedPersona = els.personaSelect.value;
+        const isUGC = selectedPersona && selectedPersona.toLowerCase().includes("ugc");
+
         els.resultImage.value = data.image_prompt;
-        els.resultVideoWalk.value = VIDEO_PROMPT_WALK.trim();
-        els.resultVideoZoom.value = VIDEO_PROMPT_ZOOM.trim();
+
+        if (isUGC) {
+            els.resultVideoWalk.value = UGC_VIDEO_PROMPT_STATIC.trim();
+            els.resultVideoZoom.value = UGC_VIDEO_PROMPT_ZOOM.trim();
+            // Update UI Labels for UGC
+            document.querySelector('#resultsSection .result-card:nth-child(2) h3').innerHTML = 'Video Prompt 1: ยืนนิ่งหน้ากระจก (Camera Focus)';
+            document.querySelector('#resultsSection .result-card:nth-child(3) h3').innerHTML = 'Video Prompt 2: ซูมรายละเอียด (Detail Reveal)';
+        } else {
+            els.resultVideoWalk.value = VIDEO_PROMPT_WALK.trim();
+            els.resultVideoZoom.value = VIDEO_PROMPT_ZOOM.trim();
+            // Reset UI Labels for Master Role
+            document.querySelector('#resultsSection .result-card:nth-child(2) h3').innerHTML = 'Video Prompt 1: มุมกล้องเดิน (Camera Walk)';
+            document.querySelector('#resultsSection .result-card:nth-child(3) h3').innerHTML = 'Video Prompt 2: ซูมสินค้า (Product Zoom)';
+        }
+
         els.resultsSection.hidden = false;
         els.resultsSection.scrollIntoView({ behavior: 'smooth' });
     } catch (e) {
