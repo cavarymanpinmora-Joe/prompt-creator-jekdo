@@ -189,7 +189,7 @@ let state = {
     storyPersonas: JSON.parse(localStorage.getItem("gemini_story_personas") || "{}"),
     activeTab: 'tabFashion',
     storyResultData: null,
-    storyResultParsed: null,
+    contentModel: null,
     storyActiveView: 'text'
 };
 
@@ -255,7 +255,11 @@ const els = {
     storyTextView: document.getElementById('storyTextView'),
     storyJsonView: document.getElementById('storyJsonView'),
     resultStoryJson: document.getElementById('resultStoryJson'),
-    storyResultTabs: document.querySelectorAll('.story-result-tab')
+    storyResultTabs: document.querySelectorAll('.story-result-tab'),
+    // JSON Editor Modal
+    jsonEditorModal: document.getElementById('jsonEditorModal'),
+    jsonEditorTextarea: document.getElementById('jsonEditorTextarea'),
+    jsonEditorError: document.getElementById('jsonEditorError')
 };
 
 // --- Initialization ---
@@ -782,14 +786,14 @@ ${lengthInstruction}
             const parsed = JSON.parse(textOutput);
             prettyJson = JSON.stringify(parsed, null, 2);
             state.storyResultData = prettyJson;
-            state.storyResultParsed = parsed;
+            state.contentModel = parsed;
             // Populate both views
             els.resultStoryText.value = renderTextFromJSON(parsed);
             els.resultStoryJson.innerHTML = syntaxHighlightJson(prettyJson);
         } catch {
             // Fallback: show raw output if JSON parsing fails
             state.storyResultData = textOutput;
-            state.storyResultParsed = null;
+            state.contentModel = null;
             els.resultStoryText.value = textOutput;
             els.resultStoryJson.textContent = textOutput;
             showToast("⚠️ LLM ส่ง output ที่ไม่ใช่ valid JSON — แสดงผลดิบ", "error");
@@ -919,5 +923,60 @@ function copyStoryResult() {
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
 window.copyStoryResult = copyStoryResult;
+
+// --- JSON Editor (Story Only) ---
+const REQUIRED_CONTENT_MODEL_KEYS = ['meta', 'thumbnail_hooks', 'hook_section', 'main_content', 'closing_section'];
+
+function openJsonEditor() {
+    if (!state.contentModel) {
+        showToast("ยังไม่มี contentModel — กรุณา Generate ก่อน", "error");
+        return;
+    }
+    els.jsonEditorError.style.display = 'none';
+    els.jsonEditorTextarea.value = JSON.stringify(state.contentModel, null, 2);
+    els.jsonEditorModal.style.display = 'block';
+}
+window.openJsonEditor = openJsonEditor;
+
+function closeJsonEditor() {
+    els.jsonEditorModal.style.display = 'none';
+    els.jsonEditorError.style.display = 'none';
+}
+window.closeJsonEditor = closeJsonEditor;
+
+function saveJsonEdits() {
+    const raw = els.jsonEditorTextarea.value.trim();
+    let parsed;
+
+    // Step 1: Validate JSON format
+    try {
+        parsed = JSON.parse(raw);
+    } catch (e) {
+        els.jsonEditorError.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <strong>JSON ไม่ถูกต้อง:</strong> ${e.message}`;
+        els.jsonEditorError.style.display = 'block';
+        return;
+    }
+
+    // Step 2: Validate required keys
+    const missingKeys = REQUIRED_CONTENT_MODEL_KEYS.filter(key => !(key in parsed));
+    if (missingKeys.length > 0) {
+        els.jsonEditorError.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <strong>ขาด required keys:</strong><ul>${missingKeys.map(k => `<li><code>${k}</code></li>`).join('')}</ul>`;
+        els.jsonEditorError.style.display = 'block';
+        return;
+    }
+
+    // Step 3: Update contentModel and re-render
+    state.contentModel = parsed;
+    const prettyJson = JSON.stringify(parsed, null, 2);
+    state.storyResultData = prettyJson;
+
+    // Re-render both views from contentModel
+    els.resultStoryText.value = renderTextFromJSON(parsed);
+    els.resultStoryJson.innerHTML = syntaxHighlightJson(prettyJson);
+
+    closeJsonEditor();
+    showToast("บันทึกและ render ใหม่เรียบร้อย ✔️", "success");
+}
+window.saveJsonEdits = saveJsonEdits;
 
 document.addEventListener('DOMContentLoaded', init);

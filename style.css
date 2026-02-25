@@ -1316,8 +1316,89 @@ textarea:focus,
 }
 
 /* JSON Syntax Highlighting */
-.json-key { color: #7dd3fc; }
-.json-string { color: #86efac; }
-.json-number { color: #fbbf24; }
-.json-boolean { color: #c084fc; }
-.json-null { color: #94a3b8; font-style: italic; }
+.json-key {
+    color: #7dd3fc;
+}
+
+.json-string {
+    color: #86efac;
+}
+
+.json-number {
+    color: #fbbf24;
+}
+
+.json-boolean {
+    color: #c084fc;
+}
+
+.json-null {
+    color: #94a3b8;
+    font-style: italic;
+}
+
+/* Edit JSON Button */
+.story-edit-json-btn {
+    background: rgba(251, 191, 36, 0.15) !important;
+    border: 1px solid rgba(251, 191, 36, 0.3) !important;
+    color: #fbbf24 !important;
+}
+
+.story-edit-json-btn:hover {
+    background: rgba(251, 191, 36, 0.3) !important;
+    border-color: #fbbf24 !important;
+}
+
+/* Read-only Text View */
+.story-editable-output[readonly] {
+    cursor: default;
+    opacity: 0.95;
+}
+
+/* JSON Editor Modal */
+.json-editor-textarea {
+    width: 100%;
+    min-height: 450px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid var(--glass-border);
+    border-radius: 8px;
+    padding: 1.2rem;
+    color: #e2e8f0;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.3s;
+    tab-size: 2;
+}
+
+.json-editor-textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
+}
+
+.json-editor-error {
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    margin-bottom: 1rem;
+    color: #fca5a5;
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.json-editor-error i {
+    color: #f87171;
+    margin-right: 0.4rem;
+}
+
+.json-editor-error ul {
+    margin: 0.3rem 0 0 1.2rem;
+    padding: 0;
+}
+
+.json-editor-error ul li {
+    margin: 0.2rem 0;
+}
