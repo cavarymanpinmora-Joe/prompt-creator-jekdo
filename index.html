@@ -342,11 +342,25 @@
                                 <i class="fa-solid fa-file-lines"></i>
                                 <h3>Story Prompt / Output</h3>
                             </div>
-                            <button class="copy-btn-large" onclick="copyToClipboard('resultStoryText')"><i
-                                    class="fa-regular fa-copy"></i> COPY TEXT</button>
+                            <button class="copy-btn-large" id="storyResultCopyBtn" onclick="copyStoryResult()"><i
+                                    class="fa-regular fa-copy"></i> COPY</button>
                         </div>
-                        <textarea id="resultStoryText" class="story-editable-output"
-                            placeholder="เนื้อหาจะแสดงที่นี่ สามารถแก้ไขก๊อปปี้เพิ่มได้เลย..."></textarea>
+                        <!-- Result View Tabs -->
+                        <div class="story-result-tabs">
+                            <button class="story-result-tab active" data-view="text"><i
+                                    class="fa-solid fa-align-left"></i> Text View</button>
+                            <button class="story-result-tab" data-view="json"><i class="fa-solid fa-code"></i> JSON
+                                View</button>
+                        </div>
+                        <!-- Text View -->
+                        <div id="storyTextView" class="story-view-content">
+                            <textarea id="resultStoryText" class="story-editable-output"
+                                placeholder="เนื้อหาจะแสดงที่นี่ สามารถแก้ไขก๊อปปี้เพิ่มได้เลย..."></textarea>
+                        </div>
+                        <!-- JSON View -->
+                        <div id="storyJsonView" class="story-view-content" style="display: none;">
+                            <pre class="story-json-output"><code id="resultStoryJson"></code></pre>
+                        </div>
                     </div>
                 </section>
             </div> <!-- End Story Tab -->

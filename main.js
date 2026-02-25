@@ -172,6 +172,11 @@ const UGC_VIDEO_PROMPT_ZOOM = `
 const STORY_DEFAULT_ROLE = `
 คุณคือ AI Storyteller และ Podcaster มืออาชีพ 
 หน้าที่ของคุณคือการเล่าเรื่อง หรือ สรุปเนื้อหา ให้มีความน่าสนใจ กระชับ และตรงตามสไตล์ที่ User ต้องการ
+
+## OUTPUT FORMAT (STRICT ENFORCEMENT)
+- ตอบกลับเป็น **valid JSON เท่านั้น**
+- ห้ามมี markdown, ห้ามมีคำอธิบาย, ห้ามมีข้อความใดๆ นอก JSON
+- ใช้ schema structure ที่ระบุในแต่ละ prompt เท่านั้น
 `;
 
 // --- State Management ---
@@ -182,7 +187,10 @@ let state = {
     modelImage: null,
     personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}"),
     storyPersonas: JSON.parse(localStorage.getItem("gemini_story_personas") || "{}"),
-    activeTab: 'tabFashion'
+    activeTab: 'tabFashion',
+    storyResultData: null,
+    storyResultParsed: null,
+    storyActiveView: 'text'
 };
 
 // --- DOM Elements ---
@@ -243,7 +251,11 @@ const els = {
     storyLengthCustomInput: document.getElementById('storyLengthCustomInput'),
     generateStoryBtn: document.getElementById('generateStoryBtn'),
     storyResultsSection: document.getElementById('storyResultsSection'),
-    resultStoryText: document.getElementById('resultStoryText')
+    resultStoryText: document.getElementById('resultStoryText'),
+    storyTextView: document.getElementById('storyTextView'),
+    storyJsonView: document.getElementById('storyJsonView'),
+    resultStoryJson: document.getElementById('resultStoryJson'),
+    storyResultTabs: document.querySelectorAll('.story-result-tab')
 };
 
 // --- Initialization ---
@@ -367,6 +379,18 @@ function setupStoryEvents() {
         updateStoryPersonaDropdown();
         initStoryPersonas();
         showToast("ลบเรียบร้อย", "success");
+    });
+
+    // Story result view tab switching
+    els.storyResultTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            els.storyResultTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            const view = tab.dataset.view;
+            state.storyActiveView = view;
+            els.storyTextView.style.display = view === 'text' ? 'block' : 'none';
+            els.storyJsonView.style.display = view === 'json' ? 'block' : 'none';
+        });
     });
 
     // Length dropdown logic
@@ -728,12 +752,48 @@ async function generateStoryPrompts() {
             lengthInstruction = `ความยาวที่ต้องการ: ${lengthInstruction}`;
         }
 
-        const prompt = `${els.storyPersonaInput.value}\n\nหัวข้อ / โครงเรื่อง:\n${topic}\n\nข้อกำหนดลเพิ่มเติม:\n${lengthInstruction}\n\nกรุณาสร้างเนื้อหาตามหัวข้อและบทบาทที่ให้ไว้อย่างสมบูรณ์แบบที่สุด ไม่ต้องใส่คำอธิบายเพิ่มเติม`;
+        const prompt = `${els.storyPersonaInput.value}
+
+หัวข้อ / โครงเรื่อง:
+${topic}
+
+ข้อกำหนดเพิ่มเติม:
+${lengthInstruction}
+
+คุณต้องตอบกลับเป็น valid JSON เท่านั้น ห้ามมี markdown ห้ามมีคำอธิบาย ห้ามมีข้อความใดๆ นอก JSON
+ใช้ schema structure นี้เท่านั้น:
+{
+  "meta": { "topic": "", "length_target": "", "tone": "" },
+  "thumbnail_hooks": [],
+  "hook_section": { "opening_line": "", "pain_trigger": "", "open_loop": "" },
+  "main_content": { "sections": [] },
+  "closing_section": { "final_statement": "", "cta": "" }
+}
+
+กรุณาเติมข้อมูลใน schema ให้ครบถ้วนและสมบูรณ์ตามหัวข้อและบทบาทที่กำหนด`;
 
         const result = await model.generateContent(prompt);
-        const textOutput = (await result.response).text();
-
-        els.resultStoryText.value = textOutput;
+        let textOutput = (await result.response).text();
+        // Strip markdown code fences if LLM wraps output
+        textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+        // Validate JSON and prettify
+        let prettyJson = textOutput;
+        try {
+            const parsed = JSON.parse(textOutput);
+            prettyJson = JSON.stringify(parsed, null, 2);
+            state.storyResultData = prettyJson;
+            state.storyResultParsed = parsed;
+            // Populate both views
+            els.resultStoryText.value = renderTextFromJSON(parsed);
+            els.resultStoryJson.innerHTML = syntaxHighlightJson(prettyJson);
+        } catch {
+            // Fallback: show raw output if JSON parsing fails
+            state.storyResultData = textOutput;
+            state.storyResultParsed = null;
+            els.resultStoryText.value = textOutput;
+            els.resultStoryJson.textContent = textOutput;
+            showToast("⚠️ LLM ส่ง output ที่ไม่ใช่ valid JSON — แสดงผลดิบ", "error");
+        }
 
         els.storyResultsSection.hidden = false;
         els.storyResultsSection.scrollIntoView({ behavior: 'smooth' });
@@ -764,5 +824,100 @@ function copyToClipboard(id) {
     const text = (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el.value : el.textContent;
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
+
+// --- Render Text Script from JSON ---
+function renderTextFromJSON(data) {
+    const lines = [];
+
+    // Meta
+    if (data.meta) {
+        if (data.meta.topic) lines.push(`🎯 หัวข้อ: ${data.meta.topic}`);
+        if (data.meta.length_target) lines.push(`⏱️ ความยาว: ${data.meta.length_target}`);
+        if (data.meta.tone) lines.push(`🎭 โทน: ${data.meta.tone}`);
+        lines.push('');
+    }
+
+    // Thumbnail Hooks
+    if (data.thumbnail_hooks && data.thumbnail_hooks.length > 0) {
+        lines.push(`🖼️ THUMBNAIL HOOKS`);
+        lines.push('─'.repeat(40));
+        data.thumbnail_hooks.forEach((hook, i) => {
+            lines.push(`  ${i + 1}. ${hook}`);
+        });
+        lines.push('');
+    }
+
+    // Hook Section
+    if (data.hook_section) {
+        lines.push(`🎣 HOOK SECTION`);
+        lines.push('─'.repeat(40));
+        if (data.hook_section.opening_line) lines.push(`  ▶ Opening: ${data.hook_section.opening_line}`);
+        if (data.hook_section.pain_trigger) lines.push(`  💥 Pain Trigger: ${data.hook_section.pain_trigger}`);
+        if (data.hook_section.open_loop) lines.push(`  🔄 Open Loop: ${data.hook_section.open_loop}`);
+        lines.push('');
+    }
+
+    // Main Content
+    if (data.main_content && data.main_content.sections) {
+        lines.push(`📝 MAIN CONTENT`);
+        lines.push('═'.repeat(40));
+        data.main_content.sections.forEach((section, i) => {
+            if (typeof section === 'string') {
+                lines.push(`\n❙ ตอนที่ ${i + 1}`);
+                lines.push(section);
+            } else if (typeof section === 'object') {
+                const title = section.title || section.heading || `ตอนที่ ${i + 1}`;
+                lines.push(`\n❙ ${title}`);
+                lines.push('─'.repeat(30));
+                if (section.content) lines.push(section.content);
+                if (section.body) lines.push(section.body);
+                if (section.script) lines.push(section.script);
+                if (section.narration) lines.push(section.narration);
+                // Handle array of points/bullets
+                if (section.points && Array.isArray(section.points)) {
+                    section.points.forEach(p => lines.push(`  • ${p}`));
+                }
+                if (section.key_message) lines.push(`  📌 Key: ${section.key_message}`);
+            }
+        });
+        lines.push('');
+    }
+
+    // Closing Section
+    if (data.closing_section) {
+        lines.push(`🎬 CLOSING`);
+        lines.push('═'.repeat(40));
+        if (data.closing_section.final_statement) lines.push(data.closing_section.final_statement);
+        if (data.closing_section.cta) lines.push(`\n📢 CTA: ${data.closing_section.cta}`);
+    }
+
+    return lines.join('\n');
+}
+
+// --- JSON Syntax Highlighting ---
+function syntaxHighlightJson(json) {
+    return json.replace(/(&|<|>)/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]))
+        .replace(/("(\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*")(\s*:)?/g, (match, str, _, colon) => {
+            if (colon) {
+                return `<span class="json-key">${str}</span>${colon}`;
+            }
+            return `<span class="json-string">${str}</span>`;
+        })
+        .replace(/\b(-?\d+(\.\d+)?([eE][+-]?\d+)?)\b/g, '<span class="json-number">$1</span>')
+        .replace(/\b(true|false)\b/g, '<span class="json-boolean">$1</span>')
+        .replace(/\bnull\b/g, '<span class="json-null">null</span>');
+}
+
+// --- Story Result Copy (copies from active view) ---
+function copyStoryResult() {
+    let text;
+    if (state.storyActiveView === 'json') {
+        text = state.storyResultData || els.resultStoryJson.textContent;
+    } else {
+        text = els.resultStoryText.value;
+    }
+    navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
+}
+window.copyStoryResult = copyStoryResult;
 
 document.addEventListener('DOMContentLoaded', init);
