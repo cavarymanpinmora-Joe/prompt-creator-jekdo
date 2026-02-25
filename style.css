@@ -1549,3 +1549,35 @@ textarea:focus,
     font-weight: 600;
     margin-right: 6px;
 }
+
+/* ==== PACKAGING PERSONA MODAL ==== */
+#packagingPersonaSelect {
+    flex: 1;
+}
+
+.pkg-modal-textarea {
+    min-height: 250px;
+    font-family: monospace;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--glass-border);
+    color: var(--text-white);
+    padding: 1rem;
+    border-radius: 8px;
+    width: 100%;
+    resize: vertical;
+}
+
+.pkg-readonly-textarea {
+    background: rgba(245, 158, 11, 0.05) !important;
+    border-color: rgba(245, 158, 11, 0.25) !important;
+    color: var(--text-gray) !important;
+    cursor: not-allowed;
+    opacity: 0.85;
+}
+
+.pkg-readonly-textarea:focus {
+    border-color: rgba(245, 158, 11, 0.25) !important;
+    box-shadow: none !important;
+}

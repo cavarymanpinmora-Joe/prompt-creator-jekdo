@@ -407,6 +407,34 @@
                     Story updated. Click 'Generate Packaging' to refresh.
                 </div>
 
+                <!-- Packaging Persona Section -->
+                <section class="glass-panel persona-panel">
+                    <div class="panel-header">
+                        <h2><i class="fa-solid fa-user-secret"></i> Packaging Persona</h2>
+                    </div>
+                    <div class="panel-content">
+                        <div class="input-group">
+                            <label for="packagingPersonaSelect">เลือก Persona</label>
+                            <div class="persona-controls">
+                                <select id="packagingPersonaSelect">
+                                    <option value="">-- เลือก Persona --</option>
+                                </select>
+                                <div class="persona-actions">
+                                    <button id="addPkgPersonaBtn" class="btn-icon primary" title="เพิ่ม Persona ใหม่">
+                                        <i class="fa-solid fa-plus"></i>
+                                    </button>
+                                    <button id="editPkgPersonaBtn" class="btn-icon secondary" title="แก้ไข Persona">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button id="deletePkgPersonaBtn" class="btn-icon danger" title="ลบ Persona">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- No Snapshot Placeholder -->
                 <section class="glass-panel" id="packagingPlaceholder">
                     <div class="panel-content" style="text-align: center; padding: 3rem 1.5rem;">
@@ -524,6 +552,38 @@
     </div>
 
     <script type="module" src="main.js"></script>
+
+    <!-- Packaging Persona Modal -->
+    <div id="pkgPersonaModal" class="modal">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-user-secret"></i> <span id="pkgModalTitle">Packaging Persona</span></h2>
+                <span class="close" onclick="closePkgPersonaModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label>Persona Name</label>
+                    <input type="text" id="pkgModalName" placeholder="เช่น: Dark Authority CTR v1">
+                </div>
+                <div class="input-group">
+                    <label><i class="fa-solid fa-pen-fancy"
+                            style="color: var(--primary); margin-right: 6px;"></i>Editable Strategy</label>
+                    <textarea id="pkgModalStrategy" class="pkg-modal-textarea"
+                        placeholder="ใส่ Strategy Prompt ที่นี่..."></textarea>
+                </div>
+                <div class="input-group">
+                    <label><i class="fa-solid fa-lock" style="color: #f59e0b; margin-right: 6px;"></i>Locked Output
+                        Contract <span class="optional">(Read Only)</span></label>
+                    <textarea id="pkgModalContract" class="pkg-modal-textarea pkg-readonly-textarea"
+                        readonly></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closePkgPersonaModal()">ยกเลิก</button>
+                <button class="btn-primary" id="savePkgPersonaBtn">บันทึก (Save)</button>
+            </div>
+        </div>
+    </div>
 </body>
 
 </html>

@@ -195,7 +195,10 @@ let state = {
     packagingInputSnapshot: null,
     packagingModel: null,
     storyVersion: 0,
-    packagingSnapshotVersion: -1
+    packagingSnapshotVersion: -1,
+    // Packaging Persona state
+    packagingPersonas: JSON.parse(localStorage.getItem("gemini_packaging_personas") || "[]"),
+    selectedPkgPersonaIndex: 0
 };
 
 // --- DOM Elements ---
@@ -273,7 +276,18 @@ const els = {
     packagingStaleWarning: document.getElementById('packagingStaleWarning'),
     packagingPlaceholder: document.getElementById('packagingPlaceholder'),
     videoPackagingContent: document.getElementById('videoPackagingContent'),
-    thumbnailSystemContent: document.getElementById('thumbnailSystemContent')
+    thumbnailSystemContent: document.getElementById('thumbnailSystemContent'),
+    // Packaging Persona Elements
+    packagingPersonaSelect: document.getElementById('packagingPersonaSelect'),
+    addPkgPersonaBtn: document.getElementById('addPkgPersonaBtn'),
+    editPkgPersonaBtn: document.getElementById('editPkgPersonaBtn'),
+    deletePkgPersonaBtn: document.getElementById('deletePkgPersonaBtn'),
+    pkgPersonaModal: document.getElementById('pkgPersonaModal'),
+    pkgModalTitle: document.getElementById('pkgModalTitle'),
+    pkgModalName: document.getElementById('pkgModalName'),
+    pkgModalStrategy: document.getElementById('pkgModalStrategy'),
+    pkgModalContract: document.getElementById('pkgModalContract'),
+    savePkgPersonaBtn: document.getElementById('savePkgPersonaBtn')
 };
 
 // --- Initialization ---
@@ -290,11 +304,14 @@ function init() {
     setupUploadEvents('Model');
     setupPersonaEvents();
     setupStoryEvents();
+    setupPackagingPersonaEvents();
+    initPackagingPersonas();
     els.generateBtn.addEventListener('click', generatePrompts);
     els.generateStoryBtn.addEventListener('click', generateStoryPrompts);
     els.generatePackagingBtn.addEventListener('click', generatePackaging);
     window.copyToClipboard = copyToClipboard;
     window.copyPackagingSection = copyPackagingSection;
+    window.closePkgPersonaModal = closePkgPersonaModal;
 }
 
 // --- Persona Management ---
@@ -1025,6 +1042,10 @@ async function generatePackaging() {
     if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
     if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน แล้วค่อยกลับมา Generate Packaging", "error");
 
+    // Get selected persona
+    const persona = state.packagingPersonas[state.selectedPkgPersonaIndex];
+    if (!persona) return showToast("กรุณาเลือก Packaging Persona ก่อน", "error");
+
     // Snapshot: clone current contentModel
     state.packagingInputSnapshot = JSON.parse(JSON.stringify(state.contentModel));
     state.packagingSnapshotVersion = state.storyVersion;
@@ -1047,28 +1068,15 @@ async function generatePackaging() {
         const genAI = new GoogleGenerativeAI(state.apiKey);
         const model = genAI.getGenerativeModel({ model: state.modelName });
 
-        const prompt = `จากเนื้อหา (contentModel) ต่อไปนี้:
+        // Combine: editableStrategy + lockedOutputContract
+        const systemPrompt = persona.editableStrategy + "\n\n" + persona.lockedOutputContract;
+
+        const prompt = `${systemPrompt}
+
+จากเนื้อหา (contentModel) ต่อไปนี้:
 ${JSON.stringify(state.packagingInputSnapshot, null, 2)}
 
-กรุณาสร้าง Video Packaging สำหรับเนื้อหานี้ โดยต้องตอบกลับเป็น valid JSON เท่านั้น ห้ามมี markdown ห้ามมีคำอธิบาย ห้ามมีข้อความใดๆ นอก JSON
-ใช้ schema structure นี้เท่านั้น:
-{
-  "video_packaging": {
-    "title_options": ["ชื่อเรื่องตัวเลือก 5 แบบ ที่ดึงดูดมาก"],
-    "best_title_recommendation": "ชื่อเรื่องที่ดีที่สุดจากตัวเลือก",
-    "thumbnail_text_options": ["ข้อความสั้นๆ สำหรับใส่ Thumbnail 3-5 แบบ"],
-    "description": {
-      "hook_paragraph": "ย่อหน้าแรกที่ดึงดูด",
-      "value_summary": "สรุปคุณค่าของวิดีโอ",
-      "engagement_prompt": "ข้อความกระตุ้น engagement",
-      "hashtags": ["แฮชแท็กที่เกี่ยวข้อง 5-10 ตัว"]
-    },
-    "pinned_comment_options": ["ตัวเลือกคอมเมนต์ปักหมุด 3 แบบ"],
-    "shorts_hook_lines": ["Hook สั้นสำหรับ Shorts/Reels 3-5 แบบ"]
-  }
-}
-
-กรุณาเติมข้อมูลให้ครบถ้วนเป็นภาษาไทย ตามเนื้อหาที่ให้`;
+กรุณาสร้าง Video Packaging สำหรับเนื้อหานี้ ตาม strategy และ output contract ด้านบน`;
 
         const result = await model.generateContent(prompt);
         let textOutput = (await result.response).text();
@@ -1162,3 +1170,177 @@ function copyPackagingSection(section) {
     }
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
+
+// --- Packaging Persona System ---
+const PKG_DEFAULT_OUTPUT_CONTRACT = `[STRICT OUTPUT FORMAT — DO NOT MODIFY]
+
+Return ONLY valid JSON in this structure:
+
+{
+  "video_packaging": {
+    "title_options": [],
+    "best_title_recommendation": "",
+    "thumbnail_text_options": [],
+    "description": {
+      "hook_paragraph": "",
+      "value_summary": "",
+      "engagement_prompt": "",
+      "hashtags": []
+    },
+    "pinned_comment_options": [],
+    "shorts_hook_lines": []
+  }
+}
+
+Thumbnail rules:
+- Exactly 3 lines per option
+- Each line 2–5 words
+- Structured as:
+  {
+    "line_1": "",
+    "line_2": "",
+    "line_3": ""
+  }
+
+Generate:
+- 5 title options
+- 5 thumbnail options
+- 3 pinned comment options
+- 5 shorts hook lines
+
+No explanation.
+JSON only.`;
+
+const PKG_DEFAULT_STRATEGY = `You are a YouTube Growth Strategist specializing in dark psychology and authority-driven Thai self-development content.
+
+Tone:
+- Calm dominance
+- Strategic
+- Sharp
+- High CTR focused
+
+Audience:
+Thai men 20–40 interested in power, mindset, psychology, success.
+
+Goal:
+Maximize CTR, engagement, and psychological tension.`;
+
+function initPackagingPersonas() {
+    if (state.packagingPersonas.length === 0) {
+        state.packagingPersonas.push({
+            id: 'pkg_' + Date.now(),
+            name: 'Dark Authority CTR v1',
+            editableStrategy: PKG_DEFAULT_STRATEGY,
+            lockedOutputContract: PKG_DEFAULT_OUTPUT_CONTRACT
+        });
+        savePkgPersonasToStorage();
+    }
+    updatePkgPersonaDropdown();
+    if (state.packagingPersonas.length > 0) {
+        els.packagingPersonaSelect.value = '0';
+        state.selectedPkgPersonaIndex = 0;
+    }
+}
+
+function updatePkgPersonaDropdown() {
+    els.packagingPersonaSelect.innerHTML = '';
+    state.packagingPersonas.forEach((p, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = p.name;
+        els.packagingPersonaSelect.appendChild(opt);
+    });
+}
+
+function savePkgPersonasToStorage() {
+    localStorage.setItem("gemini_packaging_personas", JSON.stringify(state.packagingPersonas));
+}
+
+function setupPackagingPersonaEvents() {
+    els.packagingPersonaSelect.addEventListener('change', (e) => {
+        state.selectedPkgPersonaIndex = parseInt(e.target.value) || 0;
+    });
+
+    els.addPkgPersonaBtn.addEventListener('click', () => {
+        openPkgPersonaModal('add');
+    });
+
+    els.editPkgPersonaBtn.addEventListener('click', () => {
+        if (state.packagingPersonas.length === 0) return showToast("ไม่มี Persona ให้แก้ไข", "error");
+        openPkgPersonaModal('edit', state.selectedPkgPersonaIndex);
+    });
+
+    els.deletePkgPersonaBtn.addEventListener('click', () => {
+        if (state.packagingPersonas.length === 0) return showToast("ไม่มี Persona ให้ลบ", "error");
+        const p = state.packagingPersonas[state.selectedPkgPersonaIndex];
+        if (!confirm(`ยืนยันการลบ "${p.name}" ?`)) return;
+        state.packagingPersonas.splice(state.selectedPkgPersonaIndex, 1);
+        savePkgPersonasToStorage();
+        state.selectedPkgPersonaIndex = 0;
+        updatePkgPersonaDropdown();
+        if (state.packagingPersonas.length > 0) {
+            els.packagingPersonaSelect.value = '0';
+        }
+        showToast("ลบเรียบร้อย", "success");
+    });
+
+    els.savePkgPersonaBtn.addEventListener('click', savePkgPersona);
+}
+
+let pkgPersonaEditIndex = null;
+
+function openPkgPersonaModal(mode, index = null) {
+    pkgPersonaEditIndex = (mode === 'edit') ? index : null;
+    els.pkgModalTitle.textContent = mode === 'edit' ? 'Edit Packaging Persona' : 'New Packaging Persona';
+
+    if (mode === 'edit' && index !== null) {
+        const p = state.packagingPersonas[index];
+        els.pkgModalName.value = p.name;
+        els.pkgModalStrategy.value = p.editableStrategy;
+        els.pkgModalContract.value = p.lockedOutputContract;
+    } else {
+        els.pkgModalName.value = '';
+        els.pkgModalStrategy.value = '';
+        els.pkgModalContract.value = PKG_DEFAULT_OUTPUT_CONTRACT;
+    }
+    els.pkgPersonaModal.style.display = 'block';
+}
+
+function closePkgPersonaModal() {
+    els.pkgPersonaModal.style.display = 'none';
+}
+
+function savePkgPersona() {
+    const name = els.pkgModalName.value.trim();
+    const strategy = els.pkgModalStrategy.value.trim();
+    if (!name || !strategy) return showToast("กรุณากรอกชื่อและ Strategy ให้ครบ", "error");
+
+    if (pkgPersonaEditIndex !== null) {
+        // Edit existing
+        state.packagingPersonas[pkgPersonaEditIndex].name = name;
+        state.packagingPersonas[pkgPersonaEditIndex].editableStrategy = strategy;
+        // lockedOutputContract stays unchanged (readonly)
+    } else {
+        // Add new
+        state.packagingPersonas.push({
+            id: 'pkg_' + Date.now(),
+            name: name,
+            editableStrategy: strategy,
+            lockedOutputContract: PKG_DEFAULT_OUTPUT_CONTRACT
+        });
+    }
+
+    savePkgPersonasToStorage();
+    updatePkgPersonaDropdown();
+
+    // Select the saved persona
+    const idx = pkgPersonaEditIndex !== null ? pkgPersonaEditIndex : state.packagingPersonas.length - 1;
+    els.packagingPersonaSelect.value = idx;
+    state.selectedPkgPersonaIndex = idx;
+
+    closePkgPersonaModal();
+    showToast("บันทึกเรียบร้อย", "success");
+}
+
+// Close modal on outside click
+window.addEventListener('click', (e) => { if (e.target === els.pkgPersonaModal) closePkgPersonaModal(); });
