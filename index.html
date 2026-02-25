@@ -75,6 +75,8 @@
             <button class="tab-btn active" data-tab="tabFashion"><i class="fa-solid fa-camera"></i> Fashion
                 Prompt</button>
             <button class="tab-btn" data-tab="tabStory"><i class="fa-solid fa-book-open"></i> Story Prompt</button>
+            <button class="tab-btn" data-tab="tabPackaging"><i class="fa-solid fa-box-open"></i> Packaging
+                Engine</button>
         </div>
 
         <!-- Main Content -->
@@ -389,6 +391,72 @@
                     </div>
                 </div>
             </div> <!-- End Story Tab -->
+
+            <!-- Packaging Engine Tab -->
+            <div id="tabPackaging" class="tab-content" style="display: none;">
+                <!-- Snapshot Info Header -->
+                <div class="packaging-snapshot-bar glass-panel" id="packagingSnapshotBar" style="display: none;">
+                    <div class="snapshot-info">
+                        <i class="fa-solid fa-camera-retro"></i>
+                        <span>Using Story Snapshot: <strong id="packagingSnapshotTopic">—</strong></span>
+                    </div>
+                </div>
+                <!-- Stale Warning -->
+                <div class="packaging-stale-warning" id="packagingStaleWarning" style="display: none;">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    Story updated. Click 'Generate Packaging' to refresh.
+                </div>
+
+                <!-- No Snapshot Placeholder -->
+                <section class="glass-panel" id="packagingPlaceholder">
+                    <div class="panel-content" style="text-align: center; padding: 3rem 1.5rem;">
+                        <i class="fa-solid fa-box-open"
+                            style="font-size: 3rem; color: var(--text-gray); opacity: 0.4; margin-bottom: 1rem;"></i>
+                        <p style="color: var(--text-gray); font-size: 1rem; margin-bottom: 0.5rem;">ยังไม่มี Packaging
+                            Output</p>
+                        <p style="color: var(--text-gray); font-size: 0.85rem; opacity: 0.6;">กรุณา Generate Story ก่อน
+                            แล้วกดปุ่ม Generate Packaging</p>
+                    </div>
+                </section>
+
+                <!-- Action Section -->
+                <div class="action-container">
+                    <button id="generatePackagingBtn" class="btn-generate packaging-btn">
+                        <i class="fa-solid fa-box-open"></i> Generate Packaging
+                    </button>
+                </div>
+
+                <!-- Packaging Result Section -->
+                <section class="results-container" id="packagingResultsSection" hidden>
+                    <!-- Video Packaging -->
+                    <div class="result-card glass-panel packaging-output-card">
+                        <div class="card-header-compact"
+                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
+                            <div class="header-title">
+                                <i class="fa-solid fa-video" style="color: var(--secondary);"></i>
+                                <h3>Video Packaging</h3>
+                            </div>
+                            <button class="copy-btn-large" onclick="copyPackagingSection('videoPackaging')"><i
+                                    class="fa-regular fa-copy"></i> COPY ALL</button>
+                        </div>
+                        <div id="videoPackagingContent" class="packaging-fields"></div>
+                    </div>
+
+                    <!-- Thumbnail Image System -->
+                    <div class="result-card glass-panel packaging-output-card">
+                        <div class="card-header-compact"
+                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
+                            <div class="header-title">
+                                <i class="fa-solid fa-image" style="color: #f59e0b;"></i>
+                                <h3>Thumbnail Image System (Leonardo)</h3>
+                            </div>
+                            <button class="copy-btn-large" onclick="copyPackagingSection('thumbnailSystem')"><i
+                                    class="fa-regular fa-copy"></i> COPY ALL</button>
+                        </div>
+                        <div id="thumbnailSystemContent" class="packaging-fields"></div>
+                    </div>
+                </section>
+            </div> <!-- End Packaging Tab -->
         </main>
     </div>
 

@@ -190,7 +190,12 @@ let state = {
     activeTab: 'tabFashion',
     storyResultData: null,
     contentModel: null,
-    storyActiveView: 'text'
+    storyActiveView: 'text',
+    // Packaging Engine state
+    packagingInputSnapshot: null,
+    packagingModel: null,
+    storyVersion: 0,
+    packagingSnapshotVersion: -1
 };
 
 // --- DOM Elements ---
@@ -259,7 +264,16 @@ const els = {
     // JSON Editor Modal
     jsonEditorModal: document.getElementById('jsonEditorModal'),
     jsonEditorTextarea: document.getElementById('jsonEditorTextarea'),
-    jsonEditorError: document.getElementById('jsonEditorError')
+    jsonEditorError: document.getElementById('jsonEditorError'),
+    // Packaging Elements
+    generatePackagingBtn: document.getElementById('generatePackagingBtn'),
+    packagingResultsSection: document.getElementById('packagingResultsSection'),
+    packagingSnapshotBar: document.getElementById('packagingSnapshotBar'),
+    packagingSnapshotTopic: document.getElementById('packagingSnapshotTopic'),
+    packagingStaleWarning: document.getElementById('packagingStaleWarning'),
+    packagingPlaceholder: document.getElementById('packagingPlaceholder'),
+    videoPackagingContent: document.getElementById('videoPackagingContent'),
+    thumbnailSystemContent: document.getElementById('thumbnailSystemContent')
 };
 
 // --- Initialization ---
@@ -278,7 +292,9 @@ function init() {
     setupStoryEvents();
     els.generateBtn.addEventListener('click', generatePrompts);
     els.generateStoryBtn.addEventListener('click', generateStoryPrompts);
+    els.generatePackagingBtn.addEventListener('click', generatePackaging);
     window.copyToClipboard = copyToClipboard;
+    window.copyPackagingSection = copyPackagingSection;
 }
 
 // --- Persona Management ---
@@ -355,6 +371,11 @@ function setupTabs() {
             const target = btn.dataset.tab;
             document.getElementById(target).style.display = 'block';
             state.activeTab = target;
+
+            // Packaging tab: check for stale snapshot
+            if (target === 'tabPackaging') {
+                updatePackagingStaleState();
+            }
         });
     });
 }
@@ -787,6 +808,7 @@ ${lengthInstruction}
             prettyJson = JSON.stringify(parsed, null, 2);
             state.storyResultData = prettyJson;
             state.contentModel = parsed;
+            state.storyVersion++;
             // Populate both views
             els.resultStoryText.value = renderTextFromJSON(parsed);
             els.resultStoryJson.innerHTML = syntaxHighlightJson(prettyJson);
@@ -867,12 +889,14 @@ function renderTextFromJSON(data) {
         lines.push('═'.repeat(40));
         data.main_content.sections.forEach((section, i) => {
             if (typeof section === 'string') {
-                lines.push(`\n❙ ตอนที่ ${i + 1}`);
-                lines.push(section);
+                lines.push(`\n${section}`);
             } else if (typeof section === 'object') {
-                const title = section.title || section.heading || `ตอนที่ ${i + 1}`;
-                lines.push(`\n❙ ${title}`);
-                lines.push('─'.repeat(30));
+                const title = section.section_title || section.title || section.heading || '';
+                if (title) {
+                    lines.push(`\n❙ ${title}`);
+                    lines.push('─'.repeat(30));
+                }
+                if (section.section_content) lines.push(section.section_content);
                 if (section.content) lines.push(section.content);
                 if (section.body) lines.push(section.body);
                 if (section.script) lines.push(section.script);
@@ -980,3 +1004,161 @@ function saveJsonEdits() {
 window.saveJsonEdits = saveJsonEdits;
 
 document.addEventListener('DOMContentLoaded', init);
+
+// --- Packaging Engine ---
+const LEONARDO_TEMPLATE = {
+    engine: "Leonardo",
+    image_prompt: "Ultra realistic portrait of a dominant middle-aged man, sharp jawline, intense cold eyes, dramatic cinematic side lighting, dark emerald and black background, high contrast, 85mm lens look, ultra detailed skin texture, 4k resolution, YouTube thumbnail composition",
+    negative_prompt: "blurry, cartoon, anime, soft lighting, smiling, oversaturated, low quality",
+    design_layout_note: "Place subject on right side. Leave left side dark for 3-line bold text. Use red accent highlight."
+};
+
+function updatePackagingStaleState() {
+    if (state.packagingModel && state.storyVersion !== state.packagingSnapshotVersion) {
+        els.packagingStaleWarning.style.display = 'flex';
+    } else {
+        els.packagingStaleWarning.style.display = 'none';
+    }
+}
+
+async function generatePackaging() {
+    if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+    if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน แล้วค่อยกลับมา Generate Packaging", "error");
+
+    // Snapshot: clone current contentModel
+    state.packagingInputSnapshot = JSON.parse(JSON.stringify(state.contentModel));
+    state.packagingSnapshotVersion = state.storyVersion;
+
+    const topicName = (state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic";
+
+    setLoading(true, els.generatePackagingBtn);
+    els.packagingResultsSection.hidden = true;
+    els.packagingStaleWarning.style.display = 'none';
+
+    try {
+        let GoogleGenerativeAI;
+        try {
+            const module = await import("https://esm.run/@google/generative-ai");
+            GoogleGenerativeAI = module.GoogleGenerativeAI;
+        } catch (e) {
+            throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้");
+        }
+
+        const genAI = new GoogleGenerativeAI(state.apiKey);
+        const model = genAI.getGenerativeModel({ model: state.modelName });
+
+        const prompt = `จากเนื้อหา (contentModel) ต่อไปนี้:
+${JSON.stringify(state.packagingInputSnapshot, null, 2)}
+
+กรุณาสร้าง Video Packaging สำหรับเนื้อหานี้ โดยต้องตอบกลับเป็น valid JSON เท่านั้น ห้ามมี markdown ห้ามมีคำอธิบาย ห้ามมีข้อความใดๆ นอก JSON
+ใช้ schema structure นี้เท่านั้น:
+{
+  "video_packaging": {
+    "title_options": ["ชื่อเรื่องตัวเลือก 5 แบบ ที่ดึงดูดมาก"],
+    "best_title_recommendation": "ชื่อเรื่องที่ดีที่สุดจากตัวเลือก",
+    "thumbnail_text_options": ["ข้อความสั้นๆ สำหรับใส่ Thumbnail 3-5 แบบ"],
+    "description": {
+      "hook_paragraph": "ย่อหน้าแรกที่ดึงดูด",
+      "value_summary": "สรุปคุณค่าของวิดีโอ",
+      "engagement_prompt": "ข้อความกระตุ้น engagement",
+      "hashtags": ["แฮชแท็กที่เกี่ยวข้อง 5-10 ตัว"]
+    },
+    "pinned_comment_options": ["ตัวเลือกคอมเมนต์ปักหมุด 3 แบบ"],
+    "shorts_hook_lines": ["Hook สั้นสำหรับ Shorts/Reels 3-5 แบบ"]
+  }
+}
+
+กรุณาเติมข้อมูลให้ครบถ้วนเป็นภาษาไทย ตามเนื้อหาที่ให้`;
+
+        const result = await model.generateContent(prompt);
+        let textOutput = (await result.response).text();
+        textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+
+        let videoPackaging;
+        try {
+            const parsed = JSON.parse(textOutput);
+            videoPackaging = parsed.video_packaging || parsed;
+        } catch {
+            throw new Error("LLM ส่ง output ที่ไม่ใช่ valid JSON");
+        }
+
+        // Build full packaging model
+        state.packagingModel = {
+            video_packaging: videoPackaging,
+            thumbnail_image_system: { ...LEONARDO_TEMPLATE }
+        };
+
+        // Render output
+        renderPackagingOutput(state.packagingModel);
+
+        // Show snapshot info
+        els.packagingSnapshotTopic.textContent = topicName;
+        els.packagingSnapshotBar.style.display = 'flex';
+        els.packagingPlaceholder.style.display = 'none';
+        els.packagingResultsSection.hidden = false;
+        els.packagingResultsSection.scrollIntoView({ behavior: 'smooth' });
+
+    } catch (e) {
+        showToast("ข้อผิดพลาด: " + e.message, "error");
+    } finally {
+        setPackagingLoading(false);
+    }
+}
+
+function setPackagingLoading(isLoading) {
+    els.generatePackagingBtn.disabled = isLoading;
+    els.generatePackagingBtn.innerHTML = isLoading
+        ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...'
+        : '<i class="fa-solid fa-box-open"></i> Generate Packaging';
+}
+
+function renderPackagingOutput(data) {
+    // --- Video Packaging ---
+    const vp = data.video_packaging;
+    let vpHtml = '';
+
+    if (vp.title_options && vp.title_options.length) {
+        vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-heading"></i> Title Options</div><ul class="pkg-list">${vp.title_options.map((t, i) => `<li>${i + 1}. ${t}</li>`).join('')}</ul></div>`;
+    }
+    if (vp.best_title_recommendation) {
+        vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-star"></i> Best Title</div><div class="pkg-value pkg-highlight">${vp.best_title_recommendation}</div></div>`;
+    }
+    if (vp.thumbnail_text_options && vp.thumbnail_text_options.length) {
+        vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-image"></i> Thumbnail Text</div><ul class="pkg-list">${vp.thumbnail_text_options.map((t, i) => `<li>${i + 1}. ${t}</li>`).join('')}</ul></div>`;
+    }
+    if (vp.description) {
+        vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-align-left"></i> Description</div>`;
+        if (vp.description.hook_paragraph) vpHtml += `<div class="pkg-sub"><strong>Hook:</strong> ${vp.description.hook_paragraph}</div>`;
+        if (vp.description.value_summary) vpHtml += `<div class="pkg-sub"><strong>Value:</strong> ${vp.description.value_summary}</div>`;
+        if (vp.description.engagement_prompt) vpHtml += `<div class="pkg-sub"><strong>Engagement:</strong> ${vp.description.engagement_prompt}</div>`;
+        if (vp.description.hashtags && vp.description.hashtags.length) vpHtml += `<div class="pkg-sub"><strong>Hashtags:</strong> ${vp.description.hashtags.map(h => h.startsWith('#') ? h : '#' + h).join(' ')}</div>`;
+        vpHtml += `</div>`;
+    }
+    if (vp.pinned_comment_options && vp.pinned_comment_options.length) {
+        vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-thumbtack"></i> Pinned Comment Options</div><ul class="pkg-list">${vp.pinned_comment_options.map((t, i) => `<li>${i + 1}. ${t}</li>`).join('')}</ul></div>`;
+    }
+    if (vp.shorts_hook_lines && vp.shorts_hook_lines.length) {
+        vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-bolt"></i> Shorts Hook Lines</div><ul class="pkg-list">${vp.shorts_hook_lines.map((t, i) => `<li>${i + 1}. ${t}</li>`).join('')}</ul></div>`;
+    }
+    els.videoPackagingContent.innerHTML = vpHtml;
+
+    // --- Thumbnail Image System ---
+    const ts = data.thumbnail_image_system;
+    let tsHtml = '';
+    tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-cog"></i> Engine</div><div class="pkg-value">${ts.engine}</div></div>`;
+    tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Image Prompt</div><div class="pkg-value pkg-mono">${ts.image_prompt}</div></div>`;
+    tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-ban"></i> Negative Prompt</div><div class="pkg-value pkg-mono">${ts.negative_prompt}</div></div>`;
+    tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-layer-group"></i> Layout Note</div><div class="pkg-value">${ts.design_layout_note}</div></div>`;
+    els.thumbnailSystemContent.innerHTML = tsHtml;
+}
+
+function copyPackagingSection(section) {
+    if (!state.packagingModel) return showToast("ยังไม่มี Packaging Output", "error");
+    let text = '';
+    if (section === 'videoPackaging') {
+        text = JSON.stringify(state.packagingModel.video_packaging, null, 2);
+    } else if (section === 'thumbnailSystem') {
+        text = JSON.stringify(state.packagingModel.thumbnail_image_system, null, 2);
+    }
+    navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
+}
