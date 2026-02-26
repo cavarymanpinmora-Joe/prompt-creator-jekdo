@@ -885,60 +885,80 @@ function renderTextFromJSON(data) {
         lines.push('');
     }
 
-    // Thumbnail Hooks
-    if (data.thumbnail_hooks && data.thumbnail_hooks.length > 0) {
-        lines.push(`🖼️ THUMBNAIL HOOKS`);
-        lines.push('─'.repeat(40));
-        data.thumbnail_hooks.forEach((hook, i) => {
-            lines.push(`  ${i + 1}. ${hook}`);
-        });
-        lines.push('');
-    }
+    // [ON-SCREEN TEXT]
+    lines.push('[ON-SCREEN TEXT]');
+    lines.push('');
 
-    // Hook Section
-    if (data.hook_section) {
-        lines.push(`🎣 HOOK SECTION`);
-        lines.push('─'.repeat(40));
-        if (data.hook_section.opening_line) lines.push(`  ▶ Opening: ${data.hook_section.opening_line}`);
-        if (data.hook_section.pain_trigger) lines.push(`  💥 Pain Trigger: ${data.hook_section.pain_trigger}`);
-        if (data.hook_section.open_loop) lines.push(`  🔄 Open Loop: ${data.hook_section.open_loop}`);
-        lines.push('');
-    }
-
-    // Main Content
-    if (data.main_content && data.main_content.sections) {
-        lines.push(`📝 MAIN CONTENT`);
-        lines.push('═'.repeat(40));
+    // Section On-Screen Headers
+    if (data.main_content && data.main_content.sections && data.main_content.sections.length > 0) {
+        lines.push('Section On-Screen Text:');
         data.main_content.sections.forEach((section, i) => {
-            if (typeof section === 'string') {
-                lines.push(`\n${section}`);
-            } else if (typeof section === 'object') {
+            if (typeof section === 'object') {
                 const title = section.section_title || section.title || section.heading || '';
-                if (title) {
-                    lines.push(`\n❙ ${title}`);
-                    lines.push('─'.repeat(30));
-                }
-                if (section.section_content) lines.push(section.section_content);
-                if (section.content) lines.push(section.content);
-                if (section.body) lines.push(section.body);
-                if (section.script) lines.push(section.script);
-                if (section.narration) lines.push(section.narration);
-                // Handle array of points/bullets
-                if (section.points && Array.isArray(section.points)) {
-                    section.points.forEach(p => lines.push(`  • ${p}`));
-                }
-                if (section.key_message) lines.push(`  📌 Key: ${section.key_message}`);
+                if (title) lines.push(`ข้อที่ ${i + 1}: ${title}`);
             }
         });
         lines.push('');
+        lines.push('─'.repeat(32));
+        lines.push('');
     }
 
-    // Closing Section
+    // [HOOK]
+    if (data.hook_section) {
+        lines.push('[HOOK]');
+        lines.push('');
+        const hookParts = [];
+        if (data.hook_section.opening_line) hookParts.push(data.hook_section.opening_line);
+        if (data.hook_section.pain_trigger) hookParts.push(data.hook_section.pain_trigger);
+        if (data.hook_section.open_loop) hookParts.push(data.hook_section.open_loop);
+        lines.push(hookParts.join('\n\n'));
+        lines.push('');
+    }
+
+    // [MAIN CONTENT]
+    if (data.main_content && data.main_content.sections) {
+        lines.push('[MAIN CONTENT]');
+        lines.push('');
+        data.main_content.sections.forEach((section, i) => {
+            if (typeof section === 'string') {
+                lines.push(section);
+            } else if (typeof section === 'object') {
+                // Identify which key is the title
+                const titleKeys = ['section_title', 'title', 'heading'];
+                const titleKey = titleKeys.find(k => section[k]);
+                const title = titleKey ? section[titleKey] : '';
+                if (title) {
+                    lines.push(`ข้อที่ ${i + 1}: ${title}`);
+                    lines.push('');
+                }
+                // Render ALL other string/array fields as content (auto-detect)
+                Object.keys(section).forEach(key => {
+                    if (titleKeys.includes(key)) return; // skip title
+                    if (key === 'key_message') return; // handle separately
+                    const val = section[key];
+                    if (Array.isArray(val)) {
+                        val.forEach(item => {
+                            if (typeof item === 'string') lines.push(item);
+                            else lines.push(JSON.stringify(item));
+                        });
+                    } else if (typeof val === 'string' && val.trim()) {
+                        lines.push(val);
+                    }
+                });
+                if (section.key_message) lines.push(`📌 Key: ${section.key_message}`);
+            }
+            lines.push('');
+            lines.push('─'.repeat(32));
+            lines.push('');
+        });
+    }
+
+    // [CLOSING]
     if (data.closing_section) {
-        lines.push(`🎬 CLOSING`);
-        lines.push('═'.repeat(40));
+        lines.push('[CLOSING]');
+        lines.push('');
         if (data.closing_section.final_statement) lines.push(data.closing_section.final_statement);
-        if (data.closing_section.cta) lines.push(`\n📢 CTA: ${data.closing_section.cta}`);
+        if (data.closing_section.cta) lines.push(`\n${data.closing_section.cta}`);
     }
 
     return lines.join('\n');
@@ -969,6 +989,106 @@ function copyStoryResult() {
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
 window.copyStoryResult = copyStoryResult;
+
+// --- Copy Full Script (Voice Ready) ---
+function copyStoryVoiceReady() {
+    if (!state.contentModel) return showToast("ยังไม่มีเนื้อหา — กรุณา Generate ก่อน", "error");
+    const data = state.contentModel;
+    const lines = [];
+
+    // [HOOK]
+    if (data.hook_section) {
+        lines.push('[HOOK]');
+        lines.push('');
+        if (data.hook_section.opening_line) lines.push(data.hook_section.opening_line);
+        if (data.hook_section.pain_trigger) lines.push(data.hook_section.pain_trigger);
+        if (data.hook_section.open_loop) lines.push(data.hook_section.open_loop);
+        lines.push('');
+    }
+
+    // [MAIN CONTENT]
+    if (data.main_content && data.main_content.sections) {
+        lines.push('[MAIN CONTENT]');
+        lines.push('');
+        data.main_content.sections.forEach((section, i) => {
+            if (typeof section === 'string') {
+                lines.push(section);
+            } else if (typeof section === 'object') {
+                const titleKeys = ['section_title', 'title', 'heading'];
+                const titleKey = titleKeys.find(k => section[k]);
+                const title = titleKey ? section[titleKey] : '';
+                if (title) lines.push(`ข้อที่ ${i + 1}: ${title}`);
+                lines.push('');
+                // Auto-detect all content fields
+                Object.keys(section).forEach(key => {
+                    if (titleKeys.includes(key)) return;
+                    if (key === 'key_message') return;
+                    const val = section[key];
+                    if (Array.isArray(val)) {
+                        val.forEach(item => {
+                            if (typeof item === 'string') lines.push(item);
+                        });
+                    } else if (typeof val === 'string' && val.trim()) {
+                        lines.push(val);
+                    }
+                });
+            }
+            lines.push('');
+        });
+    }
+
+    // [CLOSING]
+    if (data.closing_section) {
+        lines.push('[CLOSING]');
+        lines.push('');
+        if (data.closing_section.final_statement) lines.push(data.closing_section.final_statement);
+        if (data.closing_section.cta) lines.push(data.closing_section.cta);
+    }
+
+    const text = lines.join('\n').trim();
+    navigator.clipboard.writeText(text).then(() => showToast("คัดลอก Voice Ready Script เรียบร้อย", "success"));
+}
+window.copyStoryVoiceReady = copyStoryVoiceReady;
+
+// --- Copy On-Screen Text Only ---
+function copyOnScreenText() {
+    if (!state.contentModel) return showToast("ยังไม่มีเนื้อหา — กรุณา Generate ก่อน", "error");
+    const data = state.contentModel;
+    const lines = [];
+
+    // Thumbnail Text Options
+    if (data.thumbnail_hooks && data.thumbnail_hooks.length > 0) {
+        lines.push('Thumbnail Text Options:');
+        data.thumbnail_hooks.forEach((hook, i) => {
+            lines.push(`Option ${i + 1}:`);
+            if (typeof hook === 'object' && hook !== null) {
+                if (hook.line_1) lines.push(hook.line_1);
+                if (hook.line_2) lines.push(hook.line_2);
+                if (hook.line_3) lines.push(hook.line_3);
+            } else {
+                lines.push(String(hook));
+            }
+            lines.push('');
+        });
+        lines.push('────────────────────────────────');
+        lines.push('');
+    }
+
+    // Section On-Screen Text
+    if (data.main_content && data.main_content.sections && data.main_content.sections.length > 0) {
+        lines.push('Section On-Screen Text:');
+        data.main_content.sections.forEach((section, i) => {
+            if (typeof section === 'object') {
+                const title = section.section_title || section.title || section.heading || '';
+                if (title) lines.push(`ข้อที่ ${i + 1}: ${title}`);
+            }
+        });
+    }
+
+    const text = lines.join('\n').trim();
+    navigator.clipboard.writeText(text).then(() => showToast("คัดลอก On-Screen Text เรียบร้อย", "success"));
+}
+window.copyOnScreenText = copyOnScreenText;
 
 // --- JSON Editor (Story Only) ---
 const REQUIRED_CONTENT_MODEL_KEYS = ['meta', 'thumbnail_hooks', 'hook_section', 'main_content', 'closing_section'];

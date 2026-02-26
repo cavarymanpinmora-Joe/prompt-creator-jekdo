@@ -344,9 +344,15 @@
                                 <i class="fa-solid fa-file-lines"></i>
                                 <h3>Story Prompt / Output</h3>
                             </div>
-                            <div style="display: flex; gap: 8px; align-items: center;">
+                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                                 <button class="copy-btn-large" id="storyResultCopyBtn" onclick="copyStoryResult()"><i
                                         class="fa-regular fa-copy"></i> COPY</button>
+                                <button class="copy-btn-large" onclick="copyStoryVoiceReady()"
+                                    style="background: rgba(139, 92, 246, 0.1); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.3);"><i
+                                        class="fa-solid fa-microphone"></i> Copy Full Script (Voice Ready)</button>
+                                <button class="copy-btn-large" onclick="copyOnScreenText()"
+                                    style="background: rgba(245, 158, 11, 0.1); color: #fcd34d; border-color: rgba(245, 158, 11, 0.3);"><i
+                                        class="fa-solid fa-tv"></i> Copy On-Screen Text Only</button>
                                 <button class="copy-btn-large story-edit-json-btn" id="editJsonBtn"
                                     onclick="openJsonEditor()"><i class="fa-solid fa-pen-to-square"></i> Edit
                                     JSON</button>
