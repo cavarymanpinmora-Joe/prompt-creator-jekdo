@@ -287,6 +287,7 @@ const els = {
     pkgModalName: document.getElementById('pkgModalName'),
     pkgModalStrategy: document.getElementById('pkgModalStrategy'),
     pkgModalContract: document.getElementById('pkgModalContract'),
+    pkgModalImageDNA: document.getElementById('pkgModalImageDNA'),
     savePkgPersonaBtn: document.getElementById('savePkgPersonaBtn')
 };
 
@@ -1090,10 +1091,13 @@ ${JSON.stringify(state.packagingInputSnapshot, null, 2)}
             throw new Error("LLM ส่ง output ที่ไม่ใช่ valid JSON");
         }
 
-        // Build full packaging model
+        // Build full packaging model — use persona's imageStyleDNA if available
+        const personaImagePrompt = (persona.imageStyleDNA && persona.imageStyleDNA.trim())
+            ? persona.imageStyleDNA.trim()
+            : LEONARDO_TEMPLATE.image_prompt;
         state.packagingModel = {
             video_packaging: videoPackaging,
-            thumbnail_image_system: { ...LEONARDO_TEMPLATE }
+            thumbnail_image_system: { ...LEONARDO_TEMPLATE, image_prompt: personaImagePrompt }
         };
 
         // Render output
@@ -1132,7 +1136,13 @@ function renderPackagingOutput(data) {
         vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-star"></i> Best Title</div><div class="pkg-value pkg-highlight">${vp.best_title_recommendation}</div></div>`;
     }
     if (vp.thumbnail_text_options && vp.thumbnail_text_options.length) {
-        vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-image"></i> Thumbnail Text</div><ul class="pkg-list">${vp.thumbnail_text_options.map((t, i) => `<li>${i + 1}. ${t}</li>`).join('')}</ul></div>`;
+        const thumbItems = vp.thumbnail_text_options.map((t, i) => {
+            if (typeof t === 'object' && t !== null && (t.line_1 || t.line_2 || t.line_3)) {
+                return `<li class="thumbnail-option"><strong>Option ${i + 1}:</strong><div class="thumb-line">${t.line_1 || ''}</div><div class="thumb-line">${t.line_2 || ''}</div><div class="thumb-line">${t.line_3 || ''}</div></li>`;
+            }
+            return `<li>${i + 1}. ${t}</li>`;
+        }).join('');
+        vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-image"></i> Thumbnail Text</div><ul class="pkg-list">${thumbItems}</ul></div>`;
     }
     if (vp.description) {
         vpHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-align-left"></i> Description</div>`;
@@ -1231,7 +1241,8 @@ function initPackagingPersonas() {
             id: 'pkg_' + Date.now(),
             name: 'Dark Authority CTR v1',
             editableStrategy: PKG_DEFAULT_STRATEGY,
-            lockedOutputContract: PKG_DEFAULT_OUTPUT_CONTRACT
+            lockedOutputContract: PKG_DEFAULT_OUTPUT_CONTRACT,
+            imageStyleDNA: LEONARDO_TEMPLATE.image_prompt
         });
         savePkgPersonasToStorage();
     }
@@ -1298,10 +1309,12 @@ function openPkgPersonaModal(mode, index = null) {
         els.pkgModalName.value = p.name;
         els.pkgModalStrategy.value = p.editableStrategy;
         els.pkgModalContract.value = p.lockedOutputContract;
+        els.pkgModalImageDNA.value = p.imageStyleDNA || '';
     } else {
         els.pkgModalName.value = '';
         els.pkgModalStrategy.value = '';
         els.pkgModalContract.value = PKG_DEFAULT_OUTPUT_CONTRACT;
+        els.pkgModalImageDNA.value = '';
     }
     els.pkgPersonaModal.style.display = 'block';
 }
@@ -1313,12 +1326,14 @@ function closePkgPersonaModal() {
 function savePkgPersona() {
     const name = els.pkgModalName.value.trim();
     const strategy = els.pkgModalStrategy.value.trim();
+    const imageDNA = els.pkgModalImageDNA.value.trim();
     if (!name || !strategy) return showToast("กรุณากรอกชื่อและ Strategy ให้ครบ", "error");
 
     if (pkgPersonaEditIndex !== null) {
         // Edit existing
         state.packagingPersonas[pkgPersonaEditIndex].name = name;
         state.packagingPersonas[pkgPersonaEditIndex].editableStrategy = strategy;
+        state.packagingPersonas[pkgPersonaEditIndex].imageStyleDNA = imageDNA;
         // lockedOutputContract stays unchanged (readonly)
     } else {
         // Add new
@@ -1326,7 +1341,8 @@ function savePkgPersona() {
             id: 'pkg_' + Date.now(),
             name: name,
             editableStrategy: strategy,
-            lockedOutputContract: PKG_DEFAULT_OUTPUT_CONTRACT
+            lockedOutputContract: PKG_DEFAULT_OUTPUT_CONTRACT,
+            imageStyleDNA: imageDNA
         });
     }
 
