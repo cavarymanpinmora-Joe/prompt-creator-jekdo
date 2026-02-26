@@ -1227,17 +1227,28 @@ function updatePackagingStaleState() {
 
 async function generatePackaging() {
     if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
-    if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน แล้วค่อยกลับมา Generate Packaging", "error");
+    // Dual-mode validation
+    if (state.storyMode === 'creator') {
+        if (!state.storyResultData || !state.storyResultData.trim()) return showToast("กรุณา Generate Story ก่อน แล้วค่อยกลับมา Generate Packaging", "error");
+    } else {
+        if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน แล้วค่อยกลับมา Generate Packaging", "error");
+    }
 
     // Get selected persona
     const persona = state.packagingPersonas[state.selectedPkgPersonaIndex];
     if (!persona) return showToast("กรุณาเลือก Packaging Persona ก่อน", "error");
 
-    // Snapshot: clone current contentModel
-    state.packagingInputSnapshot = JSON.parse(JSON.stringify(state.contentModel));
+    // Snapshot: clone based on mode
+    if (state.storyMode === 'creator') {
+        state.packagingInputSnapshot = state.storyResultData;
+    } else {
+        state.packagingInputSnapshot = JSON.parse(JSON.stringify(state.contentModel));
+    }
     state.packagingSnapshotVersion = state.storyVersion;
 
-    const topicName = (state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic";
+    const topicName = (state.storyMode === 'creator')
+        ? (els.storyTopic.value.trim() || "Creator Story")
+        : ((state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic");
 
     setLoading(true, els.generatePackagingBtn);
     els.packagingResultsSection.hidden = true;
@@ -1263,10 +1274,15 @@ async function generatePackaging() {
             ? `\n\nVoice Style DNA (ElevenLabs guidance for voice_recommendation):\n${persona.voiceStyleDNA.trim()}`
             : '';
 
+        // Build content block based on mode
+        const contentBlock = (state.storyMode === 'creator')
+            ? state.packagingInputSnapshot
+            : JSON.stringify(state.packagingInputSnapshot, null, 2);
+
         const prompt = `${systemPrompt}${voiceGuidance}
 
 จากเนื้อหา (contentModel) ต่อไปนี้:
-${JSON.stringify(state.packagingInputSnapshot, null, 2)}
+${contentBlock}
 
 กรุณาสร้าง Video Packaging สำหรับเนื้อหานี้ ตาม strategy และ output contract ด้านบน`;
 
