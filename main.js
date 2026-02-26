@@ -286,8 +286,10 @@ const els = {
     pkgModalTitle: document.getElementById('pkgModalTitle'),
     pkgModalName: document.getElementById('pkgModalName'),
     pkgModalStrategy: document.getElementById('pkgModalStrategy'),
-    pkgModalContract: document.getElementById('pkgModalContract'),
+
     pkgModalImageDNA: document.getElementById('pkgModalImageDNA'),
+    pkgModalNegativeDNA: document.getElementById('pkgModalNegativeDNA'),
+    pkgModalLayoutDNA: document.getElementById('pkgModalLayoutDNA'),
     savePkgPersonaBtn: document.getElementById('savePkgPersonaBtn')
 };
 
@@ -1069,8 +1071,8 @@ async function generatePackaging() {
         const genAI = new GoogleGenerativeAI(state.apiKey);
         const model = genAI.getGenerativeModel({ model: state.modelName });
 
-        // Combine: editableStrategy + lockedOutputContract
-        const systemPrompt = persona.editableStrategy + "\n\n" + persona.lockedOutputContract;
+        // Combine: editableStrategy + locked PACKAGING_OUTPUT_SCHEMA (backend constant)
+        const systemPrompt = persona.editableStrategy + "\n\n" + PACKAGING_OUTPUT_SCHEMA;
 
         const prompt = `${systemPrompt}
 
@@ -1091,13 +1093,24 @@ ${JSON.stringify(state.packagingInputSnapshot, null, 2)}
             throw new Error("LLM ส่ง output ที่ไม่ใช่ valid JSON");
         }
 
-        // Build full packaging model — use persona's imageStyleDNA if available
+        // Build full packaging model — use persona DNA fields with fallbacks
         const personaImagePrompt = (persona.imageStyleDNA && persona.imageStyleDNA.trim())
             ? persona.imageStyleDNA.trim()
             : LEONARDO_TEMPLATE.image_prompt;
+        const personaNegativePrompt = (persona.negativePromptDNA && persona.negativePromptDNA.trim())
+            ? persona.negativePromptDNA.trim()
+            : LEONARDO_TEMPLATE.negative_prompt;
+        const personaLayoutNote = (persona.layoutDNA && persona.layoutDNA.trim())
+            ? persona.layoutDNA.trim()
+            : LEONARDO_TEMPLATE.design_layout_note;
         state.packagingModel = {
             video_packaging: videoPackaging,
-            thumbnail_image_system: { ...LEONARDO_TEMPLATE, image_prompt: personaImagePrompt }
+            thumbnail_image_system: {
+                engine: LEONARDO_TEMPLATE.engine,
+                image_prompt: personaImagePrompt,
+                negative_prompt: personaNegativePrompt,
+                design_layout_note: personaLayoutNote
+            }
         };
 
         // Render output
@@ -1181,8 +1194,8 @@ function copyPackagingSection(section) {
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
 
-// --- Packaging Persona System ---
-const PKG_DEFAULT_OUTPUT_CONTRACT = `[STRICT OUTPUT FORMAT — DO NOT MODIFY]
+// --- Packaging Output Schema (Backend Constant — NOT Editable) ---
+const PACKAGING_OUTPUT_SCHEMA = `[STRICT OUTPUT FORMAT — DO NOT MODIFY]
 
 Return ONLY valid JSON in this structure:
 
@@ -1241,8 +1254,9 @@ function initPackagingPersonas() {
             id: 'pkg_' + Date.now(),
             name: 'Dark Authority CTR v1',
             editableStrategy: PKG_DEFAULT_STRATEGY,
-            lockedOutputContract: PKG_DEFAULT_OUTPUT_CONTRACT,
-            imageStyleDNA: LEONARDO_TEMPLATE.image_prompt
+            imageStyleDNA: LEONARDO_TEMPLATE.image_prompt,
+            negativePromptDNA: LEONARDO_TEMPLATE.negative_prompt,
+            layoutDNA: LEONARDO_TEMPLATE.design_layout_note
         });
         savePkgPersonasToStorage();
     }
@@ -1308,13 +1322,15 @@ function openPkgPersonaModal(mode, index = null) {
         const p = state.packagingPersonas[index];
         els.pkgModalName.value = p.name;
         els.pkgModalStrategy.value = p.editableStrategy;
-        els.pkgModalContract.value = p.lockedOutputContract;
         els.pkgModalImageDNA.value = p.imageStyleDNA || '';
+        els.pkgModalNegativeDNA.value = p.negativePromptDNA || '';
+        els.pkgModalLayoutDNA.value = p.layoutDNA || '';
     } else {
         els.pkgModalName.value = '';
         els.pkgModalStrategy.value = '';
-        els.pkgModalContract.value = PKG_DEFAULT_OUTPUT_CONTRACT;
         els.pkgModalImageDNA.value = '';
+        els.pkgModalNegativeDNA.value = '';
+        els.pkgModalLayoutDNA.value = '';
     }
     els.pkgPersonaModal.style.display = 'block';
 }
@@ -1327,6 +1343,8 @@ function savePkgPersona() {
     const name = els.pkgModalName.value.trim();
     const strategy = els.pkgModalStrategy.value.trim();
     const imageDNA = els.pkgModalImageDNA.value.trim();
+    const negativeDNA = els.pkgModalNegativeDNA.value.trim();
+    const layoutDNA = els.pkgModalLayoutDNA.value.trim();
     if (!name || !strategy) return showToast("กรุณากรอกชื่อและ Strategy ให้ครบ", "error");
 
     if (pkgPersonaEditIndex !== null) {
@@ -1334,6 +1352,8 @@ function savePkgPersona() {
         state.packagingPersonas[pkgPersonaEditIndex].name = name;
         state.packagingPersonas[pkgPersonaEditIndex].editableStrategy = strategy;
         state.packagingPersonas[pkgPersonaEditIndex].imageStyleDNA = imageDNA;
+        state.packagingPersonas[pkgPersonaEditIndex].negativePromptDNA = negativeDNA;
+        state.packagingPersonas[pkgPersonaEditIndex].layoutDNA = layoutDNA;
         // lockedOutputContract stays unchanged (readonly)
     } else {
         // Add new
@@ -1341,8 +1361,9 @@ function savePkgPersona() {
             id: 'pkg_' + Date.now(),
             name: name,
             editableStrategy: strategy,
-            lockedOutputContract: PKG_DEFAULT_OUTPUT_CONTRACT,
-            imageStyleDNA: imageDNA
+            imageStyleDNA: imageDNA,
+            negativePromptDNA: negativeDNA,
+            layoutDNA: layoutDNA
         });
     }
 

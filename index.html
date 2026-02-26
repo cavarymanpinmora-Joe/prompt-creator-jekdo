@@ -578,10 +578,17 @@
                         placeholder="ใส่ Leonardo Image Prompt ที่ต้องการ เช่น: Ultra realistic portrait of a dominant middle-aged man, sharp jawline..."></textarea>
                 </div>
                 <div class="input-group">
-                    <label><i class="fa-solid fa-lock" style="color: #f59e0b; margin-right: 6px;"></i>Locked Output
-                        Contract <span class="optional">(Read Only)</span></label>
-                    <textarea id="pkgModalContract" class="pkg-modal-textarea pkg-readonly-textarea"
-                        readonly></textarea>
+                    <label><i class="fa-solid fa-ban" style="color: var(--danger); margin-right: 6px;"></i>Leonardo
+                        Negative Prompt DNA <span class="optional">(Optional)</span></label>
+                    <textarea id="pkgModalNegativeDNA" class="pkg-modal-textarea"
+                        placeholder="คำสั่งห้าม เช่น: blurry, cartoon, anime, soft lighting..."></textarea>
+                </div>
+                <div class="input-group">
+                    <label><i class="fa-solid fa-layer-group"
+                            style="color: var(--primary); margin-right: 6px;"></i>Leonardo Layout & Composition DNA
+                        <span class="optional">(Optional)</span></label>
+                    <textarea id="pkgModalLayoutDNA" class="pkg-modal-textarea"
+                        placeholder="การจัดวาง เช่น: Place subject on right side. Leave left side dark for text..."></textarea>
                 </div>
             </div>
             <div class="modal-footer">
