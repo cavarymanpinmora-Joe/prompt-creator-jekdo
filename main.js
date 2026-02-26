@@ -191,6 +191,7 @@ let state = {
     storyResultData: null,
     contentModel: null,
     storyActiveView: 'text',
+    storyMode: 'creator',
     // Packaging Engine state
     packagingInputSnapshot: null,
     packagingModel: null,
@@ -268,6 +269,11 @@ const els = {
     jsonEditorModal: document.getElementById('jsonEditorModal'),
     jsonEditorTextarea: document.getElementById('jsonEditorTextarea'),
     jsonEditorError: document.getElementById('jsonEditorError'),
+    // Mode Toggle
+    storyModeBtns: document.querySelectorAll('.story-mode-btn'),
+    // Automation-only UI elements (toggled by mode)
+    storyResultTabsWrap: document.querySelector('.story-result-tabs'),
+    editJsonBtn: document.getElementById('editJsonBtn'),
     // Packaging Elements
     generatePackagingBtn: document.getElementById('generatePackagingBtn'),
     packagingResultsSection: document.getElementById('packagingResultsSection'),
@@ -437,6 +443,16 @@ function setupStoryEvents() {
             state.storyActiveView = view;
             els.storyTextView.style.display = view === 'text' ? 'block' : 'none';
             els.storyJsonView.style.display = view === 'json' ? 'block' : 'none';
+        });
+    });
+
+    // Story Mode Toggle
+    els.storyModeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            els.storyModeBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.storyMode = btn.dataset.mode;
+            applyStoryModeUI();
         });
     });
 
@@ -799,7 +815,36 @@ async function generateStoryPrompts() {
             lengthInstruction = `ความยาวที่ต้องการ: ${lengthInstruction}`;
         }
 
-        const prompt = `${els.storyPersonaInput.value}
+        // Safety lock: force creator mode while automation is disabled
+        if (state.storyMode !== 'creator') state.storyMode = 'creator';
+
+        if (state.storyMode === 'creator') {
+            // --- CREATOR MODE: Free text output ---
+            const prompt = `${els.storyPersonaInput.value}
+
+หัวข้อ / โครงเรื่อง:
+${topic}
+
+ข้อกำหนดเพิ่มเติม:
+${lengthInstruction}
+
+กรุณาเขียนเนื้อหาสคริปต์เต็มตามหัวข้อและบทบาทที่กำหนด ตอบเป็นข้อความล้วนเท่านั้น ห้ามใช้ JSON ห้ามใช้ markdown`;
+
+            const result = await model.generateContent(prompt);
+            let textOutput = (await result.response).text();
+            // Strip any markdown formatting
+            textOutput = textOutput.replace(/```[a-z]*\s*/gi, '').replace(/```\s*/gi, '').trim();
+
+            state.storyResultData = textOutput;
+            state.contentModel = null;
+            state.storyVersion++;
+            els.resultStoryText.value = textOutput;
+            els.resultStoryJson.textContent = '';
+            applyStoryModeUI();
+
+        } else {
+            // --- AUTOMATION MODE: Structured JSON output ---
+            const prompt = `${els.storyPersonaInput.value}
 
 หัวข้อ / โครงเรื่อง:
 ${topic}
@@ -819,28 +864,26 @@ ${lengthInstruction}
 
 กรุณาเติมข้อมูลใน schema ให้ครบถ้วนและสมบูรณ์ตามหัวข้อและบทบาทที่กำหนด`;
 
-        const result = await model.generateContent(prompt);
-        let textOutput = (await result.response).text();
-        // Strip markdown code fences if LLM wraps output
-        textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
-        // Validate JSON and prettify
-        let prettyJson = textOutput;
-        try {
-            const parsed = JSON.parse(textOutput);
-            prettyJson = JSON.stringify(parsed, null, 2);
-            state.storyResultData = prettyJson;
-            state.contentModel = parsed;
-            state.storyVersion++;
-            // Populate both views
-            els.resultStoryText.value = renderTextFromJSON(parsed);
-            els.resultStoryJson.innerHTML = syntaxHighlightJson(prettyJson);
-        } catch {
-            // Fallback: show raw output if JSON parsing fails
-            state.storyResultData = textOutput;
-            state.contentModel = null;
-            els.resultStoryText.value = textOutput;
-            els.resultStoryJson.textContent = textOutput;
-            showToast("⚠️ LLM ส่ง output ที่ไม่ใช่ valid JSON — แสดงผลดิบ", "error");
+            const result = await model.generateContent(prompt);
+            let textOutput = (await result.response).text();
+            textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+            let prettyJson = textOutput;
+            try {
+                const parsed = JSON.parse(textOutput);
+                prettyJson = JSON.stringify(parsed, null, 2);
+                state.storyResultData = prettyJson;
+                state.contentModel = parsed;
+                state.storyVersion++;
+                els.resultStoryText.value = renderTextFromJSON(parsed);
+                els.resultStoryJson.innerHTML = syntaxHighlightJson(prettyJson);
+            } catch {
+                state.storyResultData = textOutput;
+                state.contentModel = null;
+                els.resultStoryText.value = textOutput;
+                els.resultStoryJson.textContent = textOutput;
+                showToast("⚠️ LLM ส่ง output ที่ไม่ใช่ valid JSON — แสดงผลดิบ", "error");
+            }
+            applyStoryModeUI();
         }
 
         els.storyResultsSection.hidden = false;
@@ -871,6 +914,25 @@ function copyToClipboard(id) {
     const el = document.getElementById(id);
     const text = (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el.value : el.textContent;
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
+}
+
+// --- Apply Story Mode UI Visibility ---
+function applyStoryModeUI() {
+    const isCreator = state.storyMode === 'creator';
+    // Toggle automation-only buttons
+    document.querySelectorAll('.automation-only-btn').forEach(el => {
+        el.style.display = isCreator ? 'none' : '';
+    });
+    // Toggle result view tabs (Text/JSON)
+    if (els.storyResultTabsWrap) {
+        els.storyResultTabsWrap.style.display = isCreator ? 'none' : '';
+    }
+    // In creator mode, always show text view and hide json view
+    if (isCreator) {
+        els.storyTextView.style.display = 'block';
+        els.storyJsonView.style.display = 'none';
+        state.storyActiveView = 'text';
+    }
 }
 
 // --- Render Text Script from JSON ---

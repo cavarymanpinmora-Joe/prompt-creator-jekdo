@@ -328,6 +328,22 @@
                     </div>
                 </section>
 
+                <!-- Mode Toggle -->
+                <div class="story-mode-toggle-container glass-panel" style="padding: 16px 20px; margin-bottom: 15px;">
+                    <div style="margin-bottom: 10px; color: var(--text-gray); font-size: 0.85rem; font-weight: 500;">
+                        <i class="fa-solid fa-sliders"></i> โหมดการทำงาน (Output Mode)
+                    </div>
+                    <div class="story-mode-toggle">
+                        <button class="story-mode-btn active" data-mode="creator">
+                            <i class="fa-solid fa-feather"></i> Creator Mode
+                        </button>
+                        <button class="story-mode-btn" data-mode="automation" disabled>
+                            <i class="fa-solid fa-gears"></i> Automation Mode
+                            <span class="mode-coming-soon">(Coming Soon)</span>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Action Section -->
                 <div class="action-container">
                     <button id="generateStoryBtn" class="btn-generate">
@@ -347,13 +363,13 @@
                             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                                 <button class="copy-btn-large" id="storyResultCopyBtn" onclick="copyStoryResult()"><i
                                         class="fa-regular fa-copy"></i> COPY</button>
-                                <button class="copy-btn-large" onclick="copyStoryVoiceReady()"
+                                <button class="copy-btn-large automation-only-btn" onclick="copyStoryVoiceReady()"
                                     style="background: rgba(139, 92, 246, 0.1); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.3);"><i
                                         class="fa-solid fa-microphone"></i> Copy Full Script (Voice Ready)</button>
-                                <button class="copy-btn-large" onclick="copyOnScreenText()"
+                                <button class="copy-btn-large automation-only-btn" onclick="copyOnScreenText()"
                                     style="background: rgba(245, 158, 11, 0.1); color: #fcd34d; border-color: rgba(245, 158, 11, 0.3);"><i
                                         class="fa-solid fa-tv"></i> Copy On-Screen Text Only</button>
-                                <button class="copy-btn-large story-edit-json-btn" id="editJsonBtn"
+                                <button class="copy-btn-large story-edit-json-btn automation-only-btn" id="editJsonBtn"
                                     onclick="openJsonEditor()"><i class="fa-solid fa-pen-to-square"></i> Edit
                                     JSON</button>
                             </div>
