@@ -277,6 +277,7 @@ const els = {
     packagingPlaceholder: document.getElementById('packagingPlaceholder'),
     videoPackagingContent: document.getElementById('videoPackagingContent'),
     thumbnailSystemContent: document.getElementById('thumbnailSystemContent'),
+    voiceRecommendationContent: document.getElementById('voiceRecommendationContent'),
     // Packaging Persona Elements
     packagingPersonaSelect: document.getElementById('packagingPersonaSelect'),
     addPkgPersonaBtn: document.getElementById('addPkgPersonaBtn'),
@@ -290,6 +291,7 @@ const els = {
     pkgModalImageDNA: document.getElementById('pkgModalImageDNA'),
     pkgModalNegativeDNA: document.getElementById('pkgModalNegativeDNA'),
     pkgModalLayoutDNA: document.getElementById('pkgModalLayoutDNA'),
+    pkgModalVoiceDNA: document.getElementById('pkgModalVoiceDNA'),
     savePkgPersonaBtn: document.getElementById('savePkgPersonaBtn')
 };
 
@@ -1074,7 +1076,12 @@ async function generatePackaging() {
         // Combine: editableStrategy + locked PACKAGING_OUTPUT_SCHEMA (backend constant)
         const systemPrompt = persona.editableStrategy + "\n\n" + PACKAGING_OUTPUT_SCHEMA;
 
-        const prompt = `${systemPrompt}
+        // Include voiceStyleDNA guidance if available
+        const voiceGuidance = (persona.voiceStyleDNA && persona.voiceStyleDNA.trim())
+            ? `\n\nVoice Style DNA (ElevenLabs guidance for voice_recommendation):\n${persona.voiceStyleDNA.trim()}`
+            : '';
+
+        const prompt = `${systemPrompt}${voiceGuidance}
 
 จากเนื้อหา (contentModel) ต่อไปนี้:
 ${JSON.stringify(state.packagingInputSnapshot, null, 2)}
@@ -1086,9 +1093,11 @@ ${JSON.stringify(state.packagingInputSnapshot, null, 2)}
         textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
 
         let videoPackaging;
+        let voiceRecommendation = null;
         try {
             const parsed = JSON.parse(textOutput);
             videoPackaging = parsed.video_packaging || parsed;
+            voiceRecommendation = parsed.voice_recommendation || null;
         } catch {
             throw new Error("LLM ส่ง output ที่ไม่ใช่ valid JSON");
         }
@@ -1110,7 +1119,8 @@ ${JSON.stringify(state.packagingInputSnapshot, null, 2)}
                 image_prompt: personaImagePrompt,
                 negative_prompt: personaNegativePrompt,
                 design_layout_note: personaLayoutNote
-            }
+            },
+            voice_recommendation: voiceRecommendation
         };
 
         // Render output
@@ -1178,9 +1188,25 @@ function renderPackagingOutput(data) {
     let tsHtml = '';
     tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-cog"></i> Engine</div><div class="pkg-value">${ts.engine}</div></div>`;
     tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Image Prompt</div><div class="pkg-value pkg-mono">${ts.image_prompt}</div></div>`;
-    tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-ban"></i> Negative Prompt</div><div class="pkg-value pkg-mono">${ts.negative_prompt}</div></div>`;
-    tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-layer-group"></i> Layout Note</div><div class="pkg-value">${ts.design_layout_note}</div></div>`;
+    if (ts.negative_prompt && ts.negative_prompt.trim()) {
+        tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-ban"></i> Negative Prompt</div><div class="pkg-value pkg-mono">${ts.negative_prompt}</div></div>`;
+    }
     els.thumbnailSystemContent.innerHTML = tsHtml;
+
+    // --- Voice Recommendation ---
+    const vr = data.voice_recommendation;
+    let vrHtml = '';
+    if (vr) {
+        if (vr.voiceName) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-user-tie"></i> Recommended Voice</div><div class="pkg-value">${vr.voiceName}</div></div>`;
+        if (vr.stability !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Stability</div><div class="pkg-value">${vr.stability}</div></div>`;
+        if (vr.clarity !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Clarity</div><div class="pkg-value">${vr.clarity}</div></div>`;
+        if (vr.style_exaggeration !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Style Exaggeration</div><div class="pkg-value">${vr.style_exaggeration}</div></div>`;
+        if (vr.speaker_boost !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-bolt"></i> Speaker Boost</div><div class="pkg-value">${vr.speaker_boost ? 'On' : 'Off'}</div></div>`;
+        if (vr.tone_direction) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-comment-dots"></i> Tone Direction</div><div class="pkg-value">${vr.tone_direction}</div></div>`;
+    } else {
+        vrHtml = `<div class="pkg-field"><div class="pkg-value" style="opacity:0.5;">No voice recommendation generated.</div></div>`;
+    }
+    els.voiceRecommendationContent.innerHTML = vrHtml;
 }
 
 function copyPackagingSection(section) {
@@ -1189,7 +1215,23 @@ function copyPackagingSection(section) {
     if (section === 'videoPackaging') {
         text = JSON.stringify(state.packagingModel.video_packaging, null, 2);
     } else if (section === 'thumbnailSystem') {
-        text = JSON.stringify(state.packagingModel.thumbnail_image_system, null, 2);
+        // Leonardo-ready plain text format
+        const ts = state.packagingModel.thumbnail_image_system;
+        text = ts.image_prompt;
+        if (ts.negative_prompt && ts.negative_prompt.trim()) {
+            text += '\n\nNegative prompt: ' + ts.negative_prompt;
+        }
+    } else if (section === 'voiceSettings') {
+        const vr = state.packagingModel.voice_recommendation;
+        if (!vr) return showToast("ไม่มี Voice Recommendation", "error");
+        const lines = [];
+        if (vr.voiceName) lines.push('Recommended Voice: ' + vr.voiceName);
+        if (vr.stability !== undefined) lines.push('Stability: ' + vr.stability);
+        if (vr.clarity !== undefined) lines.push('Clarity: ' + vr.clarity);
+        if (vr.style_exaggeration !== undefined) lines.push('Style Exaggeration: ' + vr.style_exaggeration);
+        if (vr.speaker_boost !== undefined) lines.push('Speaker Boost: ' + (vr.speaker_boost ? 'on' : 'off'));
+        if (vr.tone_direction) lines.push('Tone Direction: ' + vr.tone_direction);
+        text = lines.join('\n');
     }
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
@@ -1212,6 +1254,14 @@ Return ONLY valid JSON in this structure:
     },
     "pinned_comment_options": [],
     "shorts_hook_lines": []
+  },
+  "voice_recommendation": {
+    "voiceName": "",
+    "stability": 0.0,
+    "clarity": 0.0,
+    "style_exaggeration": 0.0,
+    "speaker_boost": false,
+    "tone_direction": ""
   }
 }
 
@@ -1225,11 +1275,20 @@ Thumbnail rules:
     "line_3": ""
   }
 
+Voice rules:
+- voiceName: suggest an ElevenLabs voice name that fits the content tone
+- stability: 0.0–1.0 (higher = more stable/consistent)
+- clarity: 0.0–1.0 (higher = cleaner audio)
+- style_exaggeration: 0.0–1.0 (higher = more dramatic)
+- speaker_boost: true or false
+- tone_direction: short description of the recommended speaking style
+
 Generate:
 - 5 title options
 - 5 thumbnail options
 - 3 pinned comment options
 - 5 shorts hook lines
+- 1 voice_recommendation
 
 No explanation.
 JSON only.`;
@@ -1256,7 +1315,8 @@ function initPackagingPersonas() {
             editableStrategy: PKG_DEFAULT_STRATEGY,
             imageStyleDNA: LEONARDO_TEMPLATE.image_prompt,
             negativePromptDNA: LEONARDO_TEMPLATE.negative_prompt,
-            layoutDNA: LEONARDO_TEMPLATE.design_layout_note
+            layoutDNA: LEONARDO_TEMPLATE.design_layout_note,
+            voiceStyleDNA: ''
         });
         savePkgPersonasToStorage();
     }
@@ -1325,12 +1385,14 @@ function openPkgPersonaModal(mode, index = null) {
         els.pkgModalImageDNA.value = p.imageStyleDNA || '';
         els.pkgModalNegativeDNA.value = p.negativePromptDNA || '';
         els.pkgModalLayoutDNA.value = p.layoutDNA || '';
+        els.pkgModalVoiceDNA.value = p.voiceStyleDNA || '';
     } else {
         els.pkgModalName.value = '';
         els.pkgModalStrategy.value = '';
         els.pkgModalImageDNA.value = '';
         els.pkgModalNegativeDNA.value = '';
         els.pkgModalLayoutDNA.value = '';
+        els.pkgModalVoiceDNA.value = '';
     }
     els.pkgPersonaModal.style.display = 'block';
 }
@@ -1345,6 +1407,7 @@ function savePkgPersona() {
     const imageDNA = els.pkgModalImageDNA.value.trim();
     const negativeDNA = els.pkgModalNegativeDNA.value.trim();
     const layoutDNA = els.pkgModalLayoutDNA.value.trim();
+    const voiceDNA = els.pkgModalVoiceDNA.value.trim();
     if (!name || !strategy) return showToast("กรุณากรอกชื่อและ Strategy ให้ครบ", "error");
 
     if (pkgPersonaEditIndex !== null) {
@@ -1354,7 +1417,7 @@ function savePkgPersona() {
         state.packagingPersonas[pkgPersonaEditIndex].imageStyleDNA = imageDNA;
         state.packagingPersonas[pkgPersonaEditIndex].negativePromptDNA = negativeDNA;
         state.packagingPersonas[pkgPersonaEditIndex].layoutDNA = layoutDNA;
-        // lockedOutputContract stays unchanged (readonly)
+        state.packagingPersonas[pkgPersonaEditIndex].voiceStyleDNA = voiceDNA;
     } else {
         // Add new
         state.packagingPersonas.push({
@@ -1363,7 +1426,8 @@ function savePkgPersona() {
             editableStrategy: strategy,
             imageStyleDNA: imageDNA,
             negativePromptDNA: negativeDNA,
-            layoutDNA: layoutDNA
+            layoutDNA: layoutDNA,
+            voiceStyleDNA: voiceDNA
         });
     }
 

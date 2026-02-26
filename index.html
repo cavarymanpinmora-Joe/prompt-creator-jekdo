@@ -483,6 +483,20 @@
                         </div>
                         <div id="thumbnailSystemContent" class="packaging-fields"></div>
                     </div>
+
+                    <!-- Voice Recommendation -->
+                    <div class="result-card glass-panel packaging-output-card">
+                        <div class="card-header-compact"
+                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
+                            <div class="header-title">
+                                <i class="fa-solid fa-microphone" style="color: #8b5cf6;"></i>
+                                <h3>Voice Recommendation (ElevenLabs)</h3>
+                            </div>
+                            <button class="copy-btn-large" onclick="copyPackagingSection('voiceSettings')"><i
+                                    class="fa-regular fa-copy"></i> COPY VOICE</button>
+                        </div>
+                        <div id="voiceRecommendationContent" class="packaging-fields"></div>
+                    </div>
                 </section>
             </div> <!-- End Packaging Tab -->
         </main>
@@ -589,6 +603,12 @@
                         <span class="optional">(Optional)</span></label>
                     <textarea id="pkgModalLayoutDNA" class="pkg-modal-textarea"
                         placeholder="การจัดวาง เช่น: Place subject on right side. Leave left side dark for text..."></textarea>
+                </div>
+                <div class="input-group">
+                    <label><i class="fa-solid fa-microphone" style="color: #8b5cf6; margin-right: 6px;"></i>ElevenLabs
+                        Voice Style DNA <span class="optional">(Optional)</span></label>
+                    <textarea id="pkgModalVoiceDNA" class="pkg-modal-textarea"
+                        placeholder="เช่น: ใช้โทนเสียงทุ้ม จริงจัง มีอำนาจ พูดช้าแต่หนักแน่น ..."></textarea>
                 </div>
             </div>
             <div class="modal-footer">
