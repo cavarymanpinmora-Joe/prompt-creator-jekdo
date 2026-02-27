@@ -2109,12 +2109,12 @@ textarea:focus,
 /* === Story → Packaging Button === */
 /* =============================================== */
 .story-pkg-btn {
-    background: linear-gradient(135deg, #7c3aed, #ec4899) !important;
-    box-shadow: 0 10px 20px -5px rgba(139, 92, 246, 0.4) !important;
+    background: linear-gradient(135deg, var(--primary), var(--secondary)) !important;
+    box-shadow: 0 10px 20px -5px rgba(236, 72, 153, 0.4) !important;
 }
 
 .story-pkg-btn:hover {
-    box-shadow: 0 15px 30px -5px rgba(139, 92, 246, 0.6) !important;
+    box-shadow: 0 15px 30px -5px rgba(236, 72, 153, 0.6) !important;
 }
 
 #modalLinkedPkgPersona {
