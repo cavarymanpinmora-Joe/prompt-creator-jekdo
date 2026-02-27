@@ -675,21 +675,71 @@
                 <span id="closeSettingsModal" class="close">&times;</span>
             </div>
             <div class="modal-body">
+                <!-- AI Provider Selector -->
                 <div class="input-group">
-                    <label for="apiKey">Gemini API Key</label>
-                    <div class="password-wrapper">
-                        <input type="password" id="apiKey" placeholder="วาง API Key ของคุณที่นี่ (AI Studio)">
-                        <button id="toggleApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
+                    <label><i class="fa-solid fa-microchip"></i> AI Provider</label>
+                    <div class="provider-toggle" style="display: flex; gap: 10px; margin-top: 8px;">
+                        <label class="provider-radio"
+                            style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                            <input type="radio" name="aiProvider" value="gemini" id="providerGemini" checked
+                                style="accent-color: var(--primary);">
+                            <span style="font-weight:500;">🔷 Google Gemini</span>
+                        </label>
+                        <label class="provider-radio"
+                            style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                            <input type="radio" name="aiProvider" value="openai" id="providerOpenAI"
+                                style="accent-color: #10a37f;">
+                            <span style="font-weight:500;">🟢 OpenAI (ChatGPT)</span>
+                        </label>
                     </div>
-                    <small>Key จะถูกบันทึกในเครื่องของคุณเท่านั้น (Local Storage)</small>
                 </div>
-                <div class="input-group" style="margin-top: 1rem;">
-                    <label for="modelSelect">เลือกโมเดล (Model)</label>
-                    <select id="modelSelect">
-                        <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Default)</option>
-                        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Unlimited)</option>
-                        <option value="gemini-2.0-flash">Gemini 2 Flash (Unlimited)</option>
-                    </select>
+
+                <!-- Gemini Settings -->
+                <div id="geminiSettingsGroup" style="margin-top: 1rem;">
+                    <div class="input-group">
+                        <label for="apiKey">Gemini API Key</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="apiKey" placeholder="วาง API Key ของคุณที่นี่ (AI Studio)">
+                            <button id="toggleApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
+                        </div>
+                        <small>Key จะถูกบันทึกในเครื่องของคุณเท่านั้น (Local Storage) · <a
+                                href="https://aistudio.google.com/api-keys" target="_blank"
+                                style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ API
+                                Key</a></small>
+                    </div>
+                    <div class="input-group" style="margin-top: 1rem;">
+                        <label for="modelSelect">เลือกโมเดล (Model)</label>
+                        <select id="modelSelect">
+                            <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Default)</option>
+                            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Unlimited)</option>
+                            <option value="gemini-2.0-flash">Gemini 2 Flash (Unlimited)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- OpenAI Settings -->
+                <div id="openaiSettingsGroup" style="margin-top: 1rem; display: none;">
+                    <div class="input-group">
+                        <label for="openaiApiKey">OpenAI API Key</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="openaiApiKey"
+                                placeholder="วาง API Key ของคุณที่นี่ (platform.openai.com)">
+                            <button id="toggleOpenaiApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
+                        </div>
+                        <small>Key จะถูกบันทึกในเครื่องของคุณเท่านั้น (Local Storage) · <a
+                                href="https://platform.openai.com/api-keys" target="_blank"
+                                style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ API
+                                Key</a></small>
+                    </div>
+                    <div class="input-group" style="margin-top: 1rem;">
+                        <label for="openaiModelSelect">เลือกโมเดล (Model)</label>
+                        <select id="openaiModelSelect">
+                            <option value="gpt-4o-mini" selected>GPT-4o Mini (คุ้มค่า / Default)</option>
+                            <option value="gpt-4o">GPT-4o (คุณภาพสูง)</option>
+                            <option value="gpt-4.1-mini">GPT-4.1 Mini (ใหม่ล่าสุด)</option>
+                            <option value="gpt-4.1">GPT-4.1 (ใหม่ล่าสุด / Premium)</option>
+                        </select>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">

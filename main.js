@@ -181,8 +181,12 @@ const STORY_DEFAULT_ROLE = `
 
 // --- State Management ---
 let state = {
+    // Provider settings
+    aiProvider: localStorage.getItem("ai_provider") || "gemini",
     apiKey: localStorage.getItem("gemini_api_key") || "",
-    modelName: "gemini-2.5-flash",
+    modelName: localStorage.getItem("gemini_model") || "gemini-2.5-flash",
+    openaiApiKey: localStorage.getItem("openai_api_key") || "",
+    openaiModel: localStorage.getItem("openai_model") || "gpt-4o-mini",
     productImage: null,
     modelImage: null,
     personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}"),
@@ -212,8 +216,18 @@ const els = {
     settingsBtn: document.getElementById('settingsBtn'),
     settingsModal: document.getElementById('settingsModal'),
     closeSettingsModal: document.getElementById('closeSettingsModal'),
+    // Provider radios
+    providerGemini: document.getElementById('providerGemini'),
+    providerOpenAI: document.getElementById('providerOpenAI'),
+    geminiSettingsGroup: document.getElementById('geminiSettingsGroup'),
+    openaiSettingsGroup: document.getElementById('openaiSettingsGroup'),
+    // Gemini fields
     apiKeyInput: document.getElementById('apiKey'),
     toggleApiKeyBtn: document.getElementById('toggleApiKey'),
+    // OpenAI fields
+    openaiApiKeyInput: document.getElementById('openaiApiKey'),
+    toggleOpenaiApiKeyBtn: document.getElementById('toggleOpenaiApiKey'),
+    openaiModelSelect: document.getElementById('openaiModelSelect'),
     modelSelect: document.getElementById('modelSelect'),
     saveSettingsBtn: document.getElementById('saveSettingsBtn'),
     clearApiKeyBtn: document.getElementById('clearApiKeyBtn'),
@@ -326,10 +340,23 @@ const els = {
 
 // --- Initialization ---
 function init() {
-    if (state.apiKey) {
-        els.apiKeyInput.value = state.apiKey;
-        updateApiStatus(true);
+    // Restore provider selection
+    if (state.aiProvider === 'openai') {
+        els.providerOpenAI.checked = true;
+        els.geminiSettingsGroup.style.display = 'none';
+        els.openaiSettingsGroup.style.display = 'block';
+    } else {
+        els.providerGemini.checked = true;
     }
+    // Restore API keys
+    if (state.apiKey) els.apiKeyInput.value = state.apiKey;
+    if (state.openaiApiKey) els.openaiApiKeyInput.value = state.openaiApiKey;
+    // Restore model selections
+    els.modelSelect.value = state.modelName;
+    els.openaiModelSelect.value = state.openaiModel;
+    // Update status
+    updateApiStatus(getActiveApiKey() ? true : false);
+
     initPersonas();
     initStoryPersonas();
     setupTabs();
@@ -357,6 +384,11 @@ function init() {
     els.generateAstBtn.addEventListener('click', generateAssistant);
     window.copyAssistantResult = copyAssistantResult;
     window.closeAstPersonaModal = closeAstPersonaModal;
+}
+
+// Helper: get the active API key based on selected provider
+function getActiveApiKey() {
+    return state.aiProvider === 'openai' ? state.openaiApiKey : state.apiKey;
 }
 
 // --- Persona Management ---
@@ -618,27 +650,68 @@ function setupSettingsEvents() {
     els.closeSettingsModal.addEventListener('click', () => els.settingsModal.style.display = "none");
     window.addEventListener('click', (e) => { if (e.target === els.settingsModal) els.settingsModal.style.display = "none"; });
 
+    // Provider toggle
+    document.querySelectorAll('input[name="aiProvider"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            const isOpenAI = e.target.value === 'openai';
+            els.geminiSettingsGroup.style.display = isOpenAI ? 'none' : 'block';
+            els.openaiSettingsGroup.style.display = isOpenAI ? 'block' : 'none';
+        });
+    });
+
+    // Gemini toggle key visibility
     els.toggleApiKeyBtn.addEventListener('click', () => {
         const type = els.apiKeyInput.getAttribute('type') === 'password' ? 'text' : 'password';
         els.apiKeyInput.setAttribute('type', type);
         els.toggleApiKeyBtn.innerHTML = type === 'password' ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
     });
-    els.saveSettingsBtn.addEventListener('click', () => {
-        const key = els.apiKeyInput.value.trim();
-        if (key) {
-            localStorage.setItem("gemini_api_key", key);
-            state.apiKey = key;
-            state.modelName = els.modelSelect.value;
-            updateApiStatus(true);
-            showToast("บันทึกเรียบร้อย", "success");
-            els.settingsModal.style.display = "none";
-        } else showToast("กรุณาใส่ API Key", "error");
+    // OpenAI toggle key visibility
+    els.toggleOpenaiApiKeyBtn.addEventListener('click', () => {
+        const type = els.openaiApiKeyInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        els.openaiApiKeyInput.setAttribute('type', type);
+        els.toggleOpenaiApiKeyBtn.innerHTML = type === 'password' ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
     });
+
+    // Save settings
+    els.saveSettingsBtn.addEventListener('click', () => {
+        const selectedProvider = document.querySelector('input[name="aiProvider"]:checked').value;
+        state.aiProvider = selectedProvider;
+        localStorage.setItem("ai_provider", selectedProvider);
+
+        // Save Gemini settings
+        const geminiKey = els.apiKeyInput.value.trim();
+        state.apiKey = geminiKey;
+        state.modelName = els.modelSelect.value;
+        localStorage.setItem("gemini_api_key", geminiKey);
+        localStorage.setItem("gemini_model", state.modelName);
+
+        // Save OpenAI settings
+        const openaiKey = els.openaiApiKeyInput.value.trim();
+        state.openaiApiKey = openaiKey;
+        state.openaiModel = els.openaiModelSelect.value;
+        localStorage.setItem("openai_api_key", openaiKey);
+        localStorage.setItem("openai_model", state.openaiModel);
+
+        // Validate active provider has a key
+        const activeKey = getActiveApiKey();
+        if (!activeKey) {
+            showToast("กรุณาใส่ API Key สำหรับ Provider ที่เลือก", "error");
+            return;
+        }
+        updateApiStatus(true);
+        showToast("บันทึกเรียบร้อย", "success");
+        els.settingsModal.style.display = "none";
+    });
+
+    // Logout / Clear keys
     els.clearApiKeyBtn.addEventListener('click', () => {
-        if (confirm("ถอด API Key?")) {
+        if (confirm("ถอด API Key ทั้งหมด?")) {
             localStorage.removeItem("gemini_api_key");
+            localStorage.removeItem("openai_api_key");
             state.apiKey = "";
+            state.openaiApiKey = "";
             els.apiKeyInput.value = "";
+            els.openaiApiKeyInput.value = "";
             updateApiStatus(false);
             showToast("ถอด Key เรียบร้อย", "info");
             els.settingsModal.style.display = "none";
@@ -647,9 +720,120 @@ function setupSettingsEvents() {
 }
 
 function updateApiStatus(isValid) {
+    const providerLabel = state.aiProvider === 'openai' ? 'OpenAI' : 'Gemini';
     els.apiStatusIndicator.querySelector('.status-dot').classList.toggle('active', isValid);
-    els.apiStatusIndicator.querySelector('.status-text').textContent = isValid ? "API Key Active" : "Set API Key";
+    els.apiStatusIndicator.querySelector('.status-text').textContent = isValid ? `${providerLabel} Active` : "Set API Key";
     els.apiStatusIndicator.style.borderColor = isValid ? "var(--success)" : "var(--glass-border)";
+}
+
+// ===============================================
+// --- AI Provider Abstraction Layer ---
+// ===============================================
+
+// Text-only call (Story, Packaging, Assistant)
+async function callAI(prompt) {
+    if (state.aiProvider === 'openai') {
+        return await callOpenAI(prompt);
+    } else {
+        return await callGemini(prompt);
+    }
+}
+
+// Multimodal call (Fashion — with images)
+async function callAIWithImages(prompt, images) {
+    if (state.aiProvider === 'openai') {
+        return await callOpenAIWithImages(prompt, images);
+    } else {
+        return await callGeminiWithImages(prompt, images);
+    }
+}
+
+// --- Gemini Implementations ---
+async function callGemini(prompt) {
+    let GoogleGenerativeAI;
+    try {
+        const module = await import("https://esm.run/@google/generative-ai");
+        GoogleGenerativeAI = module.GoogleGenerativeAI;
+    } catch (e) {
+        throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้ (อาจถูกบล็อกโดยเครือข่ายบริษัท)");
+    }
+    const genAI = new GoogleGenerativeAI(state.apiKey);
+    const model = genAI.getGenerativeModel({ model: state.modelName, generationConfig: { temperature: 0.7 } });
+    const result = await model.generateContent(prompt);
+    return (await result.response).text();
+}
+
+async function callGeminiWithImages(prompt, images) {
+    let GoogleGenerativeAI;
+    try {
+        const module = await import("https://esm.run/@google/generative-ai");
+        GoogleGenerativeAI = module.GoogleGenerativeAI;
+    } catch (e) {
+        throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้ (อาจถูกบล็อกโดยเครือข่ายบริษัท)");
+    }
+    const genAI = new GoogleGenerativeAI(state.apiKey);
+    const model = genAI.getGenerativeModel({ model: state.modelName, generationConfig: { temperature: 0.7 } });
+    const result = await model.generateContent([prompt, ...images]);
+    return (await result.response).text();
+}
+
+// --- OpenAI Implementations ---
+async function callOpenAI(prompt) {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${state.openaiApiKey}`
+        },
+        body: JSON.stringify({
+            model: state.openaiModel,
+            max_tokens: 8500,
+            temperature: 0.7,
+            messages: [
+                { role: "user", content: prompt }
+            ]
+        })
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(`OpenAI Error: ${err.error?.message || res.statusText}`);
+    }
+    const data = await res.json();
+    return data.choices[0].message.content;
+}
+
+async function callOpenAIWithImages(prompt, images) {
+    // Build multimodal content array for OpenAI Vision
+    const content = [{ type: "text", text: prompt }];
+    for (const img of images) {
+        content.push({
+            type: "image_url",
+            image_url: {
+                url: `data:${img.inlineData.mimeType};base64,${img.inlineData.data}`
+            }
+        });
+    }
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${state.openaiApiKey}`
+        },
+        body: JSON.stringify({
+            model: state.openaiModel,
+            max_tokens: 8500,
+            temperature: 0.7,
+            messages: [
+                { role: "user", content: content }
+            ]
+        })
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(`OpenAI Error: ${err.error?.message || res.statusText}`);
+    }
+    const data = await res.json();
+    return data.choices[0].message.content;
 }
 
 // --- File Upload Logic ---
@@ -753,25 +937,15 @@ function clearFile(type) {
     els[`remove${type}`].hidden = true;
 }
 
-// --- Gemini Generation Logic ---
+// --- AI Generation Logic ---
 async function generatePrompts() {
-    if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+    if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
     if (!state.productImage || !state.modelImage) return showToast("กรุณาอัปโหลดรูปให้ครบ", "error");
 
     setLoading(true);
     els.resultsSection.hidden = true;
 
     try {
-        let GoogleGenerativeAI;
-        try {
-            const module = await import("https://esm.run/@google/generative-ai");
-            GoogleGenerativeAI = module.GoogleGenerativeAI;
-        } catch (e) {
-            throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้ (อาจถูกบล็อกโดยเครือข่ายบริษัท)");
-        }
-
-        const genAI = new GoogleGenerativeAI(state.apiKey);
-        const model = genAI.getGenerativeModel({ model: state.modelName });
         const productContext = els.productContext.value.trim(), sceneContext = els.sceneContext.value.trim();
         const selectedPose = els.poseSelect.value;
 
@@ -788,8 +962,8 @@ async function generatePrompts() {
             { inlineData: { data: state.modelImage.base64, mimeType: state.modelImage.mimeType } }
         ];
 
-        const result = await model.generateContent([prompt, ...images]);
-        const data = JSON.parse((await result.response).text().replace(/```json|```/g, '').trim());
+        const rawText = await callAIWithImages(prompt, images);
+        const data = JSON.parse(rawText.replace(/```json|```/g, '').trim());
 
         // Check selected persona to determine which video prompts to output
         const selectedPersona = els.personaSelect.value;
@@ -821,7 +995,7 @@ async function generatePrompts() {
 }
 
 async function generateStoryPrompts() {
-    if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+    if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
 
     const topic = els.storyTopic.value.trim();
     if (!topic) return showToast("กรุณาระบุหัวข้อหรือโครงเรื่อง", "error");
@@ -830,17 +1004,6 @@ async function generateStoryPrompts() {
     els.storyResultsSection.hidden = true;
 
     try {
-        let GoogleGenerativeAI;
-        try {
-            const module = await import("https://esm.run/@google/generative-ai");
-            GoogleGenerativeAI = module.GoogleGenerativeAI;
-        } catch (e) {
-            throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้ (อาจถูกบล็อกโดยเครือข่ายบริษัท)");
-        }
-
-        const genAI = new GoogleGenerativeAI(state.apiKey);
-        const model = genAI.getGenerativeModel({ model: state.modelName });
-
         // Map minutes to character ranges (~500 chars/min for Thai speech)
         const LENGTH_MAP = {
             '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
@@ -877,8 +1040,8 @@ ${lengthInstruction}
 
 กรุณาเขียนเนื้อหาสคริปต์เต็มตามหัวข้อและบทบาทที่กำหนด ตอบเป็นข้อความล้วนเท่านั้น ห้ามใช้ JSON ห้ามใช้ markdown`;
 
-            const result = await model.generateContent(prompt);
-            let textOutput = (await result.response).text();
+            const textOutput_raw = await callAI(prompt);
+            let textOutput = textOutput_raw;
             // Strip any markdown formatting
             textOutput = textOutput.replace(/```[a-z]*\s*/gi, '').replace(/```\s*/gi, '').trim();
 
@@ -911,8 +1074,8 @@ ${lengthInstruction}
 
 กรุณาเติมข้อมูลใน schema ให้ครบถ้วนและสมบูรณ์ตามหัวข้อและบทบาทที่กำหนด`;
 
-            const result = await model.generateContent(prompt);
-            let textOutput = (await result.response).text();
+            const textOutput_raw2 = await callAI(prompt);
+            let textOutput = textOutput_raw2;
             textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
             let prettyJson = textOutput;
             try {
@@ -1356,7 +1519,7 @@ function updatePackagingStaleState() {
 }
 
 async function generatePackaging() {
-    if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+    if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
     // Dual-mode validation
     if (state.storyMode === 'creator') {
         if (!state.storyResultData || !state.storyResultData.trim()) return showToast("กรุณา Generate Story ก่อน แล้วค่อยกลับมา Generate Packaging", "error");
@@ -1385,16 +1548,6 @@ async function generatePackaging() {
     els.packagingStaleWarning.style.display = 'none';
 
     try {
-        let GoogleGenerativeAI;
-        try {
-            const module = await import("https://esm.run/@google/generative-ai");
-            GoogleGenerativeAI = module.GoogleGenerativeAI;
-        } catch (e) {
-            throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้");
-        }
-
-        const genAI = new GoogleGenerativeAI(state.apiKey);
-        const model = genAI.getGenerativeModel({ model: state.modelName });
 
         // Include voiceStyleDNA guidance if available
         const voiceGuidance = (persona.voiceStyleDNA && persona.voiceStyleDNA.trim())
@@ -1420,9 +1573,8 @@ ${contentBlock}
 
 กรุณาสร้าง Video Packaging สำหรับเนื้อหานี้ ตาม strategy และ output contract ด้านบน`;
 
-            const result = await model.generateContent(prompt);
-            let textOutput = (await result.response).text();
-            textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+            const textOutput_pkg = await callAI(prompt);
+            let textOutput = textOutput_pkg.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
 
             let videoPackaging;
             let voiceRecommendation = null;
@@ -1472,9 +1624,8 @@ ${contentBlock}
 
 กรุณาสร้างข้อความ Packaging สำหรับเนื้อหาด้านบนตาม Strategy ที่กำหนดไว้`;
 
-            const result = await model.generateContent(prompt);
-            let textOutput = (await result.response).text();
-            textOutput = textOutput.replace(/```[a-z]*\s*/gi, '').replace(/```\s*/gi, '').trim();
+            const textOutput_ft = await callAI(prompt);
+            let textOutput = textOutput_ft.replace(/```[a-z]*\s*/gi, '').replace(/```\s*/gi, '').trim();
 
             state.packagingModel = {
                 type: 'freetext',
@@ -1891,7 +2042,7 @@ window.addEventListener('click', (e) => {
 });
 
 async function generateAssistant() {
-    if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+    if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
 
     const selectedRoleName = els.astPersonaSelect.value;
     const instruction = state.assistantPersonas[selectedRoleName];
@@ -1904,26 +2055,13 @@ async function generateAssistant() {
     els.astResultsSection.hidden = true;
 
     try {
-        let GoogleGenerativeAI;
-        try {
-            const module = await import("https://esm.run/@google/generative-ai");
-            GoogleGenerativeAI = module.GoogleGenerativeAI;
-        } catch (e) {
-            throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้ (อาจติด CORS หรือถูกบล็อก)");
-        }
-
-        const genAI = new GoogleGenerativeAI(state.apiKey);
-        const model = genAI.getGenerativeModel({ model: state.modelName });
-
         const prompt = `[SYSTEM INSTRUCTION]
 ${instruction}
 
 [USER PROMPT]
 ${userInput}`;
 
-        const result = await model.generateContent(prompt);
-        let textOutput = (await result.response).text();
-
+        let textOutput = await callAI(prompt);
         textOutput = textOutput.replace(/^```\w*\n?/gm, '').replace(/```$/gm, '').trim();
 
         els.resultAstText.value = textOutput;
