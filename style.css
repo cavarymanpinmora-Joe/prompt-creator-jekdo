@@ -2104,3 +2104,46 @@ textarea:focus,
     padding: 14px 24px;
     border-top: 1px solid var(--glass-border);
 }
+
+/* =============================================== */
+/* === Story → Packaging Button === */
+/* =============================================== */
+.story-pkg-btn {
+    background: linear-gradient(135deg, #7c3aed, #ec4899) !important;
+    box-shadow: 0 10px 20px -5px rgba(139, 92, 246, 0.4) !important;
+}
+
+.story-pkg-btn:hover {
+    box-shadow: 0 15px 30px -5px rgba(139, 92, 246, 0.6) !important;
+}
+
+#modalLinkedPkgPersona {
+    width: 100%;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    color: var(--text-white);
+    font-family: var(--font-main);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 1em;
+    padding-right: 2.5rem;
+    background-color: rgba(15, 23, 42, 0.8);
+}
+
+#modalLinkedPkgPersona:focus {
+    border-color: #a78bfa;
+    box-shadow: 0 0 12px rgba(139, 92, 246, 0.15);
+}
+
+#modalLinkedPkgPersona option {
+    background-color: #1e293b;
+    color: #f8fafc;
+}

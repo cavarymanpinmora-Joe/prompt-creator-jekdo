@@ -415,6 +415,15 @@
                     </div>
                 </section>
 
+                <!-- Generate Packaging from Story (Linked Persona) -->
+                <div id="storyGenPkgSection" style="display: none; margin-bottom: 2rem;">
+                    <button id="storyGenPkgBtn" class="btn-generate story-pkg-btn"
+                        onclick="generatePackagingFromStory()">
+                        <i class="fa-solid fa-box-open"></i> Generate Packaging
+                        <span id="storyGenPkgLabel" style="font-size: 0.75rem; opacity: 0.7; margin-left: 6px;"></span>
+                    </button>
+                </div>
+
                 <!-- JSON Editor Modal (Story Only) -->
                 <div class="modal" id="jsonEditorModal">
                     <div class="modal-content glass-panel">
@@ -685,6 +694,16 @@
                         หากใส่คำสั่งที่นี่ ระบบจะเสนอตัวเลือกหัวข้อก่อนเขียนสคริปต์ (Linked Personas Mode)</p>
                     <textarea id="modalIdeatorContent"
                         placeholder="เช่น: คุณคือผู้เชี่ยวชาญด้านการคิดหัวข้อ podcast เกี่ยวกับจิตวิทยา..."></textarea>
+                </div>
+                <!-- Linked Packaging Persona - Story Tab Only -->
+                <div class="input-group" id="linkedPkgGroup" style="display: none;">
+                    <label><i class="fa-solid fa-box-open" style="color: #a78bfa;"></i> เชื่อม Packaging Persona
+                        (Optional)</label>
+                    <p style="color: var(--text-gray); font-size: 0.8rem; margin: 4px 0 8px; opacity: 0.7;">
+                        เลือก Packaging Persona เพื่อ Generate Packaging ได้เลยจากหน้า Story</p>
+                    <select id="modalLinkedPkgPersona">
+                        <option value="-1">-- ไม่เชื่อม (None) --</option>
+                    </select>
                 </div>
             </div>
             <div class="modal-footer">

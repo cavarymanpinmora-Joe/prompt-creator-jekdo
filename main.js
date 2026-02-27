@@ -440,12 +440,15 @@ function initStoryPersonas() {
     let needsSave = false;
     for (const [name, val] of Object.entries(state.storyPersonas)) {
         if (typeof val === 'string') {
-            state.storyPersonas[name] = { storytellerPrompt: val, ideatorPrompt: '' };
+            state.storyPersonas[name] = { storytellerPrompt: val, ideatorPrompt: '', linkedPkgPersonaIndex: -1 };
+            needsSave = true;
+        } else if (typeof val === 'object' && val.linkedPkgPersonaIndex === undefined) {
+            val.linkedPkgPersonaIndex = -1;
             needsSave = true;
         }
     }
     if (Object.keys(state.storyPersonas).length === 0) {
-        state.storyPersonas["Storyteller (Default)"] = { storytellerPrompt: STORY_DEFAULT_ROLE, ideatorPrompt: '' };
+        state.storyPersonas["Storyteller (Default)"] = { storytellerPrompt: STORY_DEFAULT_ROLE, ideatorPrompt: '', linkedPkgPersonaIndex: -1 };
         needsSave = true;
     }
     if (needsSave) saveStoryPersonasToStorage();
@@ -463,9 +466,9 @@ function updateStoryPersonaDropdown() {
     for (const [name, data] of Object.entries(state.storyPersonas)) {
         const option = document.createElement('option');
         option.value = name;
-        // Show a linked icon if ideatorPrompt is set
         const linked = (data.ideatorPrompt && data.ideatorPrompt.trim()) ? '🔗 ' : '';
-        option.textContent = linked + name;
+        const pkgLinked = (data.linkedPkgPersonaIndex !== undefined && data.linkedPkgPersonaIndex >= 0) ? '📦 ' : '';
+        option.textContent = linked + pkgLinked + name;
         els.storyPersonaSelect.appendChild(option);
     }
 }
@@ -593,10 +596,13 @@ function setupPersonaEvents() {
 
         if (state.activeTab === 'tabStory') {
             const ideatorContent = els.modalIdeatorContent ? els.modalIdeatorContent.value.trim() : '';
+            const pkgSelect = document.getElementById('modalLinkedPkgPersona');
+            const linkedPkg = pkgSelect ? parseInt(pkgSelect.value) : -1;
             if (oldName && oldName !== name) delete state.storyPersonas[oldName];
             state.storyPersonas[name] = {
                 storytellerPrompt: content,
-                ideatorPrompt: ideatorContent
+                ideatorPrompt: ideatorContent,
+                linkedPkgPersonaIndex: linkedPkg
             };
             saveStoryPersonasToStorage();
             updateStoryPersonaDropdown();
@@ -662,6 +668,23 @@ function openModal(mode, personaName = null) {
     if (els.ideatorPromptGroup) {
         els.ideatorPromptGroup.style.display = isStoryTab ? 'block' : 'none';
     }
+    const linkedPkgGroup = document.getElementById('linkedPkgGroup');
+    if (linkedPkgGroup) {
+        linkedPkgGroup.style.display = isStoryTab ? 'block' : 'none';
+    }
+    // Populate Packaging Persona dropdown
+    if (isStoryTab) {
+        const pkgSelect = document.getElementById('modalLinkedPkgPersona');
+        if (pkgSelect) {
+            pkgSelect.innerHTML = '<option value="-1">-- ไม่เชื่อม (None) --</option>';
+            state.packagingPersonas.forEach((p, i) => {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = p.name;
+                pkgSelect.appendChild(opt);
+            });
+        }
+    }
 
     if (mode === 'edit' && personaName) {
         els.modalPersonaName.value = personaName;
@@ -670,6 +693,8 @@ function openModal(mode, personaName = null) {
         if (isStoryTab && typeof personaData === 'object') {
             els.modalPersonaContent.value = personaData.storytellerPrompt || '';
             if (els.modalIdeatorContent) els.modalIdeatorContent.value = personaData.ideatorPrompt || '';
+            const pkgSelect = document.getElementById('modalLinkedPkgPersona');
+            if (pkgSelect) pkgSelect.value = personaData.linkedPkgPersonaIndex !== undefined ? personaData.linkedPkgPersonaIndex : -1;
         } else {
             els.modalPersonaContent.value = (typeof personaData === 'string') ? personaData : (personaData?.storytellerPrompt || '');
             if (els.modalIdeatorContent) els.modalIdeatorContent.value = '';
@@ -687,6 +712,8 @@ function openModal(mode, personaName = null) {
         els.modalPersonaName.value = "";
         els.modalPersonaContent.value = "";
         if (els.modalIdeatorContent) els.modalIdeatorContent.value = "";
+        const pkgSelect = document.getElementById('modalLinkedPkgPersona');
+        if (pkgSelect) pkgSelect.value = -1;
         delete els.saveModalPersonaBtn.dataset.oldName;
         els.resetDefaultBtn.style.display = "none";
     }
@@ -878,6 +905,81 @@ function openStoryFullscreen() {
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
 }
 window.openStoryFullscreen = openStoryFullscreen;
+
+// --- Story → Packaging Pipeline ---
+function showStoryPkgButton() {
+    const section = document.getElementById('storyGenPkgSection');
+    if (!section) return;
+    const selectedName = els.storyPersonaSelect.value;
+    const persona = state.storyPersonas[selectedName];
+    if (persona && persona.linkedPkgPersonaIndex >= 0 && state.packagingPersonas[persona.linkedPkgPersonaIndex]) {
+        const pkgName = state.packagingPersonas[persona.linkedPkgPersonaIndex].name;
+        section.style.display = 'block';
+        const label = document.getElementById('storyGenPkgLabel');
+        if (label) label.textContent = `(ใช้ ${pkgName})`;
+    } else {
+        section.style.display = 'none';
+    }
+}
+
+async function generatePackagingFromStory() {
+    const selectedName = els.storyPersonaSelect.value;
+    const persona = state.storyPersonas[selectedName];
+    if (!persona || persona.linkedPkgPersonaIndex < 0) return showToast("ไม่ได้เชื่อม Packaging Persona", "error");
+
+    const pkgIndex = persona.linkedPkgPersonaIndex;
+    const pkgPersona = state.packagingPersonas[pkgIndex];
+    if (!pkgPersona) return showToast("ไม่พบ Packaging Persona ที่เชื่อมไว้", "error");
+
+    // Set the selected packaging persona
+    state.selectedPkgPersonaIndex = pkgIndex;
+    els.packagingPersonaSelect.value = pkgIndex;
+
+    // Show popup
+    const existing = document.getElementById('pkgConfirmPopup');
+    if (existing) existing.remove();
+
+    const popup = document.createElement('div');
+    popup.id = 'pkgConfirmPopup';
+    popup.className = 'idea-confirm-overlay';
+    popup.innerHTML = `
+        <div class="idea-confirm-box glass-panel">
+            <div class="idea-confirm-icon" style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(236, 72, 153, 0.2));">
+                <i class="fa-solid fa-box-open" style="color: #a78bfa;"></i>
+            </div>
+            <h3>กำลังสร้าง Packaging</h3>
+            <p class="idea-confirm-title">"${pkgPersona.name}"</p>
+            <p class="idea-confirm-desc">ระบบกำลังวิเคราะห์เนื้อหาและสร้าง Packaging ให้คุณ...</p>
+            <div class="idea-confirm-loader">
+                <div class="idea-confirm-bar"></div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(popup);
+
+    try {
+        await generatePackaging();
+
+        // Auto-switch to Packaging tab
+        const pkgTabBtn = document.querySelector('.tab-btn[data-tab="tabPackaging"]');
+        if (pkgTabBtn) pkgTabBtn.click();
+
+        // Ensure structured mode view
+        state.packagingMode = 'structured';
+        els.packagingModeBtns.forEach(b => b.classList.remove('active'));
+        const structuredBtn = document.querySelector('.packaging-mode-btn[data-mode="structured"]');
+        if (structuredBtn) structuredBtn.classList.add('active');
+        applyPackagingModeUI();
+
+        showToast("✅ Packaging สร้างเสร็จเรียบร้อย!", "success");
+    } catch (e) {
+        showToast("ข้อผิดพลาด Packaging: " + e.message, "error");
+    } finally {
+        popup.classList.add('fade-out');
+        setTimeout(() => popup.remove(), 500);
+    }
+}
+window.generatePackagingFromStory = generatePackagingFromStory;
 
 // --- Settings Logic ---
 function setupSettingsEvents() {
@@ -1338,6 +1440,9 @@ ${lengthInstruction}
         if (els.ideaCardsSection) {
             els.ideaCardsSection.style.display = 'none';
         }
+
+        // Show Generate Packaging button if persona has linked Packaging Persona
+        showStoryPkgButton();
     } catch (e) {
         showToast("ข้อผิดพลาด: " + e.message, "error");
     } finally {
