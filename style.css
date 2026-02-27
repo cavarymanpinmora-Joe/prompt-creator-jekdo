@@ -538,7 +538,8 @@ textarea#personaInput {
 }
 
 #personaSelect,
-#storyPersonaSelect {
+#storyPersonaSelect,
+#assistantPersonaSelect {
     flex: 1;
 }
 
@@ -1286,7 +1287,8 @@ textarea:focus,
     color: var(--text-white);
 }
 
-.story-mode-btn.active[data-mode="creator"] {
+.story-mode-btn.active[data-mode="creator"],
+.packaging-mode-btn.active[data-mode="freetext"] {
     background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(52, 211, 153, 0.08));
     border-color: rgba(16, 185, 129, 0.4);
     color: #6ee7b7;
@@ -1294,7 +1296,8 @@ textarea:focus,
     box-shadow: 0 0 20px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.story-mode-btn.active[data-mode="automation"] {
+.story-mode-btn.active[data-mode="automation"],
+.packaging-mode-btn.active[data-mode="structured"] {
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(251, 191, 36, 0.08));
     border-color: rgba(245, 158, 11, 0.4);
     color: #fcd34d;

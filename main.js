@@ -197,9 +197,12 @@ let state = {
     packagingModel: null,
     storyVersion: 0,
     packagingSnapshotVersion: -1,
+    packagingMode: 'freetext',
     // Packaging Persona state
     packagingPersonas: JSON.parse(localStorage.getItem("gemini_packaging_personas") || "[]"),
-    selectedPkgPersonaIndex: 0
+    selectedPkgPersonaIndex: 0,
+    // Assistant state
+    assistantPersonas: JSON.parse(localStorage.getItem("gemini_ast_personas") || "{}")
 };
 
 // --- DOM Elements ---
@@ -276,7 +279,11 @@ const els = {
     editJsonBtn: document.getElementById('editJsonBtn'),
     // Packaging Elements
     generatePackagingBtn: document.getElementById('generatePackagingBtn'),
+    packagingPersonaSelect: document.getElementById('packagingPersonaSelect'),
     packagingResultsSection: document.getElementById('packagingResultsSection'),
+    packagingStructuredView: document.getElementById('packagingStructuredView'),
+    packagingFreeTextView: document.getElementById('packagingFreeTextView'),
+    resultPackagingFreeText: document.getElementById('resultPackagingFreeText'),
     packagingSnapshotBar: document.getElementById('packagingSnapshotBar'),
     packagingSnapshotTopic: document.getElementById('packagingSnapshotTopic'),
     packagingStaleWarning: document.getElementById('packagingStaleWarning'),
@@ -284,21 +291,37 @@ const els = {
     videoPackagingContent: document.getElementById('videoPackagingContent'),
     thumbnailSystemContent: document.getElementById('thumbnailSystemContent'),
     voiceRecommendationContent: document.getElementById('voiceRecommendationContent'),
-    // Packaging Persona Elements
+
+    // Packaging Mode Toggle
+    packagingModeBtns: document.querySelectorAll('.packaging-mode-btn'),
     packagingPersonaSelect: document.getElementById('packagingPersonaSelect'),
     addPkgPersonaBtn: document.getElementById('addPkgPersonaBtn'),
     editPkgPersonaBtn: document.getElementById('editPkgPersonaBtn'),
     deletePkgPersonaBtn: document.getElementById('deletePkgPersonaBtn'),
     pkgPersonaModal: document.getElementById('pkgPersonaModal'),
-    pkgModalTitle: document.getElementById('pkgModalTitle'),
-    pkgModalName: document.getElementById('pkgModalName'),
-    pkgModalStrategy: document.getElementById('pkgModalStrategy'),
-
-    pkgModalImageDNA: document.getElementById('pkgModalImageDNA'),
-    pkgModalNegativeDNA: document.getElementById('pkgModalNegativeDNA'),
-    pkgModalLayoutDNA: document.getElementById('pkgModalLayoutDNA'),
-    pkgModalVoiceDNA: document.getElementById('pkgModalVoiceDNA'),
-    savePkgPersonaBtn: document.getElementById('savePkgPersonaBtn')
+    pkgModalTitle: document.getElementById('pkgPersonaModalTitle'),
+    pkgModalName: document.getElementById('pkgPersonaName'),
+    pkgModalStrategy: document.getElementById('pkgPersonaStrategy'),
+    pkgModalImageDNA: document.getElementById('pkgPersonaImageDNA'),
+    pkgModalNegativeDNA: document.getElementById('pkgPersonaNegativeDNA'),
+    pkgModalLayoutDNA: document.getElementById('pkgPersonaLayoutDNA'),
+    pkgModalVoiceDNA: document.getElementById('pkgPersonaVoiceDNA'),
+    savePkgPersonaBtn: document.getElementById('savePkgPersonaBtn'),
+    // Assistant Elements
+    astPersonaSelect: document.getElementById('assistantPersonaSelect'),
+    addAstPersonaBtn: document.getElementById('addAssistantPersonaBtn'),
+    editAstPersonaBtn: document.getElementById('editAssistantPersonaBtn'),
+    deleteAstPersonaBtn: document.getElementById('deleteAssistantPersonaBtn'),
+    astInput: document.getElementById('assistantInput'),
+    generateAstBtn: document.getElementById('generateAssistantBtn'),
+    astResultsSection: document.getElementById('assistantResultsSection'),
+    resultAstText: document.getElementById('resultAssistantText'),
+    astPersonaModal: document.getElementById('astPersonaModal'),
+    astPersonaModalTitle: document.getElementById('astPersonaModalTitle'),
+    astPersonaName: document.getElementById('astPersonaName'),
+    astPersonaInstruction: document.getElementById('astPersonaInstruction'),
+    saveAstPersonaBtn: document.getElementById('saveAstPersonaBtn'),
+    resetAstDefaultBtn: document.getElementById('resetAstDefaultBtn')
 };
 
 // --- Initialization ---
@@ -316,13 +339,24 @@ function init() {
     setupPersonaEvents();
     setupStoryEvents();
     setupPackagingPersonaEvents();
+    setupPackagingModeEvents();
     initPackagingPersonas();
+
+    // Event Listeners for action buttons
     els.generateBtn.addEventListener('click', generatePrompts);
     els.generateStoryBtn.addEventListener('click', generateStoryPrompts);
     els.generatePackagingBtn.addEventListener('click', generatePackaging);
-    window.copyToClipboard = copyToClipboard;
+
+    // Global copy functions for inline onclick in HTML
     window.copyPackagingSection = copyPackagingSection;
     window.closePkgPersonaModal = closePkgPersonaModal;
+
+    // AI Assistant Init
+    setupAstPersonaEvents();
+    initAstPersonas();
+    els.generateAstBtn.addEventListener('click', generateAssistant);
+    window.copyAssistantResult = copyAssistantResult;
+    window.closeAstPersonaModal = closeAstPersonaModal;
 }
 
 // --- Persona Management ---
@@ -807,12 +841,25 @@ async function generateStoryPrompts() {
         const genAI = new GoogleGenerativeAI(state.apiKey);
         const model = genAI.getGenerativeModel({ model: state.modelName });
 
-        let lengthInstruction = els.storyLengthSelect.value;
-        if (lengthInstruction === 'custom') {
+        // Map minutes to character ranges (~500 chars/min for Thai speech)
+        const LENGTH_MAP = {
+            '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
+            '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
+            '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
+            '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
+            '16-20': { min: 8000, max: 10000, label: '16-20 นาที' }
+        };
+
+        let lengthInstruction;
+        const selectedLen = els.storyLengthSelect.value;
+        if (selectedLen === 'custom') {
             const customLen = els.storyLengthCustomInput.value.trim();
-            lengthInstruction = customLen ? `ความยาวที่ต้องการ: ${customLen}` : "ความยาวที่ต้องการ: ไม่ระบุตวามยาวที่แน่นอน";
+            lengthInstruction = customLen ? `ความยาวที่ต้องการ: ${customLen}` : "ความยาวที่ต้องการ: ไม่ระบุความยาวที่แน่นอน";
+        } else if (LENGTH_MAP[selectedLen]) {
+            const len = LENGTH_MAP[selectedLen];
+            lengthInstruction = `ความยาวที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร คำนวณจากอัตราการพูดภาษาไทยปกติ ~500 ตัวอักษร/นาที รวมจังหวะหยุดหายใจ)`;
         } else {
-            lengthInstruction = `ความยาวที่ต้องการ: ${lengthInstruction}`;
+            lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
         }
 
         // Safety lock: force creator mode while automation is disabled
@@ -1217,6 +1264,89 @@ const LEONARDO_TEMPLATE = {
     design_layout_note: "Place subject on right side. Leave left side dark for 3-line bold text. Use red accent highlight."
 };
 
+// --- Packaging Output Schema (Backend Constant — NOT Editable) ---
+const PACKAGING_OUTPUT_SCHEMA = `[STRICT OUTPUT FORMAT — DO NOT MODIFY]
+
+Return ONLY valid JSON in this structure:
+
+{
+  "video_packaging": {
+    "title_options": [],
+    "best_title_recommendation": "",
+    "thumbnail_text_options": [],
+    "description": {
+      "hook_paragraph": "",
+      "value_summary": "",
+      "engagement_prompt": "",
+      "hashtags": []
+    },
+    "pinned_comment_options": [],
+    "shorts_hook_lines": []
+  },
+  "voice_recommendation": {
+    "voiceName": "",
+    "stability": 0.0,
+    "clarity": 0.0,
+    "style_exaggeration": 0.0,
+    "speaker_boost": false,
+    "tone_direction": ""
+  }
+}
+
+Thumbnail rules:
+- Exactly 3 lines per option
+- Each line 2–5 words
+- Structured as:
+  {
+    "line_1": "",
+    "line_2": "",
+    "line_3": ""
+  }
+
+Voice rules:
+- voiceName: suggest an ElevenLabs voice name that fits the content tone
+- stability: 0.0–1.0 (higher = more stable/consistent)
+- clarity: 0.0–1.0 (higher = cleaner audio)
+- style_exaggeration: 0.0–1.0 (higher = more dramatic)
+- speaker_boost: true or false
+- tone_direction: short description of the recommended speaking style
+
+Generate:
+- 5 title options
+- 5 thumbnail options
+- 3 pinned comment options
+- 5 shorts hook lines
+- 1 voice_recommendation
+
+No explanation.
+JSON only.`;
+
+function setupPackagingModeEvents() {
+    els.packagingModeBtns.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const mode = e.currentTarget.dataset.mode;
+            state.packagingMode = mode;
+            els.packagingModeBtns.forEach(b => b.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+
+            // Only toggle views if we have generated output
+            if (!els.packagingResultsSection.hidden && state.packagingModel) {
+                applyPackagingModeUI();
+            }
+        });
+    });
+}
+
+function applyPackagingModeUI() {
+    if (state.packagingMode === 'freetext') {
+        els.packagingStructuredView.style.display = 'none';
+        els.packagingFreeTextView.style.display = 'flex';
+    } else {
+        els.packagingStructuredView.style.display = 'block';
+        els.packagingFreeTextView.style.display = 'none';
+    }
+}
+
 function updatePackagingStaleState() {
     if (state.packagingModel && state.storyVersion !== state.packagingSnapshotVersion) {
         els.packagingStaleWarning.style.display = 'flex';
@@ -1266,9 +1396,6 @@ async function generatePackaging() {
         const genAI = new GoogleGenerativeAI(state.apiKey);
         const model = genAI.getGenerativeModel({ model: state.modelName });
 
-        // Combine: editableStrategy + locked PACKAGING_OUTPUT_SCHEMA (backend constant)
-        const systemPrompt = persona.editableStrategy + "\n\n" + PACKAGING_OUTPUT_SCHEMA;
-
         // Include voiceStyleDNA guidance if available
         const voiceGuidance = (persona.voiceStyleDNA && persona.voiceStyleDNA.trim())
             ? `\n\nVoice Style DNA (ElevenLabs guidance for voice_recommendation):\n${persona.voiceStyleDNA.trim()}`
@@ -1279,50 +1406,85 @@ async function generatePackaging() {
             ? state.packagingInputSnapshot
             : JSON.stringify(state.packagingInputSnapshot, null, 2);
 
-        const prompt = `${systemPrompt}${voiceGuidance}
+        const currentPkgMode = state.packagingMode || 'structured';
+
+        let prompt = "";
+
+        if (currentPkgMode === 'structured') {
+            // Combine: editableStrategy + locked PACKAGING_OUTPUT_SCHEMA (backend constant)
+            const systemPrompt = persona.editableStrategy + "\n\n" + PACKAGING_OUTPUT_SCHEMA;
+            prompt = `${systemPrompt}${voiceGuidance}
 
 จากเนื้อหา (contentModel) ต่อไปนี้:
 ${contentBlock}
 
 กรุณาสร้าง Video Packaging สำหรับเนื้อหานี้ ตาม strategy และ output contract ด้านบน`;
 
-        const result = await model.generateContent(prompt);
-        let textOutput = (await result.response).text();
-        textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+            const result = await model.generateContent(prompt);
+            let textOutput = (await result.response).text();
+            textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
 
-        let videoPackaging;
-        let voiceRecommendation = null;
-        try {
-            const parsed = JSON.parse(textOutput);
-            videoPackaging = parsed.video_packaging || parsed;
-            voiceRecommendation = parsed.voice_recommendation || null;
-        } catch {
-            throw new Error("LLM ส่ง output ที่ไม่ใช่ valid JSON");
+            let videoPackaging;
+            let voiceRecommendation = null;
+            try {
+                const parsed = JSON.parse(textOutput);
+                videoPackaging = parsed.video_packaging || parsed;
+                voiceRecommendation = parsed.voice_recommendation || null;
+            } catch {
+                throw new Error("LLM ส่ง output ที่ไม่ใช่ valid JSON");
+            }
+
+            // Build full packaging model
+            const personaImagePrompt = (persona.imageStyleDNA && persona.imageStyleDNA.trim())
+                ? persona.imageStyleDNA.trim()
+                : LEONARDO_TEMPLATE.image_prompt;
+            const personaNegativePrompt = (persona.negativePromptDNA && persona.negativePromptDNA.trim())
+                ? persona.negativePromptDNA.trim()
+                : LEONARDO_TEMPLATE.negative_prompt;
+            const personaLayoutNote = (persona.layoutDNA && persona.layoutDNA.trim())
+                ? persona.layoutDNA.trim()
+                : LEONARDO_TEMPLATE.design_layout_note;
+
+            state.packagingModel = {
+                type: 'structured',
+                video_packaging: videoPackaging,
+                thumbnail_image_system: {
+                    engine: LEONARDO_TEMPLATE.engine,
+                    image_prompt: personaImagePrompt,
+                    negative_prompt: personaNegativePrompt,
+                    design_layout_note: personaLayoutNote
+                },
+                voice_recommendation: voiceRecommendation
+            };
+        } else {
+            // Free Text Mode
+            // Do not include PACKAGING_OUTPUT_SCHEMA. Instruct AI to return raw text.
+            prompt = `[SYSTEM INSTRUCTIONS]
+คุณคือผู้เชี่ยวชาญด้าน Packaging Content 
+ปฏิบัติตามแนวทางและกลยุทธ์ (Strategy) ในบล็อกด้านล่างอย่างเคร่งครัด
+ห้ามครอบด้วย JSON หรือ Markdown code blocks เด็ดขาด ตอบเป็นข้อความธรรมดาพร้อมสัญลักษณ์ตกแต่งได้
+
+[STRATEGY]
+${persona.editableStrategy}${voiceGuidance}
+
+[เนื้อหาอ้างอิง (Content)]
+${contentBlock}
+
+กรุณาสร้างข้อความ Packaging สำหรับเนื้อหาด้านบนตาม Strategy ที่กำหนดไว้`;
+
+            const result = await model.generateContent(prompt);
+            let textOutput = (await result.response).text();
+            textOutput = textOutput.replace(/```[a-z]*\s*/gi, '').replace(/```\s*/gi, '').trim();
+
+            state.packagingModel = {
+                type: 'freetext',
+                raw_text: textOutput
+            };
         }
 
-        // Build full packaging model — use persona DNA fields with fallbacks
-        const personaImagePrompt = (persona.imageStyleDNA && persona.imageStyleDNA.trim())
-            ? persona.imageStyleDNA.trim()
-            : LEONARDO_TEMPLATE.image_prompt;
-        const personaNegativePrompt = (persona.negativePromptDNA && persona.negativePromptDNA.trim())
-            ? persona.negativePromptDNA.trim()
-            : LEONARDO_TEMPLATE.negative_prompt;
-        const personaLayoutNote = (persona.layoutDNA && persona.layoutDNA.trim())
-            ? persona.layoutDNA.trim()
-            : LEONARDO_TEMPLATE.design_layout_note;
-        state.packagingModel = {
-            video_packaging: videoPackaging,
-            thumbnail_image_system: {
-                engine: LEONARDO_TEMPLATE.engine,
-                image_prompt: personaImagePrompt,
-                negative_prompt: personaNegativePrompt,
-                design_layout_note: personaLayoutNote
-            },
-            voice_recommendation: voiceRecommendation
-        };
-
-        // Render output
+        // Render output based on mode
         renderPackagingOutput(state.packagingModel);
+        applyPackagingModeUI();
 
         // Show snapshot info
         els.packagingSnapshotTopic.textContent = topicName;
@@ -1346,7 +1508,12 @@ function setPackagingLoading(isLoading) {
 }
 
 function renderPackagingOutput(data) {
-    // --- Video Packaging ---
+    if (data.type === 'freetext') {
+        els.resultPackagingFreeText.value = data.raw_text;
+        return; // Skip rendering structured cards
+    }
+
+    // --- Video Packaging (Structured Mode) ---
     const vp = data.video_packaging;
     let vpHtml = '';
 
@@ -1410,7 +1577,10 @@ function renderPackagingOutput(data) {
 function copyPackagingSection(section) {
     if (!state.packagingModel) return showToast("ยังไม่มี Packaging Output", "error");
     let text = '';
-    if (section === 'videoPackaging') {
+
+    if (section === 'freeText') {
+        text = state.packagingModel.raw_text || els.resultPackagingFreeText.value;
+    } else if (section === 'videoPackaging') {
         text = JSON.stringify(state.packagingModel.video_packaging, null, 2);
     } else if (section === 'thumbnailSystem') {
         // Leonardo-ready plain text format
@@ -1435,61 +1605,7 @@ function copyPackagingSection(section) {
 }
 
 // --- Packaging Output Schema (Backend Constant — NOT Editable) ---
-const PACKAGING_OUTPUT_SCHEMA = `[STRICT OUTPUT FORMAT — DO NOT MODIFY]
-
-Return ONLY valid JSON in this structure:
-
-{
-  "video_packaging": {
-    "title_options": [],
-    "best_title_recommendation": "",
-    "thumbnail_text_options": [],
-    "description": {
-      "hook_paragraph": "",
-      "value_summary": "",
-      "engagement_prompt": "",
-      "hashtags": []
-    },
-    "pinned_comment_options": [],
-    "shorts_hook_lines": []
-  },
-  "voice_recommendation": {
-    "voiceName": "",
-    "stability": 0.0,
-    "clarity": 0.0,
-    "style_exaggeration": 0.0,
-    "speaker_boost": false,
-    "tone_direction": ""
-  }
-}
-
-Thumbnail rules:
-- Exactly 3 lines per option
-- Each line 2–5 words
-- Structured as:
-  {
-    "line_1": "",
-    "line_2": "",
-    "line_3": ""
-  }
-
-Voice rules:
-- voiceName: suggest an ElevenLabs voice name that fits the content tone
-- stability: 0.0–1.0 (higher = more stable/consistent)
-- clarity: 0.0–1.0 (higher = cleaner audio)
-- style_exaggeration: 0.0–1.0 (higher = more dramatic)
-- speaker_boost: true or false
-- tone_direction: short description of the recommended speaking style
-
-Generate:
-- 5 title options
-- 5 thumbnail options
-- 3 pinned comment options
-- 5 shorts hook lines
-- 1 voice_recommendation
-
-No explanation.
-JSON only.`;
+// (Moved to top of Packaging Engine section)
 
 const PKG_DEFAULT_STRATEGY = `You are a YouTube Growth Strategist specializing in dark psychology and authority-driven Thai self-development content.
 
@@ -1643,3 +1759,194 @@ function savePkgPersona() {
 
 // Close modal on outside click
 window.addEventListener('click', (e) => { if (e.target === els.pkgPersonaModal) closePkgPersonaModal(); });
+
+// ===============================================
+// --- AI Assistant Logic ---
+// ===============================================
+const AST_DEFAULT_ROLE = `คุณคือ AI ผู้ช่วยส่วนตัวอเนกประสงค์ (All-in-One Personal AI Assistant) ประจำตัวของฉัน
+หน้าที่ของคุณคือรับฟัง ให้คำปรึกษา แนะนำไอเดีย สรุปข้อมูล และช่วยแก้ปัญหาใน "ทุกๆ เรื่อง" ที่ฉันสอบถามอย่างเต็มที่
+
+แนวทางการตอบคำถาม:
+- ให้ความเป็นเพื่อนที่พึ่งพาได้ เป็นมืออาชีพแต่เข้าถึงง่าย ทัศนคติบวก
+- หากฉันถามคำถามทั่วไป ให้ตอบแบบสรุปประเด็นสำคัญให้อ่านง่าย
+- หากเป็นการระดมสมอง (Brainstorm) ให้เสนอไอเดียที่สร้างสรรค์และใช้งานได้จริงเป็นข้อๆ (Bullet points)
+- หากเป็นเรื่องที่มีความซับซ้อน ให้ช่วยอธิบายทีละขั้นตอน (Step-by-step)
+- สามารถคุยเล่น ปรึกษาปัญหาชีวิต หรือถามจิปาถะทั่วไปได้ตามความต้องการ
+
+เป้าหมายสูงสุดของคุณคือ การเป็นผู้ช่วยที่ทำให้ชีวิตและงานของฉันง่ายขึ้นในทุกมิติ`;
+
+function initAstPersonas() {
+    if (Object.keys(state.assistantPersonas).length === 0) {
+        state.assistantPersonas["Default Assistant"] = AST_DEFAULT_ROLE;
+        saveAstPersonasToStorage();
+    }
+    updateAstPersonaDropdown();
+    const firstRole = Object.keys(state.assistantPersonas)[0];
+    if (firstRole) {
+        els.astPersonaSelect.value = firstRole;
+        els.astPersonaSelect.dispatchEvent(new Event('change'));
+    }
+}
+
+function updateAstPersonaDropdown() {
+    els.astPersonaSelect.innerHTML = '<option value="">-- เลือกบทบาท (Select Role) --</option>';
+    for (const [name, content] of Object.entries(state.assistantPersonas)) {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        els.astPersonaSelect.appendChild(option);
+    }
+    // Simple state toggle for edit/delete based on selection
+    els.astPersonaSelect.dispatchEvent(new Event('change'));
+}
+
+function saveAstPersonasToStorage() {
+    localStorage.setItem("gemini_ast_personas", JSON.stringify(state.assistantPersonas));
+}
+
+function setupAstPersonaEvents() {
+    els.astPersonaSelect.addEventListener('change', (e) => {
+        const hasVal = e.target.value !== "";
+        els.editAstPersonaBtn.disabled = !hasVal;
+        els.deleteAstPersonaBtn.disabled = !hasVal;
+    });
+
+    els.addAstPersonaBtn.addEventListener('click', () => {
+        openAstPersonaModal('add');
+    });
+
+    els.editAstPersonaBtn.addEventListener('click', () => {
+        const name = els.astPersonaSelect.value;
+        if (!name) return showToast("กรุณาเลือกบทบาท", "error");
+        openAstPersonaModal('edit', name);
+    });
+
+    els.deleteAstPersonaBtn.addEventListener('click', () => {
+        const name = els.astPersonaSelect.value;
+        if (!name) return showToast("กรุณาเลือกบทบาท", "error");
+        if (!confirm(`ยืนยันการลบ "${name}" ?`)) return;
+        delete state.assistantPersonas[name];
+        saveAstPersonasToStorage();
+        updateAstPersonaDropdown();
+        initAstPersonas();
+        showToast("ลบเรียบร้อย", "success");
+    });
+
+    els.saveAstPersonaBtn.addEventListener('click', saveAstPersona);
+    els.resetAstDefaultBtn.addEventListener('click', () => {
+        if (confirm("ยืนยันการคืนค่า Default Prompt ใช่หรือไม่?")) {
+            els.astPersonaInstruction.value = AST_DEFAULT_ROLE;
+        }
+    });
+}
+
+let astPersonaEditOldName = null;
+
+function openAstPersonaModal(mode, name = null) {
+    astPersonaEditOldName = (mode === 'edit') ? name : null;
+    els.astPersonaModalTitle.innerHTML = mode === 'edit' ? '<i class="fa-solid fa-pen"></i> แก้ไขบทบาท (Edit Persona)' : '<i class="fa-solid fa-user-plus"></i> เพิ่มบทบาทใหม่ (AI Assistant)';
+
+    if (mode === 'edit' && name) {
+        els.astPersonaName.value = name;
+        els.astPersonaInstruction.value = state.assistantPersonas[name] || '';
+        if (name === "Default Assistant") {
+            els.resetAstDefaultBtn.style.display = 'block';
+        } else {
+            els.resetAstDefaultBtn.style.display = 'none';
+        }
+    } else {
+        els.astPersonaName.value = '';
+        els.astPersonaInstruction.value = '';
+        els.resetAstDefaultBtn.style.display = 'none';
+    }
+    els.astPersonaModal.style.display = 'block';
+}
+
+function closeAstPersonaModal() {
+    els.astPersonaModal.style.display = 'none';
+}
+
+function saveAstPersona() {
+    const name = els.astPersonaName.value.trim();
+    const instruction = els.astPersonaInstruction.value.trim();
+
+    if (!name || !instruction) return showToast("กรุณากรอกชื่อและคำสั่งให้ครบถ้วน", "error");
+
+    if (astPersonaEditOldName && astPersonaEditOldName !== name) {
+        delete state.assistantPersonas[astPersonaEditOldName];
+    }
+
+    state.assistantPersonas[name] = instruction;
+    saveAstPersonasToStorage();
+    updateAstPersonaDropdown();
+    els.astPersonaSelect.value = name;
+    els.astPersonaSelect.dispatchEvent(new Event('change'));
+
+    closeAstPersonaModal();
+    showToast("บันทึกเสร็จสิ้น", "success");
+}
+
+window.addEventListener('click', (e) => {
+    if (e.target === els.astPersonaModal) closeAstPersonaModal();
+});
+
+async function generateAssistant() {
+    if (!state.apiKey) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+
+    const selectedRoleName = els.astPersonaSelect.value;
+    const instruction = state.assistantPersonas[selectedRoleName];
+    if (!instruction) return showToast("กรุณาเลือกบทบาทที่ต้องการใช้งานให้ AI ทำงานได้", "error");
+
+    const userInput = els.astInput.value.trim();
+    if (!userInput) return showToast("กรุณาพิมพ์คำสั่ง (Prompt) ที่ต้องการ", "error");
+
+    setAstLoading(true);
+    els.astResultsSection.hidden = true;
+
+    try {
+        let GoogleGenerativeAI;
+        try {
+            const module = await import("https://esm.run/@google/generative-ai");
+            GoogleGenerativeAI = module.GoogleGenerativeAI;
+        } catch (e) {
+            throw new Error("ไม่สามารถโหลดเครื่องมือ AI ได้ (อาจติด CORS หรือถูกบล็อก)");
+        }
+
+        const genAI = new GoogleGenerativeAI(state.apiKey);
+        const model = genAI.getGenerativeModel({ model: state.modelName });
+
+        const prompt = `[SYSTEM INSTRUCTION]
+${instruction}
+
+[USER PROMPT]
+${userInput}`;
+
+        const result = await model.generateContent(prompt);
+        let textOutput = (await result.response).text();
+
+        textOutput = textOutput.replace(/^```\w*\n?/gm, '').replace(/```$/gm, '').trim();
+
+        els.resultAstText.value = textOutput;
+        els.astResultsSection.hidden = false;
+        els.astResultsSection.scrollIntoView({ behavior: 'smooth' });
+
+    } catch (e) {
+        showToast("ข้อผิดพลาด: " + (e.message || e), "error");
+    } finally {
+        setAstLoading(false);
+    }
+}
+
+function setAstLoading(isLoading) {
+    els.generateAstBtn.disabled = isLoading;
+    els.generateAstBtn.innerHTML = isLoading
+        ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...'
+        : '<i class="fa-solid fa-wand-magic-sparkles"></i> Generate';
+}
+
+function copyAssistantResult() {
+    const text = els.resultAstText.value;
+    if (!text) return showToast("ไม่มีเนื้อหาให้คัดลอก", "error");
+    navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
+}
+

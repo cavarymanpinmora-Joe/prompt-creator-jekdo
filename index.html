@@ -74,6 +74,7 @@
         <div class="tabs-container">
             <button class="tab-btn active" data-tab="tabFashion"><i class="fa-solid fa-camera"></i> Fashion
                 Prompt</button>
+            <button class="tab-btn" data-tab="tabAssistant"><i class="fa-solid fa-robot"></i> AI Assistant</button>
             <button class="tab-btn" data-tab="tabStory"><i class="fa-solid fa-book-open"></i> Story Prompt</button>
             <button class="tab-btn" data-tab="tabPackaging"><i class="fa-solid fa-box-open"></i> Packaging
                 Engine</button>
@@ -313,10 +314,11 @@
                         <div class="input-group">
                             <label for="storyLengthSelect">ความยาวของเนื้อหา (Length Target)</label>
                             <select id="storyLengthSelect" class="form-select">
-                                <option value="8-12 นาที (4000 - 6000 ตัวอักษร)">8-12 นาที (4000 - 6000 ตัวอักษร)
-                                </option>
-                                <option value="13-20 นาที (6500 - 11000 ตัวอักษร)">13-20 นาที (6500 - 11000 ตัวอักษร)
-                                </option>
+                                <option value="5-8">5-8 นาที (เหมาะกับ Podcast สั้น / สรุปสั้น)</option>
+                                <option value="8-10" selected>8-10 นาที (เหมาะกับ Podcast ทั่วไป)</option>
+                                <option value="10-13">10-13 นาที (เหมาะกับ Podcast กลาง)</option>
+                                <option value="13-16">13-16 นาที (เหมาะกับ Podcast ยาว)</option>
+                                <option value="16-20">16-20 นาที (เหมาะกับ Podcast พิเศษ / Deep Dive)</option>
                                 <option value="custom">กำหนดเอง (Custom)</option>
                             </select>
                         </div>
@@ -469,6 +471,22 @@
                     </div>
                 </section>
 
+                <!-- Output Mode Toggle -->
+                <div class="packaging-mode-toggle-container glass-panel"
+                    style="padding: 16px 20px; margin-bottom: 15px;">
+                    <div style="margin-bottom: 10px; color: var(--text-gray); font-size: 0.85rem; font-weight: 500;">
+                        <i class="fa-solid fa-sliders"></i> โหมดการส่งออก (Output Mode)
+                    </div>
+                    <div class="story-mode-toggle">
+                        <button class="story-mode-btn packaging-mode-btn active" data-mode="freetext">
+                            <i class="fa-solid fa-feather"></i> Free Text Mode (เขียนข้อความอิสระ)
+                        </button>
+                        <button class="story-mode-btn packaging-mode-btn" data-mode="structured">
+                            <i class="fa-solid fa-layer-group"></i> Structured Mode (การ์ด JSON)
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Action Section -->
                 <div class="action-container">
                     <button id="generatePackagingBtn" class="btn-generate packaging-btn">
@@ -478,49 +496,144 @@
 
                 <!-- Packaging Result Section -->
                 <section class="results-container" id="packagingResultsSection" hidden>
-                    <!-- Video Packaging -->
-                    <div class="result-card glass-panel packaging-output-card">
-                        <div class="card-header-compact"
-                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
-                            <div class="header-title">
-                                <i class="fa-solid fa-video" style="color: var(--secondary);"></i>
-                                <h3>Video Packaging</h3>
+                    <!-- Structured Cards Wrapper -->
+                    <div id="packagingStructuredView">
+                        <!-- Video Packaging -->
+                        <div class="result-card glass-panel packaging-output-card">
+                            <div class="card-header-compact"
+                                style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
+                                <div class="header-title">
+                                    <i class="fa-solid fa-video" style="color: var(--secondary);"></i>
+                                    <h3>Video Packaging</h3>
+                                </div>
+                                <button class="copy-btn-large" onclick="copyPackagingSection('videoPackaging')"><i
+                                        class="fa-regular fa-copy"></i> COPY ALL</button>
                             </div>
-                            <button class="copy-btn-large" onclick="copyPackagingSection('videoPackaging')"><i
-                                    class="fa-regular fa-copy"></i> COPY ALL</button>
+                            <div id="videoPackagingContent" class="packaging-fields"></div>
                         </div>
-                        <div id="videoPackagingContent" class="packaging-fields"></div>
+
+                        <!-- Thumbnail Image System -->
+                        <div class="result-card glass-panel packaging-output-card">
+                            <div class="card-header-compact"
+                                style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
+                                <div class="header-title">
+                                    <i class="fa-solid fa-image" style="color: #f59e0b;"></i>
+                                    <h3>Thumbnail Image System (Leonardo)</h3>
+                                </div>
+                                <button class="copy-btn-large" onclick="copyPackagingSection('thumbnailSystem')"><i
+                                        class="fa-regular fa-copy"></i> COPY ALL</button>
+                            </div>
+                            <div id="thumbnailSystemContent" class="packaging-fields"></div>
+                        </div>
+
+                        <!-- Voice Recommendation -->
+                        <div class="result-card glass-panel packaging-output-card">
+                            <div class="card-header-compact"
+                                style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
+                                <div class="header-title">
+                                    <i class="fa-solid fa-microphone" style="color: #8b5cf6;"></i>
+                                    <h3>Voice Recommendation (ElevenLabs)</h3>
+                                </div>
+                                <button class="copy-btn-large" onclick="copyPackagingSection('voiceSettings')"><i
+                                        class="fa-regular fa-copy"></i> COPY VOICE</button>
+                            </div>
+                            <div id="voiceRecommendationContent" class="packaging-fields"></div>
+                        </div>
                     </div>
 
-                    <!-- Thumbnail Image System -->
-                    <div class="result-card glass-panel packaging-output-card">
+                    <!-- Free Text Viewer -->
+                    <div id="packagingFreeTextView" class="result-card glass-panel video-compact"
+                        style="flex-direction: column; display: none;">
                         <div class="card-header-compact"
-                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
+                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">
                             <div class="header-title">
-                                <i class="fa-solid fa-image" style="color: #f59e0b;"></i>
-                                <h3>Thumbnail Image System (Leonardo)</h3>
+                                <i class="fa-solid fa-feather"></i>
+                                <h3>Packaging Free Text Output</h3>
                             </div>
-                            <button class="copy-btn-large" onclick="copyPackagingSection('thumbnailSystem')"><i
-                                    class="fa-regular fa-copy"></i> COPY ALL</button>
+                            <button class="copy-btn-large" onclick="copyPackagingSection('freeText')"><i
+                                    class="fa-regular fa-copy"></i> COPY TEXT</button>
                         </div>
-                        <div id="thumbnailSystemContent" class="packaging-fields"></div>
-                    </div>
-
-                    <!-- Voice Recommendation -->
-                    <div class="result-card glass-panel packaging-output-card">
-                        <div class="card-header-compact"
-                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
-                            <div class="header-title">
-                                <i class="fa-solid fa-microphone" style="color: #8b5cf6;"></i>
-                                <h3>Voice Recommendation (ElevenLabs)</h3>
-                            </div>
-                            <button class="copy-btn-large" onclick="copyPackagingSection('voiceSettings')"><i
-                                    class="fa-regular fa-copy"></i> COPY VOICE</button>
+                        <div class="story-view-content" style="display: block;">
+                            <textarea id="resultPackagingFreeText" class="story-editable-output" readonly
+                                placeholder="เนื้อหาจะแสดงที่นี่..."></textarea>
                         </div>
-                        <div id="voiceRecommendationContent" class="packaging-fields"></div>
                     </div>
                 </section>
             </div> <!-- End Packaging Tab -->
+
+            <!-- AI Assistant Tab -->
+            <div id="tabAssistant" class="tab-content" style="display: none;">
+                <!-- Persona Section -->
+                <section class="glass-panel persona-panel">
+                    <div class="panel-header">
+                        <h2><i class="fa-solid fa-robot"></i> บทบาท AI (AI Persona)</h2>
+                    </div>
+                    <div class="panel-content">
+                        <div class="input-group">
+                            <label for="assistantPersonaSelect">เลือกบทบาท (Select Role)</label>
+                            <div class="persona-controls">
+                                <select id="assistantPersonaSelect">
+                                    <option value="">-- เลือกบทบาท (Select Role) --</option>
+                                    <!-- Populated via JS -->
+                                </select>
+                                <div class="persona-actions">
+                                    <button id="addAssistantPersonaBtn" class="btn-icon primary" title="สร้างบทบาทใหม่">
+                                        <i class="fa-solid fa-plus"></i>
+                                    </button>
+                                    <button id="editAssistantPersonaBtn" class="btn-icon secondary" title="แก้ไขบทบาท"
+                                        disabled>
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button id="deleteAssistantPersonaBtn" class="btn-icon danger" title="ลบบทบาท"
+                                        disabled>
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- AI Assistant Input Area -->
+                            <section class="glass-panel context-panel">
+                                <div class="panel-header">
+                                    <h2><i class="fa-solid fa-pen-nib"></i> คำสั่ง (Prompt / Instructions)</h2>
+                                </div>
+                                <div class="panel-content">
+                                    <div class="input-group">
+                                        <label><i class="fa-solid fa-comment-dots"></i> พิมพ์สิ่งที่คุณต้องการให้ AI
+                                            ทำ...</label>
+                                        <textarea id="assistantInput"
+                                            placeholder="เช่น คิดไอเดียการทำคอนเทนต์ 5 หัวข้อเกี่ยวกับการออมเงิน..."></textarea>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Action Section -->
+                            <div class="action-container">
+                                <button id="generateAssistantBtn" class="btn-generate">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> Generate
+                                </button>
+                            </div>
+
+                            <!-- Output Section -->
+                            <section class="results-container" id="assistantResultsSection" hidden>
+                                <div class="result-card glass-panel video-compact" style="flex-direction: column;">
+                                    <div class="card-header-compact"
+                                        style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">
+                                        <div class="header-title">
+                                            <i class="fa-solid fa-file-lines" style="color: #6ee7b7;"></i>
+                                            <h3 style="margin: 0;">Result Output</h3>
+                                        </div>
+                                        <button class="copy-btn-large" onclick="copyAssistantResult()"
+                                            style="background: transparent; color: #a78bfa; border: 1px solid #a78bfa; padding: 8px 15px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                                            <i class="fa-regular fa-copy"></i> COPY TEXT
+                                        </button>
+                                    </div>
+                                    <div class="story-view-content" style="display: block;">
+                                        <textarea id="resultAssistantText" class="story-editable-output"
+                                            style="width: 100%; min-height: 300px; resize: vertical; line-height: 1.6; background: rgba(0,0,0,0.4); border: none; color: #e2e8f0; padding: 15px; border-radius: 8px;"
+                                            placeholder="เนื้อหาจะแสดงที่นี่..." readonly></textarea>
+                                    </div>
+                                </div>
+                            </section>
+                        </div> <!-- End AI Assistant Tab -->
         </main>
     </div>
 
@@ -589,53 +702,117 @@
 
     <script type="module" src="main.js"></script>
 
-    <!-- Packaging Persona Modal -->
+    <!-- Packaging Persona Management Modal -->
     <div id="pkgPersonaModal" class="modal">
-        <div class="modal-content glass-panel">
+        <div class="modal-content glass-panel" style="max-width: 700px;">
             <div class="modal-header">
-                <h2><i class="fa-solid fa-user-secret"></i> <span id="pkgModalTitle">Packaging Persona</span></h2>
-                <span class="close" onclick="closePkgPersonaModal()">&times;</span>
+                <h3 id="pkgPersonaModalTitle"><i class="fa-solid fa-user-plus"></i> เพิ่มบทบาทใหม่ (Packaging Persona)
+                </h3>
+                <button class="close-btn" onclick="closePkgPersonaModal()">&times;</button>
+            </div>
+            <!-- ... Modal Content ... -->
+            <div class="modal-body">
+                <input type="hidden" id="pkgPersonaId">
+
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label for="pkgPersonaName"><i class="fa-solid fa-signature"></i> ชื่อบทบาท (Persona Name) <span
+                            style="color:red">*</span></label>
+                    <input type="text" id="pkgPersonaName" class="url-input" placeholder="เช่น Dark Authority CTR v1"
+                        required>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label for="pkgPersonaStrategy"><i class="fa-solid fa-chess-knight"></i> แนวทางและกลยุทธ์ (Editable
+                        Strategy) <span style="color:red">*</span></label>
+                    <p style="font-size:0.8rem; color:var(--text-gray); margin-bottom:8px;">คำสั่งภาพรวม (System
+                        Instruction) ที่บังคับทิศทางเนื้อหา การใช้ภาษา โทนเสียง กฎการคิดชื่อ/ฮุก ฯลฯ</p>
+                    <textarea id="pkgPersonaStrategy" class="pkg-modal-textarea"
+                        placeholder="พิมพ์คำสั่งเฉพาะสำหรับบทบาทนี้..."></textarea>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label><i class="fa-solid fa-fingerprint"></i> Visual & Audio DNA (Optional)</label>
+                    <div
+                        style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px solid var(--glass-border);">
+                        <div class="form-group">
+                            <label for="pkgPersonaImageDNA" style="font-size:0.85rem;"><i class="fa-solid fa-image"></i>
+                                Image Prompt Base DNA (Leonardo)</label>
+                            <input type="text" id="pkgPersonaImageDNA" class="url-input"
+                                placeholder="e.g. hyper-realistic, dark theme, stark lighting...">
+                        </div>
+                        <div class="form-group">
+                            <label for="pkgPersonaNegativeDNA" style="font-size:0.85rem;"><i
+                                    class="fa-solid fa-ban"></i> Negative Prompt Base DNA (Leonardo)</label>
+                            <input type="text" id="pkgPersonaNegativeDNA" class="url-input"
+                                placeholder="e.g. text, watermark, bad anatomy...">
+                        </div>
+                        <div class="form-group">
+                            <label for="pkgPersonaLayoutDNA" style="font-size:0.85rem;"><i
+                                    class="fa-solid fa-crop-simple"></i> Layout Rule (Design Guideline)</label>
+                            <input type="text" id="pkgPersonaLayoutDNA" class="url-input"
+                                placeholder="e.g. Subject on right, left empty for text...">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="pkgPersonaVoiceDNA" style="font-size:0.85rem;"><i
+                                    class="fa-solid fa-microphone"></i> Voice Style DNA (ElevenLabs)</label>
+                            <input type="text" id="pkgPersonaVoiceDNA" class="url-input"
+                                placeholder="e.g. Deep, authoritative, persuasive...">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top: 30px;">
+                    <label><i class="fa-solid fa-lock"></i> Output Contract (Fixed Schema)</label>
+                    <p style="font-size:0.8rem; color:var(--text-gray); margin-bottom:8px;">โครงสร้าง JSON
+                        ที่ถูกล็อคไว้ในระบบ ไม่สามารถแก้ไขได้</p>
+                    <textarea class="pkg-modal-textarea pkg-readonly-textarea" readonly
+                        style="min-height: 100px;">ระบบจะบังคับให้ AI ตอบกลับมาเป็น JSON ตามโครงสร้าง Video Packaging, Thumbnail System และ Voice Recommendation โดยอัตโนมัติ (หรือส่งข้อความเปล่าในโหมด Free Text)</textarea>
+                </div>
+
+            </div>
+            <div class="modal-footer"
+                style="padding: 20px; border-top: 1px solid var(--glass-border); display: flex; justify-content: flex-end; gap: 10px;">
+                <button class="btn-cancel" onclick="closePkgPersonaModal()">ยกเลิก (Cancel)</button>
+                <button id="savePkgPersonaBtn" class="btn-primary">บันทึกบทบาท (Save)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Assistant Persona Management Modal -->
+    <div id="astPersonaModal" class="modal">
+        <div class="modal-content glass-panel" style="max-width: 700px;">
+            <div class="modal-header">
+                <h3 id="astPersonaModalTitle"><i class="fa-solid fa-user-plus"></i> เพิ่มบทบาทใหม่ (AI Assistant)</h3>
+                <button class="close-btn" onclick="closeAstPersonaModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="input-group">
-                    <label>Persona Name</label>
-                    <input type="text" id="pkgModalName" placeholder="เช่น: Dark Authority CTR v1">
+                <input type="hidden" id="astPersonaId">
+
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label for="astPersonaName"><i class="fa-solid fa-signature"></i> ชื่อบทบาท (Persona Name) <span
+                            style="color:red">*</span></label>
+                    <input type="text" id="astPersonaName" class="url-input"
+                        placeholder="เช่น ผู้เชี่ยวชาญคิดไอเดียคลิป TikTok" required>
                 </div>
-                <div class="input-group">
-                    <label><i class="fa-solid fa-pen-fancy"
-                            style="color: var(--primary); margin-right: 6px;"></i>Editable Strategy</label>
-                    <textarea id="pkgModalStrategy" class="pkg-modal-textarea"
-                        placeholder="ใส่ Strategy Prompt ที่นี่..."></textarea>
-                </div>
-                <div class="input-group">
-                    <label><i class="fa-solid fa-palette" style="color: #f59e0b; margin-right: 6px;"></i>Leonardo Image
-                        Style DNA <span class="optional">(Optional)</span></label>
-                    <textarea id="pkgModalImageDNA" class="pkg-modal-textarea"
-                        placeholder="ใส่ Leonardo Image Prompt ที่ต้องการ เช่น: Ultra realistic portrait of a dominant middle-aged man, sharp jawline..."></textarea>
-                </div>
-                <div class="input-group">
-                    <label><i class="fa-solid fa-ban" style="color: var(--danger); margin-right: 6px;"></i>Leonardo
-                        Negative Prompt DNA <span class="optional">(Optional)</span></label>
-                    <textarea id="pkgModalNegativeDNA" class="pkg-modal-textarea"
-                        placeholder="คำสั่งห้าม เช่น: blurry, cartoon, anime, soft lighting..."></textarea>
-                </div>
-                <div class="input-group">
-                    <label><i class="fa-solid fa-layer-group"
-                            style="color: var(--primary); margin-right: 6px;"></i>Leonardo Layout & Composition DNA
-                        <span class="optional">(Optional)</span></label>
-                    <textarea id="pkgModalLayoutDNA" class="pkg-modal-textarea"
-                        placeholder="การจัดวาง เช่น: Place subject on right side. Leave left side dark for text..."></textarea>
-                </div>
-                <div class="input-group">
-                    <label><i class="fa-solid fa-microphone" style="color: #8b5cf6; margin-right: 6px;"></i>ElevenLabs
-                        Voice Style DNA <span class="optional">(Optional)</span></label>
-                    <textarea id="pkgModalVoiceDNA" class="pkg-modal-textarea"
-                        placeholder="เช่น: ใช้โทนเสียงทุ้ม จริงจัง มีอำนาจ พูดช้าแต่หนักแน่น ..."></textarea>
+
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label for="astPersonaInstruction"><i class="fa-solid fa-bullseye"></i> คำสั่งระบบพื้นฐาน (System
+                        Prompt) <span style="color:red">*</span></label>
+                    <p style="font-size:0.8rem; color:var(--text-gray); margin-bottom:8px;">กำหนดนิสัย ความเชี่ยวชาญ
+                        และรูปแบบการตอบกลับของ AI</p>
+                    <textarea id="astPersonaInstruction" class="pkg-modal-textarea" style="min-height: 200px;"
+                        placeholder="ตัวอย่าง: คุณคือนักการตลาดสายอสังหาริมทรัพย์ระดับโลก ให้ตอบคำถามแบบตรงประเด็น เป็นกันเอง แฝงข้อคิดด้านธุรกิจเสมอ..."></textarea>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button class="btn-secondary" onclick="closePkgPersonaModal()">ยกเลิก</button>
-                <button class="btn-primary" id="savePkgPersonaBtn">บันทึก (Save)</button>
+            <div class="modal-footer"
+                style="padding: 20px; border-top: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <button id="resetAstDefaultBtn" class="btn-danger" style="display: none; font-size: 0.9rem;">
+                    <i class="fa-solid fa-rotate-left"></i> Reset to Default
+                </button>
+                <div style="display: flex; gap: 10px; margin-left: auto;">
+                    <button class="btn-cancel" onclick="closeAstPersonaModal()">ยกเลิก (Cancel)</button>
+                    <button id="saveAstPersonaBtn" class="btn-primary">บันทึกบทบาท (Save)</button>
+                </div>
             </div>
         </div>
     </div>
