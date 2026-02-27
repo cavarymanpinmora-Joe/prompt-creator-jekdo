@@ -287,7 +287,7 @@ const els = {
     jsonEditorTextarea: document.getElementById('jsonEditorTextarea'),
     jsonEditorError: document.getElementById('jsonEditorError'),
     // Mode Toggle
-    storyModeBtns: document.querySelectorAll('.story-mode-btn'),
+    storyModeBtns: document.querySelectorAll('#tabStory .story-mode-btn'),
     // Automation-only UI elements (toggled by mode)
     storyResultTabsWrap: document.querySelector('.story-result-tabs'),
     editJsonBtn: document.getElementById('editJsonBtn'),
@@ -335,7 +335,13 @@ const els = {
     astPersonaName: document.getElementById('astPersonaName'),
     astPersonaInstruction: document.getElementById('astPersonaInstruction'),
     saveAstPersonaBtn: document.getElementById('saveAstPersonaBtn'),
-    resetAstDefaultBtn: document.getElementById('resetAstDefaultBtn')
+    resetAstDefaultBtn: document.getElementById('resetAstDefaultBtn'),
+    // Ideator / Linked Personas Elements
+    ideatorPromptGroup: document.getElementById('ideatorPromptGroup'),
+    modalIdeatorContent: document.getElementById('modalIdeatorContent'),
+    ideaCardsSection: document.getElementById('ideaCardsSection'),
+    ideaCardsGrid: document.getElementById('ideaCardsGrid'),
+    regenerateIdeasBtn: document.getElementById('regenerateIdeasBtn')
 };
 
 // --- Initialization ---
@@ -371,7 +377,7 @@ function init() {
 
     // Event Listeners for action buttons
     els.generateBtn.addEventListener('click', generatePrompts);
-    els.generateStoryBtn.addEventListener('click', generateStoryPrompts);
+    els.generateStoryBtn.addEventListener('click', handleStoryGenerate);
     els.generatePackagingBtn.addEventListener('click', generatePackaging);
 
     // Global copy functions for inline onclick in HTML
@@ -384,6 +390,10 @@ function init() {
     els.generateAstBtn.addEventListener('click', generateAssistant);
     window.copyAssistantResult = copyAssistantResult;
     window.closeAstPersonaModal = closeAstPersonaModal;
+    // Regenerate Ideas button
+    if (els.regenerateIdeasBtn) {
+        els.regenerateIdeasBtn.addEventListener('click', () => generateIdeas());
+    }
 }
 
 // Helper: get the active API key based on selected provider
@@ -426,24 +436,36 @@ function savePersonasToStorage() {
 
 // --- Story Persona Management ---
 function initStoryPersonas() {
-    if (Object.keys(state.storyPersonas).length === 0) {
-        state.storyPersonas["Storyteller (Default)"] = STORY_DEFAULT_ROLE;
-        saveStoryPersonasToStorage();
+    // Migrate old string format to new object format
+    let needsSave = false;
+    for (const [name, val] of Object.entries(state.storyPersonas)) {
+        if (typeof val === 'string') {
+            state.storyPersonas[name] = { storytellerPrompt: val, ideatorPrompt: '' };
+            needsSave = true;
+        }
     }
+    if (Object.keys(state.storyPersonas).length === 0) {
+        state.storyPersonas["Storyteller (Default)"] = { storytellerPrompt: STORY_DEFAULT_ROLE, ideatorPrompt: '' };
+        needsSave = true;
+    }
+    if (needsSave) saveStoryPersonasToStorage();
     updateStoryPersonaDropdown();
     const firstRole = Object.keys(state.storyPersonas)[0];
     if (firstRole) {
         els.storyPersonaSelect.value = firstRole;
-        els.storyPersonaInput.value = state.storyPersonas[firstRole];
+        const persona = state.storyPersonas[firstRole];
+        els.storyPersonaInput.value = persona.storytellerPrompt || '';
     }
 }
 
 function updateStoryPersonaDropdown() {
     els.storyPersonaSelect.innerHTML = '<option value="">-- เลือกบทบาท (Select Role) --</option>';
-    for (const [name, content] of Object.entries(state.storyPersonas)) {
+    for (const [name, data] of Object.entries(state.storyPersonas)) {
         const option = document.createElement('option');
         option.value = name;
-        option.textContent = name;
+        // Show a linked icon if ideatorPrompt is set
+        const linked = (data.ideatorPrompt && data.ideatorPrompt.trim()) ? '🔗 ' : '';
+        option.textContent = linked + name;
         els.storyPersonaSelect.appendChild(option);
     }
 }
@@ -478,7 +500,14 @@ function setupTabs() {
 function setupStoryEvents() {
     els.storyPersonaSelect.addEventListener('change', (e) => {
         const selectedName = e.target.value;
-        els.storyPersonaInput.value = (selectedName && state.storyPersonas[selectedName]) ? state.storyPersonas[selectedName] : "";
+        const persona = state.storyPersonas[selectedName];
+        if (persona) {
+            els.storyPersonaInput.value = persona.storytellerPrompt || '';
+            updateStoryButtonLabel(persona);
+        } else {
+            els.storyPersonaInput.value = '';
+            updateStoryButtonLabel(null);
+        }
     });
 
     els.addStoryPersonaBtn.addEventListener('click', () => openModal('add'));
@@ -563,12 +592,17 @@ function setupPersonaEvents() {
         if (!name || !content) return showToast("กรุณากรอกข้อมูลให้ครบ", "error");
 
         if (state.activeTab === 'tabStory') {
+            const ideatorContent = els.modalIdeatorContent ? els.modalIdeatorContent.value.trim() : '';
             if (oldName && oldName !== name) delete state.storyPersonas[oldName];
-            state.storyPersonas[name] = content;
+            state.storyPersonas[name] = {
+                storytellerPrompt: content,
+                ideatorPrompt: ideatorContent
+            };
             saveStoryPersonasToStorage();
             updateStoryPersonaDropdown();
             els.storyPersonaSelect.value = name;
             els.storyPersonaInput.value = content;
+            updateStoryButtonLabel(state.storyPersonas[name]);
         } else {
             if (oldName && oldName !== name) delete state.personas[oldName];
             state.personas[name] = content;
@@ -623,13 +657,28 @@ function openModal(mode, personaName = null) {
 
     let currentPersonas = state.activeTab === 'tabStory' ? state.storyPersonas : state.personas;
 
+    // Show/hide ideator field based on active tab
+    const isStoryTab = state.activeTab === 'tabStory';
+    if (els.ideatorPromptGroup) {
+        els.ideatorPromptGroup.style.display = isStoryTab ? 'block' : 'none';
+    }
+
     if (mode === 'edit' && personaName) {
         els.modalPersonaName.value = personaName;
-        els.modalPersonaContent.value = currentPersonas[personaName];
+        const personaData = currentPersonas[personaName];
+
+        if (isStoryTab && typeof personaData === 'object') {
+            els.modalPersonaContent.value = personaData.storytellerPrompt || '';
+            if (els.modalIdeatorContent) els.modalIdeatorContent.value = personaData.ideatorPrompt || '';
+        } else {
+            els.modalPersonaContent.value = (typeof personaData === 'string') ? personaData : (personaData?.storytellerPrompt || '');
+            if (els.modalIdeatorContent) els.modalIdeatorContent.value = '';
+        }
+
         els.saveModalPersonaBtn.dataset.oldName = personaName;
         const lowerName = personaName.toLowerCase();
 
-        if (state.activeTab === 'tabStory') {
+        if (isStoryTab) {
             els.resetDefaultBtn.style.display = (lowerName.includes("storyteller")) ? "block" : "none";
         } else {
             els.resetDefaultBtn.style.display = (lowerName.includes("master role") || lowerName.includes("ugc")) ? "block" : "none";
@@ -637,12 +686,198 @@ function openModal(mode, personaName = null) {
     } else {
         els.modalPersonaName.value = "";
         els.modalPersonaContent.value = "";
+        if (els.modalIdeatorContent) els.modalIdeatorContent.value = "";
         delete els.saveModalPersonaBtn.dataset.oldName;
         els.resetDefaultBtn.style.display = "none";
     }
 }
 
 function closeModal() { els.personaModal.style.display = "none"; }
+
+// --- Linked Personas: Button Label & Pipeline ---
+function updateStoryButtonLabel(persona) {
+    if (!els.generateStoryBtn) return;
+    const hasIdeator = persona && persona.ideatorPrompt && persona.ideatorPrompt.trim();
+    if (hasIdeator) {
+        els.generateStoryBtn.innerHTML = '<i class="fa-solid fa-lightbulb"></i> คิดหัวข้อ (Generate Ideas)';
+    } else {
+        els.generateStoryBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> สร้างเนื้อหา (Generate Story)';
+    }
+}
+
+function handleStoryGenerate() {
+    const selectedName = els.storyPersonaSelect.value;
+    const persona = state.storyPersonas[selectedName];
+    if (!persona) return showToast("กรุณาเลือกบทบาทก่อน", "error");
+
+    const hasIdeator = persona.ideatorPrompt && persona.ideatorPrompt.trim();
+    if (hasIdeator) {
+        generateIdeas();
+    } else {
+        generateStoryPrompts();
+    }
+}
+
+async function generateIdeas() {
+    if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+
+    const selectedName = els.storyPersonaSelect.value;
+    const persona = state.storyPersonas[selectedName];
+    if (!persona || !persona.ideatorPrompt) return showToast("ไม่พบบทบาทคิดหัวข้อ", "error");
+
+    const userInput = els.storyTopic.value.trim();
+    if (!userInput) return showToast("กรุณาพิมพ์สิ่งที่ต้องการ เช่น 'ขอหัวข้อเกี่ยวกับการพัฒนาตัวเอง 5 ข้อ'", "error");
+
+    // Show loading state
+    els.generateStoryBtn.disabled = true;
+    els.generateStoryBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังคิดหัวข้อ...';
+    els.ideaCardsSection.style.display = 'none';
+    els.storyResultsSection.hidden = true;
+
+    try {
+        const prompt = `[SYSTEM INSTRUCTION]
+${persona.ideatorPrompt}
+
+[USER REQUEST]
+${userInput}
+
+[OUTPUT FORMAT]
+ตอบเป็น JSON array เท่านั้น ห้ามมีข้อความอื่นใดนอก JSON
+แต่ละ item ใน array ต้องมี:
+- "title": ชื่อหัวข้อสั้นๆ
+- "description": คำอธิบายสั้นๆ ว่าหัวข้อนี้น่าสนใจยังไง
+- "hook": ประโยคเปิดเรื่องที่ดึงดูดคนดู
+
+ตัวอย่าง JSON:
+[{"title":"...","description":"...","hook":"..."}]`;
+
+        let textOutput = await callAI(prompt);
+        textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+
+        let ideas;
+        try {
+            ideas = JSON.parse(textOutput);
+            if (!Array.isArray(ideas)) ideas = [ideas];
+        } catch {
+            showToast("⚠️ AI ส่ง output ที่ไม่ใช่ JSON ลองใหม่อีกครั้ง", "error");
+            els.generateStoryBtn.disabled = false;
+            updateStoryButtonLabel(persona);
+            return;
+        }
+
+        // Render idea cards
+        renderIdeaCards(ideas);
+        els.ideaCardsSection.style.display = 'block';
+        els.ideaCardsSection.scrollIntoView({ behavior: 'smooth' });
+
+    } catch (e) {
+        showToast("ข้อผิดพลาด: " + e.message, "error");
+    } finally {
+        els.generateStoryBtn.disabled = false;
+        updateStoryButtonLabel(persona);
+    }
+}
+
+function renderIdeaCards(ideas) {
+    const grid = els.ideaCardsGrid;
+    grid.innerHTML = '';
+    ideas.forEach((idea, index) => {
+        const card = document.createElement('div');
+        card.className = 'idea-card glass-panel';
+        card.innerHTML = `
+            <div class="idea-card-number">${index + 1}</div>
+            <div class="idea-card-body">
+                <h3 class="idea-card-title">${idea.title || 'Untitled'}</h3>
+                <p class="idea-card-desc">${idea.description || ''}</p>
+                ${idea.hook ? `<p class="idea-card-hook"><i class="fa-solid fa-quote-left"></i> ${idea.hook}</p>` : ''}
+            </div>
+            <button class="idea-card-select-btn" onclick="window.selectIdeaAndGenerateStory(${index})">
+                <i class="fa-solid fa-check"></i> เลือกหัวข้อนี้
+            </button>
+        `;
+        grid.appendChild(card);
+    });
+    // Store ideas in state for later reference
+    state.generatedIdeas = ideas;
+}
+
+window.selectIdeaAndGenerateStory = function (index) {
+    const idea = state.generatedIdeas[index];
+    if (!idea) return showToast("ไม่พบหัวข้อที่เลือก", "error");
+
+    // Highlight selected card
+    document.querySelectorAll('.idea-card').forEach(c => c.classList.remove('selected'));
+    els.ideaCardsGrid.children[index].classList.add('selected');
+
+    // Show confirmation popup
+    showIdeaConfirmPopup(idea, index);
+};
+
+function showIdeaConfirmPopup(idea, index) {
+    // Remove existing popup if any
+    const existing = document.getElementById('ideaConfirmPopup');
+    if (existing) existing.remove();
+
+    const popup = document.createElement('div');
+    popup.id = 'ideaConfirmPopup';
+    popup.className = 'idea-confirm-overlay';
+    popup.innerHTML = `
+        <div class="idea-confirm-box glass-panel">
+            <div class="idea-confirm-icon">
+                <i class="fa-solid fa-pen-nib"></i>
+            </div>
+            <h3>เริ่มเขียนสคริปต์จากหัวข้อนี้</h3>
+            <p class="idea-confirm-title">"${idea.title}"</p>
+            <p class="idea-confirm-desc">ระบบกำลังสร้างเนื้อหาให้คุณ กรุณารอสักครู่...</p>
+            <div class="idea-confirm-loader">
+                <div class="idea-confirm-bar"></div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(popup);
+
+    // Start story generation (popup stays until it completes)
+    const fullTopic = `${idea.title}\n\n${idea.description || ''}${idea.hook ? '\n\nHook: ' + idea.hook : ''}`;
+    generateStoryPrompts(fullTopic).finally(() => {
+        // Fade out popup after generation completes
+        popup.classList.add('fade-out');
+        setTimeout(() => popup.remove(), 500);
+    });
+}
+
+// Fullscreen Story Viewer
+function openStoryFullscreen() {
+    const existing = document.getElementById('storyFullscreenModal');
+    if (existing) existing.remove();
+
+    const content = els.resultStoryText.value || 'ยังไม่มีเนื้อหา';
+    const modal = document.createElement('div');
+    modal.id = 'storyFullscreenModal';
+    modal.className = 'story-fullscreen-overlay';
+    modal.innerHTML = `
+        <div class="story-fullscreen-box glass-panel">
+            <div class="story-fullscreen-header">
+                <h2><i class="fa-solid fa-expand"></i> Story Full View</h2>
+                <button class="story-fullscreen-close" onclick="document.getElementById('storyFullscreenModal').remove()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="story-fullscreen-body">
+                <textarea class="story-fullscreen-textarea" readonly>${content}</textarea>
+            </div>
+            <div class="story-fullscreen-footer">
+                <button class="btn-primary" onclick="navigator.clipboard.writeText(document.querySelector('.story-fullscreen-textarea').value);this.innerHTML='<i class=\'fa-solid fa-check\'></i> Copied!';setTimeout(()=>this.innerHTML='<i class=\'fa-regular fa-copy\'></i> Copy All',1500)">
+                    <i class="fa-regular fa-copy"></i> Copy All
+                </button>
+                <button class="btn-secondary" onclick="document.getElementById('storyFullscreenModal').remove()">ปิด</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    // Close on overlay click
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+}
+window.openStoryFullscreen = openStoryFullscreen;
 
 // --- Settings Logic ---
 function setupSettingsEvents() {
@@ -994,10 +1229,10 @@ async function generatePrompts() {
     }
 }
 
-async function generateStoryPrompts() {
+async function generateStoryPrompts(topicOverride) {
     if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
 
-    const topic = els.storyTopic.value.trim();
+    const topic = topicOverride || els.storyTopic.value.trim();
     if (!topic) return showToast("กรุณาระบุหัวข้อหรือโครงเรื่อง", "error");
 
     setLoading(true, els.generateStoryBtn);
@@ -1098,10 +1333,19 @@ ${lengthInstruction}
 
         els.storyResultsSection.hidden = false;
         els.storyResultsSection.scrollIntoView({ behavior: 'smooth' });
+
+        // Auto-hide idea cards after story is generated
+        if (els.ideaCardsSection) {
+            els.ideaCardsSection.style.display = 'none';
+        }
     } catch (e) {
         showToast("ข้อผิดพลาด: " + e.message, "error");
     } finally {
         setLoading(false, els.generateStoryBtn);
+        // Restore button label for linked persona
+        const selectedName = els.storyPersonaSelect.value;
+        const persona = state.storyPersonas[selectedName];
+        if (persona) updateStoryButtonLabel(persona);
     }
 }
 
@@ -1109,8 +1353,21 @@ function setLoading(isLoading, btn = els.generateBtn) {
     btn.disabled = isLoading;
     if (btn === els.generateBtn) {
         btn.innerHTML = isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...' : '<i class="fa-solid fa-bolt"></i> สร้าง Prompt (Generate)';
+    } else if (btn === els.generateStoryBtn) {
+        if (isLoading) {
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้างเนื้อหา...';
+        } else {
+            // Restore correct label based on linked persona
+            const selectedName = els.storyPersonaSelect.value;
+            const persona = state.storyPersonas[selectedName];
+            if (persona) {
+                updateStoryButtonLabel(persona);
+            } else {
+                btn.innerHTML = '<i class="fa-solid fa-bolt"></i> สร้างเนื้อหา (Generate Story)';
+            }
+        }
     } else {
-        btn.innerHTML = isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...' : '<i class="fa-solid fa-bolt"></i> สร้างเนื้อหา (Generate Story)';
+        btn.innerHTML = isLoading ? '<i class="fa-solid fa-spinner fa-spin"></i> กำลังประมวลผล...' : btn.dataset.originalLabel || '';
     }
 }
 

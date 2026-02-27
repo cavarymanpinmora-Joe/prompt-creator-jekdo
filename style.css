@@ -1242,7 +1242,7 @@ textarea:focus,
 /* ==== STORY CREATOR STYLES ==== */
 .story-editable-output {
     width: 100%;
-    min-height: 400px;
+    min-height: 520px;
     background: rgba(0, 0, 0, 0.3) !important;
     border: 1px solid var(--glass-border) !important;
     border-radius: 8px;
@@ -1707,4 +1707,400 @@ textarea:focus,
     .tab-btn i {
         font-size: 0.9rem;
     }
+}
+
+/* =============================================== */
+/* === Linked Personas — Idea Cards === */
+/* =============================================== */
+
+/* Ideator Textarea in Modal */
+#modalIdeatorContent {
+    min-height: 200px;
+    font-family: monospace;
+    font-size: 1rem;
+    line-height: 1.5;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+    color: var(--text-white);
+    padding: 1rem;
+    border-radius: 8px;
+    width: 100%;
+    resize: vertical;
+}
+
+#modalIdeatorContent:focus {
+    border-color: #fbbf24;
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.15);
+}
+
+/* Idea Cards Grid → Vertical List */
+.idea-cards-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Individual Idea Card — Horizontal Row Layout */
+.idea-card {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px 20px;
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+}
+
+.idea-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.05), rgba(139, 92, 246, 0.05));
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+}
+
+.idea-card:hover {
+    border-color: rgba(251, 191, 36, 0.4);
+    transform: translateX(4px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25), 0 0 15px rgba(251, 191, 36, 0.06);
+}
+
+.idea-card:hover::before {
+    opacity: 1;
+}
+
+.idea-card.selected {
+    border-color: rgba(34, 197, 94, 0.6);
+    background: rgba(34, 197, 94, 0.08);
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.12);
+    transform: translateX(4px);
+}
+
+.idea-card.selected::before {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.08), rgba(16, 185, 129, 0.05));
+    opacity: 1;
+}
+
+/* Card Number Badge — Left side */
+.idea-card-number {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(251, 191, 36, 0.1));
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #fbbf24;
+    margin-top: 2px;
+}
+
+.idea-card.selected .idea-card-number {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.3), rgba(34, 197, 94, 0.15));
+    border-color: rgba(34, 197, 94, 0.5);
+    color: #6ee7b7;
+}
+
+/* Card Content — Middle area (grows) */
+.idea-card-body {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Card Title */
+.idea-card-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-white);
+    margin-bottom: 6px;
+    line-height: 1.4;
+}
+
+/* Card Description */
+.idea-card-desc {
+    font-size: 0.88rem;
+    color: var(--text-gray);
+    line-height: 1.55;
+    margin-bottom: 6px;
+}
+
+/* Card Hook */
+.idea-card-hook {
+    font-size: 0.82rem;
+    color: #c084fc;
+    font-style: italic;
+    line-height: 1.5;
+    padding: 8px 12px;
+    background: rgba(139, 92, 246, 0.08);
+    border-left: 3px solid rgba(139, 92, 246, 0.4);
+    border-radius: 0 8px 8px 0;
+    margin-top: 6px;
+}
+
+.idea-card-hook i {
+    margin-right: 6px;
+    font-size: 0.7rem;
+    opacity: 0.6;
+}
+
+/* Select Button — Right side */
+.idea-card-select-btn {
+    flex-shrink: 0;
+    align-self: center;
+    padding: 10px 20px;
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    border-radius: 10px;
+    background: rgba(251, 191, 36, 0.08);
+    color: #fcd34d;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.25s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.idea-card-select-btn:hover {
+    background: rgba(251, 191, 36, 0.18);
+    border-color: rgba(251, 191, 36, 0.5);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(251, 191, 36, 0.15);
+}
+
+.idea-card.selected .idea-card-select-btn {
+    background: rgba(34, 197, 94, 0.15);
+    border-color: rgba(34, 197, 94, 0.5);
+    color: #6ee7b7;
+    pointer-events: none;
+}
+
+.idea-card.selected .idea-card-select-btn i {
+    display: none;
+}
+
+.idea-card.selected .idea-card-select-btn::after {
+    content: '✓ กำลังสร้าง...';
+}
+
+/* Responsive: stack button below on mobile */
+@media (max-width: 600px) {
+    .idea-card {
+        flex-wrap: wrap;
+    }
+
+    .idea-card-select-btn {
+        width: 100%;
+        margin-top: 8px;
+    }
+}
+
+/* =============================================== */
+/* === Idea Confirm Popup === */
+/* =============================================== */
+.idea-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.3s;
+}
+
+.idea-confirm-overlay.fade-out {
+    animation: fadeOut 0.5s forwards;
+}
+
+@keyframes fadeOut {
+    to {
+        opacity: 0;
+    }
+}
+
+.idea-confirm-box {
+    text-align: center;
+    padding: 40px 50px;
+    border-radius: 20px;
+    max-width: 420px;
+    width: 90%;
+    animation: slideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.idea-confirm-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(139, 92, 246, 0.2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+    font-size: 1.5rem;
+    color: #fbbf24;
+}
+
+.idea-confirm-box h3 {
+    font-size: 1.15rem;
+    color: var(--text-white);
+    margin-bottom: 8px;
+}
+
+.idea-confirm-title {
+    font-size: 1.05rem;
+    color: #fcd34d;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.idea-confirm-desc {
+    font-size: 0.85rem;
+    color: var(--text-gray);
+    margin-bottom: 20px;
+}
+
+.idea-confirm-loader {
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.idea-confirm-bar {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #fbbf24, var(--primary), #fbbf24);
+    background-size: 200% 100%;
+    animation: confirmSlide 1.5s ease-in-out infinite;
+}
+
+@keyframes confirmSlide {
+    0% {
+        background-position: 100% 0;
+        width: 30%;
+        margin-left: 0;
+    }
+
+    50% {
+        width: 60%;
+        margin-left: 20%;
+    }
+
+    100% {
+        background-position: 0 0;
+        width: 30%;
+        margin-left: 70%;
+    }
+}
+
+/* =============================================== */
+/* === Story Fullscreen Viewer === */
+/* =============================================== */
+.story-fullscreen-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.3s;
+    padding: 20px;
+}
+
+.story-fullscreen-box {
+    width: 100%;
+    max-width: 900px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    animation: slideIn 0.3s;
+}
+
+.story-fullscreen-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.story-fullscreen-header h2 {
+    font-size: 1.2rem;
+    color: var(--text-white);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.story-fullscreen-header h2 i {
+    color: #fbbf24;
+}
+
+.story-fullscreen-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-gray);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    transition: all 0.2s;
+}
+
+.story-fullscreen-close:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.4);
+}
+
+.story-fullscreen-body {
+    flex: 1;
+    overflow: hidden;
+    padding: 0;
+}
+
+.story-fullscreen-textarea {
+    width: 100%;
+    height: 65vh;
+    background: rgba(0, 0, 0, 0.3) !important;
+    border: none !important;
+    border-radius: 0;
+    padding: 24px !important;
+    color: #f8fafc !important;
+    font-size: 1.08rem !important;
+    line-height: 1.8 !important;
+    font-family: var(--font-main);
+    resize: none;
+    outline: none;
+}
+
+.story-fullscreen-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 24px;
+    border-top: 1px solid var(--glass-border);
 }
