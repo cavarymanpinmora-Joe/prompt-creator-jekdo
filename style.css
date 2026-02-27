@@ -1196,8 +1196,16 @@ textarea:focus,
 .tabs-container {
     display: flex;
     justify-content: center;
-    gap: 1rem;
+    gap: 0.6rem;
     margin-bottom: 2rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0.25rem 0;
+}
+
+.tabs-container::-webkit-scrollbar {
+    display: none;
 }
 
 .tab-btn {
@@ -1679,4 +1687,24 @@ textarea:focus,
     font-size: 0.95rem;
     color: var(--text-white);
     line-height: 1.5;
+}
+
+/* ==== RESPONSIVE TAB NAVIGATION ==== */
+@media (max-width: 900px) {
+    .tabs-container {
+        justify-content: flex-start;
+        gap: 0.5rem;
+        padding: 0.25rem 1rem;
+    }
+
+    .tab-btn {
+        padding: 0.6rem 1rem;
+        font-size: 0.8rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .tab-btn i {
+        font-size: 0.9rem;
+    }
 }

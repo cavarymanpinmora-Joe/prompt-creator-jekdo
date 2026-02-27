@@ -1564,9 +1564,35 @@ async function generatePackaging() {
         let prompt = "";
 
         if (currentPkgMode === 'structured') {
+            // Check if Visual DNA fields are empty (need AI recommendation)
+            const hasImageDNA = persona.imageStyleDNA && persona.imageStyleDNA.trim();
+            const hasNegativeDNA = persona.negativePromptDNA && persona.negativePromptDNA.trim();
+            const hasLayoutDNA = persona.layoutDNA && persona.layoutDNA.trim();
+            const needsVisualRecommendation = !hasImageDNA || !hasNegativeDNA || !hasLayoutDNA;
+
+            // Build schema — conditionally add thumbnail_image_system for AI recommendation
+            let extraSchema = '';
+            if (needsVisualRecommendation) {
+                extraSchema = `
+
+[ADDITIONAL: THUMBNAIL IMAGE RECOMMENDATION]
+เนื่องจากผู้ใช้ไม่ได้กำหนด Visual DNA ไว้ คุณต้องวิเคราะห์เนื้อหา Story ข้างล่างอย่างละเอียด แล้วแนะนำสไตล์ภาพ Thumbnail ที่เหมาะสมที่สุด
+ให้เพิ่ม field "thumbnail_image_system" ใน JSON output ด้วย:
+
+"thumbnail_image_system": {
+  "image_prompt": "(English) Ultra detailed image generation prompt ที่เหมาะกับโทนของเนื้อหา — ระบุ subject, lighting, mood, color palette, composition ให้ครบ",
+  "negative_prompt": "(English) สิ่งที่ไม่ต้องการในภาพ เช่น blurry, cartoon, low quality ฯลฯ",
+  "design_layout_note": "(English) คำแนะนำการจัดวาง text overlay บน thumbnail เช่น ตำแหน่ง subject, พื้นที่ว่างสำหรับข้อความ, สีเน้น"
+}
+
+กฎสำคัญ:
+- วิเคราะห์จากเนื้อหาจริง ห้ามสุ่ม — ถ้าเรื่องเป็นแนวดาร์ก ให้ภาพโทนมืด, ถ้าเรื่องแนวสดใสให้ภาพสว่าง
+- image_prompt ต้องเป็นภาษาอังกฤษเสมอ เพื่อใช้กับ AI Image Generator`;
+            }
+
             // Combine: editableStrategy + locked PACKAGING_OUTPUT_SCHEMA (backend constant)
             const systemPrompt = persona.editableStrategy + "\n\n" + PACKAGING_OUTPUT_SCHEMA;
-            prompt = `${systemPrompt}${voiceGuidance}
+            prompt = `${systemPrompt}${voiceGuidance}${extraSchema}
 
 จากเนื้อหา (contentModel) ต่อไปนี้:
 ${contentBlock}
@@ -1578,24 +1604,26 @@ ${contentBlock}
 
             let videoPackaging;
             let voiceRecommendation = null;
+            let aiImageRecommendation = null;
             try {
                 const parsed = JSON.parse(textOutput);
                 videoPackaging = parsed.video_packaging || parsed;
                 voiceRecommendation = parsed.voice_recommendation || null;
+                aiImageRecommendation = parsed.thumbnail_image_system || null;
             } catch {
                 throw new Error("LLM ส่ง output ที่ไม่ใช่ valid JSON");
             }
 
-            // Build full packaging model
-            const personaImagePrompt = (persona.imageStyleDNA && persona.imageStyleDNA.trim())
+            // Build full packaging model — use user DNA if available, else AI recommendation, else hardcoded fallback
+            const personaImagePrompt = hasImageDNA
                 ? persona.imageStyleDNA.trim()
-                : LEONARDO_TEMPLATE.image_prompt;
-            const personaNegativePrompt = (persona.negativePromptDNA && persona.negativePromptDNA.trim())
+                : (aiImageRecommendation?.image_prompt || LEONARDO_TEMPLATE.image_prompt);
+            const personaNegativePrompt = hasNegativeDNA
                 ? persona.negativePromptDNA.trim()
-                : LEONARDO_TEMPLATE.negative_prompt;
-            const personaLayoutNote = (persona.layoutDNA && persona.layoutDNA.trim())
+                : (aiImageRecommendation?.negative_prompt || LEONARDO_TEMPLATE.negative_prompt);
+            const personaLayoutNote = hasLayoutDNA
                 ? persona.layoutDNA.trim()
-                : LEONARDO_TEMPLATE.design_layout_note;
+                : (aiImageRecommendation?.design_layout_note || LEONARDO_TEMPLATE.design_layout_note);
 
             state.packagingModel = {
                 type: 'structured',
@@ -1604,7 +1632,8 @@ ${contentBlock}
                     engine: LEONARDO_TEMPLATE.engine,
                     image_prompt: personaImagePrompt,
                     negative_prompt: personaNegativePrompt,
-                    design_layout_note: personaLayoutNote
+                    design_layout_note: personaLayoutNote,
+                    ai_recommended: needsVisualRecommendation && !!aiImageRecommendation
                 },
                 voice_recommendation: voiceRecommendation
             };
