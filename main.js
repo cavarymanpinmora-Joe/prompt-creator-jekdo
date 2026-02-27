@@ -974,17 +974,19 @@ async function generatePackagingFromStory() {
     document.body.appendChild(popup);
 
     try {
+        // Set structured mode BEFORE generating so correct prompt branch is used
+        state.packagingMode = 'structured';
+        els.packagingModeBtns.forEach(b => b.classList.remove('active'));
+        const structuredBtn = document.querySelector('.packaging-mode-btn[data-mode="structured"]');
+        if (structuredBtn) structuredBtn.classList.add('active');
+
         await generatePackaging();
 
         // Auto-switch to Packaging tab
         const pkgTabBtn = document.querySelector('.tab-btn[data-tab="tabPackaging"]');
         if (pkgTabBtn) pkgTabBtn.click();
 
-        // Ensure structured mode view
-        state.packagingMode = 'structured';
-        els.packagingModeBtns.forEach(b => b.classList.remove('active'));
-        const structuredBtn = document.querySelector('.packaging-mode-btn[data-mode="structured"]');
-        if (structuredBtn) structuredBtn.classList.add('active');
+        // Apply UI after tab switch
         applyPackagingModeUI();
 
         showToast("✅ Packaging สร้างเสร็จเรียบร้อย!", "success");
