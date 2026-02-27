@@ -562,6 +562,11 @@ function setupStoryEvents() {
             els.storyLengthCustomGroup.style.display = 'none';
         }
     });
+
+    // Auto-sync: when user edits the story textarea, update state
+    els.resultStoryText.addEventListener('input', () => {
+        state.storyResultData = els.resultStoryText.value;
+    });
 }
 
 function setupPersonaEvents() {
@@ -890,21 +895,32 @@ function openStoryFullscreen() {
                 </button>
             </div>
             <div class="story-fullscreen-body">
-                <textarea class="story-fullscreen-textarea" readonly>${content}</textarea>
+                <textarea class="story-fullscreen-textarea" id="fullscreenTextarea">${content}</textarea>
             </div>
             <div class="story-fullscreen-footer">
-                <button class="btn-primary" onclick="navigator.clipboard.writeText(document.querySelector('.story-fullscreen-textarea').value);this.innerHTML='<i class=\'fa-solid fa-check\'></i> Copied!';setTimeout(()=>this.innerHTML='<i class=\'fa-regular fa-copy\'></i> Copy All',1500)">
+                <button class="btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('fullscreenTextarea').value);this.innerHTML='<i class=\'fa-solid fa-check\'></i> Copied!';setTimeout(()=>this.innerHTML='<i class=\'fa-regular fa-copy\'></i> Copy All',1500)">
                     <i class="fa-regular fa-copy"></i> Copy All
                 </button>
-                <button class="btn-secondary" onclick="document.getElementById('storyFullscreenModal').remove()">ปิด</button>
+                <button class="btn-secondary" onclick="syncFullscreenAndClose()"><i class="fa-solid fa-floppy-disk"></i> บันทึกและปิด</button>
             </div>
         </div>
     `;
     document.body.appendChild(modal);
-    // Close on overlay click
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+    modal.addEventListener('click', (e) => { if (e.target === modal) syncFullscreenAndClose(); });
 }
 window.openStoryFullscreen = openStoryFullscreen;
+
+function syncFullscreenAndClose() {
+    const fullscreenTA = document.getElementById('fullscreenTextarea');
+    if (fullscreenTA) {
+        els.resultStoryText.value = fullscreenTA.value;
+        state.storyResultData = fullscreenTA.value;
+    }
+    const modal = document.getElementById('storyFullscreenModal');
+    if (modal) modal.remove();
+    showToast("บันทึกการแก้ไขเรียบร้อย", "success");
+}
+window.syncFullscreenAndClose = syncFullscreenAndClose;
 
 // --- Story → Packaging Pipeline ---
 function showStoryPkgButton() {
