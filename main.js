@@ -301,6 +301,12 @@ const els = {
     packagingSnapshotBar: document.getElementById('packagingSnapshotBar'),
     packagingSnapshotTopic: document.getElementById('packagingSnapshotTopic'),
     packagingStaleWarning: document.getElementById('packagingStaleWarning'),
+    // Packaging Structured View Details
+    videoPackagingContent: document.getElementById('videoPackagingContent'),
+    thumbnailSystemContent: document.getElementById('thumbnailSystemContent'),
+    voiceRecommendationContent: document.getElementById('voiceRecommendationContent'),
+    shortScriptCard: document.getElementById('shortScriptCard'),
+    shortScriptContent: document.getElementById('shortScriptContent'),
     packagingPlaceholder: document.getElementById('packagingPlaceholder'),
     videoPackagingContent: document.getElementById('videoPackagingContent'),
     thumbnailSystemContent: document.getElementById('thumbnailSystemContent'),
@@ -1824,7 +1830,8 @@ Return ONLY valid JSON in this structure:
       "hashtags": []
     },
     "pinned_comment_options": [],
-    "shorts_hook_lines": []
+    "shorts_hook_lines": [],
+    "one_minute_short_script": ""
   },
   "voice_recommendation": {
     "voiceName": "",
@@ -1859,6 +1866,7 @@ Generate:
 - 5 thumbnail options
 - 3 pinned comment options
 - 5 shorts hook lines
+- 1 one_minute_short_script (Formatted nicely with Hook, Body, CTA. Paced for a 60-second read)
 - 1 voice_recommendation
 
 No explanation.
@@ -2108,6 +2116,15 @@ function renderPackagingOutput(data) {
     }
     els.videoPackagingContent.innerHTML = vpHtml;
 
+    // --- 1-Minute Short Script ---
+    if (vp.one_minute_short_script) {
+        els.shortScriptContent.textContent = vp.one_minute_short_script;
+        els.shortScriptCard.style.display = 'flex';
+        els.shortScriptCard.style.flexDirection = 'column';
+    } else {
+        els.shortScriptCard.style.display = 'none';
+    }
+
     // --- Thumbnail Image System ---
     const ts = data.thumbnail_image_system;
     let tsHtml = '';
@@ -2141,7 +2158,11 @@ function copyPackagingSection(section) {
     if (section === 'freeText') {
         text = state.packagingModel.raw_text || els.resultPackagingFreeText.value;
     } else if (section === 'videoPackaging') {
+        // Exclude the short script from the general video packaging copy if needed, or keep it.
+        // We'll keep it in the JSON stringify for now.
         text = JSON.stringify(state.packagingModel.video_packaging, null, 2);
+    } else if (section === 'shortScript') {
+        text = state.packagingModel.video_packaging?.one_minute_short_script || '';
     } else if (section === 'thumbnailSystem') {
         // Leonardo-ready plain text format
         const ts = state.packagingModel.thumbnail_image_system;
