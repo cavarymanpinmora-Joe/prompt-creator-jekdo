@@ -1841,12 +1841,18 @@ Return ONLY valid JSON in this structure:
     "one_minute_short_script": ""
   },
   "voice_recommendation": {
-    "voiceName": "",
-    "stability": 0.0,
-    "clarity": 0.0,
-    "style_exaggeration": 0.0,
-    "speaker_boost": false,
-    "tone_direction": ""
+    "elevenlabs": {
+      "voiceName": "",
+      "stability": 0.0,
+      "clarity": 0.0,
+      "style_exaggeration": 0.0,
+      "speaker_boost": false,
+      "tone_direction": ""
+    },
+    "gemini_tts": {
+      "voiceName": "",
+      "tone_direction": ""
+    }
   }
 }
 
@@ -1861,12 +1867,14 @@ Thumbnail rules:
   }
 
 Voice rules:
-- voiceName: suggest an ElevenLabs voice name that fits the content tone
-- stability: 0.0–1.0 (higher = more stable/consistent)
-- clarity: 0.0–1.0 (higher = cleaner audio)
-- style_exaggeration: 0.0–1.0 (higher = more dramatic)
-- speaker_boost: true or false
-- tone_direction: short description of the recommended speaking style
+- elevenlabs.voiceName: suggest an ElevenLabs voice name that fits the content tone
+- elevenlabs.stability: 0.0–1.0 (higher = more stable/consistent)
+- elevenlabs.clarity: 0.0–1.0 (higher = cleaner audio)
+- elevenlabs.style_exaggeration: 0.0–1.0 (higher = more dramatic)
+- elevenlabs.speaker_boost: true or false
+- elevenlabs.tone_direction: short description of the recommended speaking style
+- gemini_tts.voiceName: suggest a Gemini TTS voice name (e.g. Journey, Aoede, Puck, Charon, Kore, Fenrir)
+- gemini_tts.tone_direction: short description of the recommended speaking style
 
 Generate:
 - 5 title options (พยายามดึงจุด Pain Point และ Punchline จากเนื้อหามาตั้งชื่อให้ดึงดูดที่สุด)
@@ -1946,7 +1954,7 @@ async function generatePackaging() {
 
         // Include voiceStyleDNA guidance if available
         const voiceGuidance = (persona.voiceStyleDNA && persona.voiceStyleDNA.trim())
-            ? `\n\nVoice Style DNA (ElevenLabs guidance for voice_recommendation):\n${persona.voiceStyleDNA.trim()}`
+            ? `\n\nVoice Style DNA (guidance for voice_recommendation):\n${persona.voiceStyleDNA.trim()}`
             : '';
 
         // Build content block based on mode
@@ -2146,12 +2154,23 @@ function renderPackagingOutput(data) {
     const vr = data.voice_recommendation;
     let vrHtml = '';
     if (vr) {
-        if (vr.voiceName) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-user-tie"></i> Recommended Voice</div><div class="pkg-value">${vr.voiceName}</div></div>`;
-        if (vr.stability !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Stability</div><div class="pkg-value">${vr.stability}</div></div>`;
-        if (vr.clarity !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Clarity</div><div class="pkg-value">${vr.clarity}</div></div>`;
-        if (vr.style_exaggeration !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Style Exaggeration</div><div class="pkg-value">${vr.style_exaggeration}</div></div>`;
-        if (vr.speaker_boost !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-bolt"></i> Speaker Boost</div><div class="pkg-value">${vr.speaker_boost ? 'On' : 'Off'}</div></div>`;
-        if (vr.tone_direction) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-comment-dots"></i> Tone Direction</div><div class="pkg-value">${vr.tone_direction}</div></div>`;
+        // ElevenLabs Section
+        if (vr.elevenlabs) {
+            vrHtml += `<div class="pkg-sub" style="margin-top: 10px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.1);"><strong><i class="fa-solid fa-microphone-lines"></i> ElevenLabs</strong></div>`;
+            if (vr.elevenlabs.voiceName) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-user-tie"></i> Recommended Voice</div><div class="pkg-value">${vr.elevenlabs.voiceName}</div></div>`;
+            if (vr.elevenlabs.stability !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Stability</div><div class="pkg-value">${vr.elevenlabs.stability}</div></div>`;
+            if (vr.elevenlabs.clarity !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Clarity</div><div class="pkg-value">${vr.elevenlabs.clarity}</div></div>`;
+            if (vr.elevenlabs.style_exaggeration !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Style Exaggeration</div><div class="pkg-value">${vr.elevenlabs.style_exaggeration}</div></div>`;
+            if (vr.elevenlabs.speaker_boost !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-bolt"></i> Speaker Boost</div><div class="pkg-value">${vr.elevenlabs.speaker_boost ? 'On' : 'Off'}</div></div>`;
+            if (vr.elevenlabs.tone_direction) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-comment-dots"></i> Tone Direction</div><div class="pkg-value">${vr.elevenlabs.tone_direction}</div></div>`;
+        }
+
+        // Gemini TTS Section
+        if (vr.gemini_tts) {
+            vrHtml += `<div class="pkg-sub" style="margin-top: 15px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.1);"><strong><i class="fa-solid fa-wand-magic-sparkles"></i> Gemini TTS</strong></div>`;
+            if (vr.gemini_tts.voiceName) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-user-astronaut"></i> Recommended Voice</div><div class="pkg-value">${vr.gemini_tts.voiceName}</div></div>`;
+            if (vr.gemini_tts.tone_direction) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-comment-dots"></i> Tone Direction</div><div class="pkg-value">${vr.gemini_tts.tone_direction}</div></div>`;
+        }
     } else {
         vrHtml = `<div class="pkg-field"><div class="pkg-value" style="opacity:0.5;">No voice recommendation generated.</div></div>`;
     }
@@ -2181,12 +2200,24 @@ function copyPackagingSection(section) {
         const vr = state.packagingModel.voice_recommendation;
         if (!vr) return showToast("ไม่มี Voice Recommendation", "error");
         const lines = [];
-        if (vr.voiceName) lines.push('Recommended Voice: ' + vr.voiceName);
-        if (vr.stability !== undefined) lines.push('Stability: ' + vr.stability);
-        if (vr.clarity !== undefined) lines.push('Clarity: ' + vr.clarity);
-        if (vr.style_exaggeration !== undefined) lines.push('Style Exaggeration: ' + vr.style_exaggeration);
-        if (vr.speaker_boost !== undefined) lines.push('Speaker Boost: ' + (vr.speaker_boost ? 'on' : 'off'));
-        if (vr.tone_direction) lines.push('Tone Direction: ' + vr.tone_direction);
+
+        if (vr.elevenlabs) {
+            lines.push('--- ElevenLabs ---');
+            if (vr.elevenlabs.voiceName) lines.push('Recommended Voice: ' + vr.elevenlabs.voiceName);
+            if (vr.elevenlabs.stability !== undefined) lines.push('Stability: ' + vr.elevenlabs.stability);
+            if (vr.elevenlabs.clarity !== undefined) lines.push('Clarity: ' + vr.elevenlabs.clarity);
+            if (vr.elevenlabs.style_exaggeration !== undefined) lines.push('Style Exaggeration: ' + vr.elevenlabs.style_exaggeration);
+            if (vr.elevenlabs.speaker_boost !== undefined) lines.push('Speaker Boost: ' + (vr.elevenlabs.speaker_boost ? 'on' : 'off'));
+            if (vr.elevenlabs.tone_direction) lines.push('Tone Direction: ' + vr.elevenlabs.tone_direction);
+        }
+
+        if (vr.gemini_tts) {
+            if (lines.length > 0) lines.push('');
+            lines.push('--- Gemini TTS ---');
+            if (vr.gemini_tts.voiceName) lines.push('Recommended Voice: ' + vr.gemini_tts.voiceName);
+            if (vr.gemini_tts.tone_direction) lines.push('Tone Direction: ' + vr.gemini_tts.tone_direction);
+        }
+
         text = lines.join('\n');
     }
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
