@@ -781,6 +781,8 @@ ${userInput}
 
 [OUTPUT FORMAT]
 ตอบเป็น JSON array เท่านั้น ห้ามมีข้อความอื่นใดนอก JSON
+**สำคัญมาก: ข้อความทั้งหมดใน JSON (title, description, hook) ต้องเขียนเป็นภาษาไทย (THAI LANGUAGE) เท่านั้น**
+
 แต่ละ item ใน array ต้องมี:
 - "title": ชื่อหัวข้อสั้นๆ
 - "description": คำอธิบายสั้นๆ ว่าหัวข้อนี้น่าสนใจยังไง
