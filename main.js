@@ -1433,7 +1433,12 @@ ${lengthInstruction}
   "closing_section": { "final_statement": "", "cta": "" }
 }
 
-กรุณาเติมข้อมูลใน schema ให้ครบถ้วนและสมบูรณ์ตามหัวข้อและบทบาทที่กำหนด`;
+}
+
+กฎสำคัญ:
+- "pain_trigger" ใน hook_section ต้องเขียนระบุ "ปัญหาหรือจุดเจ็บปวด (Pain Point)" ของกลุ่มเป้าหมายให้ชัดเจนและขยี้ให้สุด
+- ใน "main_content" หรือ "closing_section" ต้องมีบรรทัดที่เป็น "Punchline" (หมัดฮุก/บทสรุปที่กระแทกใจ/ทางแก้ปัญหาที่ว้าว) อย่างชัดเจนเพื่อให้ทีม Packaging เอาไปทำเป็นพาดหัวคลิปได้
+- กรุณาเติมข้อมูลใน schema ให้ครบถ้วนและสมบูรณ์ตามหัวข้อและบทบาทที่กำหนด`;
 
             const textOutput_raw2 = await callAI(prompt);
             let textOutput = textOutput_raw2;
@@ -1862,10 +1867,10 @@ Voice rules:
 - tone_direction: short description of the recommended speaking style
 
 Generate:
-- 5 title options
+- 5 title options (พยายามดึงจุด Pain Point และ Punchline จากเนื้อหามาตั้งชื่อให้ดึงดูดที่สุด)
 - 5 thumbnail options
 - 3 pinned comment options
-- 5 shorts hook lines
+- 5 shorts hook lines (เน้นขยี้ Pain Point ให้คนหยุดดู)
 - 1 one_minute_short_script (Formatted nicely with Hook, Body, CTA. Paced for a 60-second read)
 - 1 voice_recommendation
 
