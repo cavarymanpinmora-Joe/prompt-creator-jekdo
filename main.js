@@ -1842,10 +1842,12 @@ Return ONLY valid JSON in this structure:
   },
   "voice_recommendation": {
     "elevenlabs": {
+      "model": "",
       "voiceName": "",
       "stability": 0.0,
       "clarity": 0.0,
       "style_exaggeration": 0.0,
+      "speed": 1.0,
       "speaker_boost": false,
       "tone_direction": ""
     },
@@ -1867,21 +1869,23 @@ Thumbnail rules:
   }
 
 Voice rules:
-- elevenlabs.voiceName: suggest an ElevenLabs voice name that fits the content tone
+- elevenlabs.model: suggest the best ElevenLabs model (e.g. "Eleven v3" for highly expressive/conversational/Thai, "Eleven Multilingual v2" for rich voiceovers, or "Eleven Flash v2.5" for low latency).
+- elevenlabs.voiceName: suggest an ElevenLabs voice name. **CRITICAL:** You MUST strongly analyze the actual Story content's specific mood, topic, and narrative style to suggest an appropriate voice, rather than just rigidly following the Strategy. The voice must fit the specific vibe of the story.
 - elevenlabs.stability: 0.0–1.0 (higher = more stable/consistent)
 - elevenlabs.clarity: 0.0–1.0 (higher = cleaner audio)
 - elevenlabs.style_exaggeration: 0.0–1.0 (higher = more dramatic)
+- elevenlabs.speed: 0.5–2.0 (decimal, 1.0 is default/normal speed)
 - elevenlabs.speaker_boost: true or false
-- elevenlabs.tone_direction: short description of the recommended speaking style
-- gemini_tts.voiceName: suggest a Gemini TTS voice name (e.g. Journey, Aoede, Puck, Charon, Kore, Fenrir)
-- gemini_tts.tone_direction: short description of the recommended speaking style
+- elevenlabs.tone_direction: short description of the recommended speaking style (must be tailored to the story's actual content and vibe)
+- gemini_tts.voiceName: suggest a Gemini TTS voice name (e.g. Journey, Aoede, Puck, Charon, Kore, Fenrir) base on the story's actual vibe.
+- gemini_tts.tone_direction: short description of the recommended speaking style (must be tailored to the story's actual content and vibe)
 
 Generate:
 - 5 title options (พยายามดึงจุด Pain Point และ Punchline จากเนื้อหามาตั้งชื่อให้ดึงดูดที่สุด)
 - 5 thumbnail options
 - 3 pinned comment options
 - 5 shorts hook lines (เน้นขยี้ Pain Point ให้คนหยุดดู)
-- 1 one_minute_short_script (Formatted nicely with Hook, Body, CTA. Paced for a 60-second read)
+- 1 one_minute_short_script (Must be raw spoken dialogue. MUST use frequent line breaks/paragraphs for dramatic pauses to optimize for TTS engines like ElevenLabs. Use ellipses '...' sparingly only for mid-sentence dramatic pauses. Do NOT write as a single continuous paragraph. No speaker labels or visual text)
 - 1 voice_recommendation
 
 No explanation.
@@ -2154,22 +2158,23 @@ function renderPackagingOutput(data) {
     const vr = data.voice_recommendation;
     let vrHtml = '';
     if (vr) {
-        // ElevenLabs Section
-        if (vr.elevenlabs) {
-            vrHtml += `<div class="pkg-sub" style="margin-top: 10px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.1);"><strong><i class="fa-solid fa-microphone-lines"></i> ElevenLabs</strong></div>`;
-            if (vr.elevenlabs.voiceName) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-user-tie"></i> Recommended Voice</div><div class="pkg-value">${vr.elevenlabs.voiceName}</div></div>`;
-            if (vr.elevenlabs.stability !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Stability</div><div class="pkg-value">${vr.elevenlabs.stability}</div></div>`;
-            if (vr.elevenlabs.clarity !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Clarity</div><div class="pkg-value">${vr.elevenlabs.clarity}</div></div>`;
-            if (vr.elevenlabs.style_exaggeration !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Style Exaggeration</div><div class="pkg-value">${vr.elevenlabs.style_exaggeration}</div></div>`;
-            if (vr.elevenlabs.speaker_boost !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-bolt"></i> Speaker Boost</div><div class="pkg-value">${vr.elevenlabs.speaker_boost ? 'On' : 'Off'}</div></div>`;
-            if (vr.elevenlabs.tone_direction) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-comment-dots"></i> Tone Direction</div><div class="pkg-value">${vr.elevenlabs.tone_direction}</div></div>`;
-        }
-
         // Gemini TTS Section
         if (vr.gemini_tts) {
             vrHtml += `<div class="pkg-sub" style="margin-top: 15px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.1);"><strong><i class="fa-solid fa-wand-magic-sparkles"></i> Gemini TTS</strong></div>`;
             if (vr.gemini_tts.voiceName) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-user-astronaut"></i> Recommended Voice</div><div class="pkg-value">${vr.gemini_tts.voiceName}</div></div>`;
             if (vr.gemini_tts.tone_direction) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-comment-dots"></i> Tone Direction</div><div class="pkg-value">${vr.gemini_tts.tone_direction}</div></div>`;
+        }
+
+        // ElevenLabs Section
+        if (vr.elevenlabs) {
+            vrHtml += `<div class="pkg-sub" style="margin-top: 10px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.1);"><strong><i class="fa-solid fa-microphone-lines"></i> ElevenLabs</strong></div>`;
+            if (vr.elevenlabs.voiceName) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-user-tie"></i> Recommended Voice</div><div class="pkg-value">${vr.elevenlabs.voiceName}</div></div>`;
+            if (vr.elevenlabs.stability !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Stability</div><div class="pkg-value">${Math.round(vr.elevenlabs.stability * 100)}%</div></div>`;
+            if (vr.elevenlabs.clarity !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Similarity</div><div class="pkg-value">${Math.round(vr.elevenlabs.clarity * 100)}%</div></div>`;
+            if (vr.elevenlabs.style_exaggeration !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-sliders"></i> Style Exaggeration</div><div class="pkg-value">${Math.round(vr.elevenlabs.style_exaggeration * 100)}%</div></div>`;
+            if (vr.elevenlabs.speed !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-gauge"></i> Speed</div><div class="pkg-value">${vr.elevenlabs.speed.toFixed(2)}</div></div>`;
+            if (vr.elevenlabs.speaker_boost !== undefined) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-bolt"></i> Speaker Boost</div><div class="pkg-value">${vr.elevenlabs.speaker_boost ? 'On' : 'Off'}</div></div>`;
+            if (vr.elevenlabs.tone_direction) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-comment-dots"></i> Tone Direction</div><div class="pkg-value">${vr.elevenlabs.tone_direction}</div></div>`;
         }
     } else {
         vrHtml = `<div class="pkg-field"><div class="pkg-value" style="opacity:0.5;">No voice recommendation generated.</div></div>`;
@@ -2184,9 +2189,48 @@ function copyPackagingSection(section) {
     if (section === 'freeText') {
         text = state.packagingModel.raw_text || els.resultPackagingFreeText.value;
     } else if (section === 'videoPackaging') {
-        // Exclude the short script from the general video packaging copy if needed, or keep it.
-        // We'll keep it in the JSON stringify for now.
-        text = JSON.stringify(state.packagingModel.video_packaging, null, 2);
+        const vp = state.packagingModel.video_packaging;
+        let pText = "";
+
+        if (vp.title_options && vp.title_options.length) {
+            pText += "--- TITLE OPTIONS ---\n";
+            vp.title_options.forEach((t, i) => pText += `${i + 1}. ${t}\n`);
+            pText += "\n";
+        }
+        if (vp.best_title_recommendation) {
+            pText += `--- BEST TITLE ---\n${vp.best_title_recommendation}\n\n`;
+        }
+        if (vp.thumbnail_text_options && vp.thumbnail_text_options.length) {
+            pText += "--- THUMBNAIL TEXT ---\n";
+            vp.thumbnail_text_options.forEach((t, i) => {
+                pText += `Option ${i + 1}:\n`;
+                if (t.line_1) pText += `${t.line_1}\n`;
+                if (t.line_2) pText += `${t.line_2}\n`;
+                if (t.line_3) pText += `${t.line_3}\n`;
+                pText += "\n";
+            });
+        }
+        if (vp.description) {
+            pText += "--- DESCRIPTION ---\n";
+            if (vp.description.hook_paragraph) pText += `${vp.description.hook_paragraph}\n\n`;
+            if (vp.description.value_summary) pText += `${vp.description.value_summary}\n\n`;
+            if (vp.description.engagement_prompt) pText += `${vp.description.engagement_prompt}\n\n`;
+            if (vp.description.hashtags && vp.description.hashtags.length) {
+                pText += `${vp.description.hashtags.join(' ')}\n\n`;
+            }
+        }
+        if (vp.pinned_comment_options && vp.pinned_comment_options.length) {
+            pText += "--- PINNED COMMENTS ---\n";
+            vp.pinned_comment_options.forEach((t, i) => pText += `${i + 1}. ${t}\n`);
+            pText += "\n";
+        }
+        if (vp.shorts_hook_lines && vp.shorts_hook_lines.length) {
+            pText += "--- SHORTS HOOK LINES ---\n";
+            vp.shorts_hook_lines.forEach((t, i) => pText += `${i + 1}. ${t}\n`);
+            pText += "\n";
+        }
+
+        text = pText.trim();
     } else if (section === 'shortScript') {
         text = state.packagingModel.video_packaging?.one_minute_short_script || '';
     } else if (section === 'thumbnailSystem') {
@@ -2201,21 +2245,22 @@ function copyPackagingSection(section) {
         if (!vr) return showToast("ไม่มี Voice Recommendation", "error");
         const lines = [];
 
-        if (vr.elevenlabs) {
-            lines.push('--- ElevenLabs ---');
-            if (vr.elevenlabs.voiceName) lines.push('Recommended Voice: ' + vr.elevenlabs.voiceName);
-            if (vr.elevenlabs.stability !== undefined) lines.push('Stability: ' + vr.elevenlabs.stability);
-            if (vr.elevenlabs.clarity !== undefined) lines.push('Clarity: ' + vr.elevenlabs.clarity);
-            if (vr.elevenlabs.style_exaggeration !== undefined) lines.push('Style Exaggeration: ' + vr.elevenlabs.style_exaggeration);
-            if (vr.elevenlabs.speaker_boost !== undefined) lines.push('Speaker Boost: ' + (vr.elevenlabs.speaker_boost ? 'on' : 'off'));
-            if (vr.elevenlabs.tone_direction) lines.push('Tone Direction: ' + vr.elevenlabs.tone_direction);
-        }
-
         if (vr.gemini_tts) {
-            if (lines.length > 0) lines.push('');
             lines.push('--- Gemini TTS ---');
             if (vr.gemini_tts.voiceName) lines.push('Recommended Voice: ' + vr.gemini_tts.voiceName);
             if (vr.gemini_tts.tone_direction) lines.push('Tone Direction: ' + vr.gemini_tts.tone_direction);
+            lines.push(''); // blank line
+        }
+
+        if (vr.elevenlabs) {
+            lines.push('--- ElevenLabs ---');
+            if (vr.elevenlabs.voiceName) lines.push('Recommended Voice: ' + vr.elevenlabs.voiceName);
+            if (vr.elevenlabs.stability !== undefined) lines.push('Stability: ' + Math.round(vr.elevenlabs.stability * 100) + '%');
+            if (vr.elevenlabs.clarity !== undefined) lines.push('Similarity: ' + Math.round(vr.elevenlabs.clarity * 100) + '%');
+            if (vr.elevenlabs.style_exaggeration !== undefined) lines.push('Style Exaggeration: ' + Math.round(vr.elevenlabs.style_exaggeration * 100) + '%');
+            if (vr.elevenlabs.speed !== undefined) lines.push('Speed: ' + vr.elevenlabs.speed.toFixed(2));
+            if (vr.elevenlabs.speaker_boost !== undefined) lines.push('Speaker Boost: ' + (vr.elevenlabs.speaker_boost ? 'on' : 'off'));
+            if (vr.elevenlabs.tone_direction) lines.push('Tone Direction: ' + vr.elevenlabs.tone_direction);
         }
 
         text = lines.join('\n');
