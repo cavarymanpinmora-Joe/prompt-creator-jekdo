@@ -184,7 +184,7 @@ let state = {
     // Provider settings
     aiProvider: localStorage.getItem("ai_provider") || "gemini",
     apiKey: localStorage.getItem("gemini_api_key") || "",
-    modelName: localStorage.getItem("gemini_model") || "gemini-2.5-flash",
+    modelName: localStorage.getItem("gemini_model") || "gemini-3.0-flash",
     openaiApiKey: localStorage.getItem("openai_api_key") || "",
     openaiModel: localStorage.getItem("openai_model") || "gpt-4o-mini",
     productImage: null,
