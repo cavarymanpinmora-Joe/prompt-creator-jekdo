@@ -307,6 +307,7 @@ const els = {
     voiceRecommendationContent: document.getElementById('voiceRecommendationContent'),
     shortScriptCard: document.getElementById('shortScriptCard'),
     shortScriptContent: document.getElementById('shortScriptContent'),
+    regenerateShortScriptBtn: document.getElementById('regenerateShortScriptBtn'),
     packagingPlaceholder: document.getElementById('packagingPlaceholder'),
     videoPackagingContent: document.getElementById('videoPackagingContent'),
     thumbnailSystemContent: document.getElementById('thumbnailSystemContent'),
@@ -388,6 +389,7 @@ function init() {
 
     // Global copy functions for inline onclick in HTML
     window.copyPackagingSection = copyPackagingSection;
+    window.regenerateShortScript = regenerateShortScript;
     window.closePkgPersonaModal = closePkgPersonaModal;
 
     // AI Assistant Init
@@ -1373,7 +1375,8 @@ async function generateStoryPrompts(topicOverride) {
             '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
             '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
             '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
-            '16-20': { min: 8000, max: 10000, label: '16-20 นาที' }
+            '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
+            '20-30': { min: 10000, max: 15000, label: '20-30 นาที' }
         };
 
         let lengthInstruction;
@@ -1838,7 +1841,9 @@ Return ONLY valid JSON in this structure:
     },
     "pinned_comment_options": [],
     "shorts_hook_lines": [],
-    "one_minute_short_script": ""
+    "one_minute_short_script": "",
+    "native_ai_image_prompt": "",
+    "visual_storyboard_guide": []
   },
   "voice_recommendation": {
     "elevenlabs": {
@@ -1879,6 +1884,15 @@ Voice rules:
 - elevenlabs.tone_direction: short description of the recommended speaking style (must be tailored to the story's actual content and vibe)
 - gemini_tts.voiceName: suggest a Gemini TTS voice name (e.g. Journey, Aoede, Puck, Charon, Kore, Fenrir) base on the story's actual vibe.
 - gemini_tts.tone_direction: short description of the recommended speaking style (must be tailored to the story's actual content and vibe)
+
+Storyboard rules:
+- Format "visual_storyboard_guide" as an array of objects
+- Each object must contain:
+  {
+    "content_section": "...",
+    "cue": "...",
+    "ai_image_prompt": "..."
+  }
 
 Generate:
 - 5 title options (พยายามดึงจุด Pain Point และ Punchline จากเนื้อหามาตั้งชื่อให้ดึงดูดที่สุด)
@@ -2144,13 +2158,22 @@ function renderPackagingOutput(data) {
         els.shortScriptCard.style.display = 'none';
     }
 
-    // --- Thumbnail Image System ---
-    const ts = data.thumbnail_image_system;
+    // --- Thumbnail Image & Storyboard System ---
     let tsHtml = '';
-    tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-cog"></i> Engine</div><div class="pkg-value">${ts.engine}</div></div>`;
-    tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Image Prompt</div><div class="pkg-value pkg-mono">${ts.image_prompt}</div></div>`;
-    if (ts.negative_prompt && ts.negative_prompt.trim()) {
-        tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-ban"></i> Negative Prompt</div><div class="pkg-value pkg-mono">${ts.negative_prompt}</div></div>`;
+    if (vp.native_ai_image_prompt) {
+        tsHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Native AI Image Prompt</div><div class="pkg-value pkg-mono">${vp.native_ai_image_prompt}</div></div>`;
+    }
+
+    if (vp.visual_storyboard_guide && vp.visual_storyboard_guide.length > 0) {
+        tsHtml += `<div class="pkg-field" style="margin-top: 15px;"><div class="pkg-label"><i class="fa-solid fa-clapperboard"></i> Visual Storyboard (B-Roll)</div>`;
+        vp.visual_storyboard_guide.forEach((scene, i) => {
+            tsHtml += `<div class="pkg-sub" style="margin-bottom:10px; padding:10px; background: rgba(0,0,0,0.2); border-left: 3px solid #f39c12;">
+                <strong>Scene ${i + 1}:</strong> ${scene.content_section || ''}<br>
+                <strong><i class="fa-solid fa-bullseye" style="color:#e74c3c;"></i> Cue:</strong> ${scene.cue || ''}<br>
+                <strong><i class="fa-solid fa-image" style="color:#3498db;"></i> Prompt:</strong> <span class="pkg-mono">${scene.ai_image_prompt || ''}</span>
+            </div>`;
+        });
+        tsHtml += `</div>`;
     }
     els.thumbnailSystemContent.innerHTML = tsHtml;
 
@@ -2234,12 +2257,19 @@ function copyPackagingSection(section) {
     } else if (section === 'shortScript') {
         text = state.packagingModel.video_packaging?.one_minute_short_script || '';
     } else if (section === 'thumbnailSystem') {
-        // Leonardo-ready plain text format
-        const ts = state.packagingModel.thumbnail_image_system;
-        text = ts.image_prompt;
-        if (ts.negative_prompt && ts.negative_prompt.trim()) {
-            text += '\n\nNegative prompt: ' + ts.negative_prompt;
+        const vp = state.packagingModel.video_packaging;
+        if (vp.native_ai_image_prompt) {
+            text += `--- NATIVE AI IMAGE PROMPT ---\n${vp.native_ai_image_prompt}\n\n`;
         }
+        if (vp.visual_storyboard_guide && vp.visual_storyboard_guide.length > 0) {
+            text += `--- VISUAL STORYBOARD (B-ROLL) ---\n`;
+            vp.visual_storyboard_guide.forEach((scene, i) => {
+                text += `Scene ${i + 1}: ${scene.content_section || ''}\n`;
+                text += `Cue: ${scene.cue || ''}\n`;
+                text += `Prompt: ${scene.ai_image_prompt || ''}\n\n`;
+            });
+        }
+        text = text.trim();
     } else if (section === 'voiceSettings') {
         const vr = state.packagingModel.voice_recommendation;
         if (!vr) return showToast("ไม่มี Voice Recommendation", "error");
@@ -2423,6 +2453,64 @@ function savePkgPersona() {
 
 // Close modal on outside click
 window.addEventListener('click', (e) => { if (e.target === els.pkgPersonaModal) closePkgPersonaModal(); });
+
+async function regenerateShortScript() {
+    if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
+
+    // Dual-mode validation (same as packaging)
+    if (state.storyMode === 'creator') {
+        if (!state.storyResultData || !state.storyResultData.trim()) return showToast("กรุณา Generate Story ก่อน", "error");
+    } else {
+        if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน", "error");
+    }
+
+    const persona = state.packagingPersonas[state.selectedPkgPersonaIndex];
+    if (!persona) return showToast("กรุณาเลือก Packaging Persona ก่อน", "error");
+
+    const contentBlock = (state.storyMode === 'creator')
+        ? state.packagingInputSnapshot
+        : JSON.stringify(state.packagingInputSnapshot, null, 2);
+
+    // Set UI loading state
+    els.regenerateShortScriptBtn.disabled = true;
+    els.regenerateShortScriptBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังเขียนสคริปต์ใหม่...';
+
+    try {
+        const prompt = `[ROLE]
+${persona.rolePrompt}
+
+[INPUT STORY / CONTENT]
+${contentBlock}
+
+[TASK]
+Based on the provided input story, rewrite ONLY the 1-Minute Short Script.
+Do NOT output anything else. Do NOT include JSON formatting. Do NOT include Markdown code blocks. Just return the raw text of the 1-Minute Short Script following the rules established in your persona.
+- Make it 120-150 words.
+- Use line breaks (Enter) for pacing.
+- Use ellipses (...) for dramatic effect.
+- Include a strong Hook and a clear Call to Action at the end calling out the channel name.
+- STRICT RULE: Do NOT use parentheses () or any other instructional text. Only the spoken words.
+`;
+
+        const responseText = await callAI(prompt);
+        let finalScript = responseText.replace(/```(.*?)\n/g, '').replace(/```/g, '').trim();
+
+        els.shortScriptContent.textContent = finalScript;
+
+        // Update model to save changes seamlessly
+        if (state.packagingModel && state.packagingModel.video_packaging) {
+            state.packagingModel.video_packaging.one_minute_short_script = finalScript;
+        }
+
+        showToast("สร้างสคริปต์สั้นใหม่สำเร็จ!", "success");
+
+    } catch (e) {
+        showToast("เกิดข้อผิดพลาด: " + e.message, "error");
+    } finally {
+        els.regenerateShortScriptBtn.disabled = false;
+        els.regenerateShortScriptBtn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> REGENERATE';
+    }
+}
 
 // ===============================================
 // --- AI Assistant Logic ---

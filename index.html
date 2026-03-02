@@ -319,6 +319,7 @@
                                 <option value="10-13">10-13 นาที (เหมาะกับ Podcast กลาง)</option>
                                 <option value="13-16">13-16 นาที (เหมาะกับ Podcast ยาว)</option>
                                 <option value="16-20">16-20 นาที (เหมาะกับ Podcast พิเศษ / Deep Dive)</option>
+                                <option value="20-30">20-30 นาที (เหมาะกับ Podcast เจาะลึกระดับปรมาจารย์)</option>
                                 <option value="custom">กำหนดเอง (Custom)</option>
                             </select>
                         </div>
@@ -550,20 +551,26 @@
                                     <i class="fa-solid fa-file-video" style="color: #ef4444;"></i>
                                     <h3>1-Minute Short Script</h3>
                                 </div>
-                                <button class="copy-btn-large" onclick="copyPackagingSection('shortScript')"><i
-                                        class="fa-regular fa-copy"></i> COPY SCRIPT</button>
+                                <div style="display: flex; gap: 10px;">
+                                    <button id="regenerateShortScriptBtn" class="copy-btn-large"
+                                        style="background: var(--warning);" onclick="regenerateShortScript()">
+                                        <i class="fa-solid fa-rotate-right"></i> REGENERATE
+                                    </button>
+                                    <button class="copy-btn-large" onclick="copyPackagingSection('shortScript')"><i
+                                            class="fa-regular fa-copy"></i> COPY SCRIPT</button>
+                                </div>
                             </div>
                             <div id="shortScriptContent" class="packaging-fields story-editable-output"
                                 style="white-space: pre-wrap; margin-top: 10px; font-size: 0.95rem;"></div>
                         </div>
 
-                        <!-- Thumbnail Image System -->
+                        <!-- Visual Storyboard & Thumbnail -->
                         <div class="result-card glass-panel packaging-output-card">
                             <div class="card-header-compact"
                                 style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
                                 <div class="header-title">
-                                    <i class="fa-solid fa-image" style="color: #f59e0b;"></i>
-                                    <h3>Thumbnail Image System (Leonardo)</h3>
+                                    <i class="fa-solid fa-camera-retro" style="color: #f59e0b;"></i>
+                                    <h3>Visual Storyboard & Thumbnail</h3>
                                 </div>
                                 <button class="copy-btn-large" onclick="copyPackagingSection('thumbnailSystem')"><i
                                         class="fa-regular fa-copy"></i> COPY ALL</button>
@@ -868,7 +875,8 @@
                         </div>
                         <div class="form-group" style="margin-bottom:0;">
                             <label for="pkgPersonaVoiceDNA" style="font-size:0.85rem;"><i
-                                    class="fa-solid fa-microphone"></i> Voice Style DNA (ElevenLabs / Gemini TTS)</label>
+                                    class="fa-solid fa-microphone"></i> Voice Style DNA (ElevenLabs / Gemini
+                                TTS)</label>
                             <input type="text" id="pkgPersonaVoiceDNA" class="url-input"
                                 placeholder="e.g. Deep, authoritative, persuasive...">
                         </div>
