@@ -202,7 +202,7 @@ let state = {
     packagingModel: null,
     storyVersion: 0,
     packagingSnapshotVersion: -1,
-    packagingMode: 'freetext',
+    packagingSourceMode: 'from_story',
     // Packaging Persona state
     packagingPersonas: JSON.parse(localStorage.getItem("gemini_packaging_personas") || "[]"),
     selectedPkgPersonaIndex: 0,
@@ -392,12 +392,13 @@ function init() {
     window.copyPackagingSection = copyPackagingSection;
     window.regenerateShortScript = regenerateShortScript;
     window.closePkgPersonaModal = closePkgPersonaModal;
+    window.copyAssistantResult = copyAssistantResult;
+    window.copyStoryFullscreen = copyStoryFullscreen;
 
     // AI Assistant Init
     setupAstPersonaEvents();
     initAstPersonas();
     els.generateAstBtn.addEventListener('click', generateAssistant);
-    window.copyAssistantResult = copyAssistantResult;
     window.closeAstPersonaModal = closeAstPersonaModal;
     // Regenerate Ideas button
     if (els.regenerateIdeasBtn) {
@@ -910,7 +911,7 @@ function openStoryFullscreen() {
                 <textarea class="story-fullscreen-textarea" id="fullscreenTextarea">${content}</textarea>
             </div>
             <div class="story-fullscreen-footer">
-                <button class="btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('fullscreenTextarea').value);this.innerHTML='<i class=\'fa-solid fa-check\'></i> Copied!';setTimeout(()=>this.innerHTML='<i class=\'fa-regular fa-copy\'></i> Copy All',1500)">
+                <button class="btn-primary" id="fullscreenCopyBtn" onclick="copyStoryFullscreen()">
                     <i class="fa-regular fa-copy"></i> Copy All
                 </button>
                 <button class="btn-secondary" onclick="syncFullscreenAndClose()"><i class="fa-solid fa-floppy-disk"></i> บันทึกและปิด</button>
@@ -986,11 +987,14 @@ async function generatePackagingFromStory() {
     document.body.appendChild(popup);
 
     try {
-        // Set structured mode BEFORE generating so correct prompt branch is used
-        state.packagingMode = 'structured';
+        // Sync toggle button state to "from_story"
+        state.packagingSourceMode = 'from_story';
         els.packagingModeBtns.forEach(b => b.classList.remove('active'));
-        const structuredBtn = document.querySelector('.packaging-mode-btn[data-mode="structured"]');
-        if (structuredBtn) structuredBtn.classList.add('active');
+        const fromStoryBtn = document.querySelector('.packaging-mode-btn[data-mode="from_story"]');
+        if (fromStoryBtn) fromStoryBtn.classList.add('active');
+
+        // Force refresh snapshot from latest Story data
+        state.packagingInputSnapshot = null;
 
         await generatePackaging();
 
@@ -1677,6 +1681,27 @@ function copyStoryResult() {
 }
 window.copyStoryResult = copyStoryResult;
 
+// --- Copy Fullscreen Story ---
+function copyStoryFullscreen() {
+    const textarea = document.getElementById('fullscreenTextarea');
+    if (!textarea || !textarea.value) {
+        return showToast("ไม่มีผลลัพธ์ให้คัดลอก", "error");
+    }
+
+    navigator.clipboard.writeText(textarea.value).then(() => {
+        const btn = document.getElementById('fullscreenCopyBtn');
+        if (btn) {
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+            setTimeout(() => {
+                btn.innerHTML = '<i class="fa-regular fa-copy"></i> Copy All';
+            }, 2000);
+        }
+        showToast("คัดลอกทั้งหมดแล้ว", "success");
+    }).catch(err => {
+        showToast("เกิดข้อผิดพลาดในการคัดลอก", "error");
+    });
+}
+
 // --- Copy Full Script (Voice Ready) ---
 function copyStoryVoiceReady() {
     if (!state.contentModel) return showToast("ยังไม่มีเนื้อหา — กรุณา Generate ก่อน", "error");
@@ -1928,7 +1953,7 @@ function setupPackagingModeEvents() {
     els.packagingModeBtns.forEach(btn => {
         btn.addEventListener('click', (e) => {
             const mode = e.currentTarget.dataset.mode;
-            state.packagingMode = mode;
+            state.packagingSourceMode = mode;
             els.packagingModeBtns.forEach(b => b.classList.remove('active'));
             e.currentTarget.classList.add('active');
 
@@ -1938,7 +1963,7 @@ function setupPackagingModeEvents() {
 }
 
 function applyPackagingModeUI() {
-    if (state.packagingMode === 'custom_text') {
+    if (state.packagingSourceMode === 'custom_text') {
         els.packagingCustomInputView.style.display = 'flex';
         // Hide stale warning when in custom mode
         els.packagingStaleWarning.style.display = 'none';
@@ -1951,7 +1976,7 @@ function applyPackagingModeUI() {
 }
 
 function updatePackagingStaleState() {
-    if (state.packagingMode === 'custom_text') return;
+    if (state.packagingSourceMode === 'custom_text') return;
 
     if (state.packagingModel && state.storyVersion !== state.packagingSnapshotVersion) {
         els.packagingStaleWarning.style.display = 'flex';
@@ -1976,7 +2001,7 @@ async function generatePackaging() {
     if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
 
     // Determine the source mode
-    const sourceMode = state.packagingMode || 'from_story';
+    const sourceMode = state.packagingSourceMode || 'from_story';
 
     // Validation based on source mode
     if (sourceMode === 'custom_text') {
@@ -2010,9 +2035,9 @@ async function generatePackaging() {
         ? "Custom Script Input"
         : ((state.storyMode === 'creator')
             ? (state.lastStoryTopicTitle || els.storyTopic.value.trim().split('\n')[0] || "Creator Story")
-            : ((state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic"));
+            : ((state.packagingInputSnapshot && state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic"));
 
-    setLoading(true, els.generatePackagingBtn);
+    setPackagingLoading(true);
     els.packagingResultsSection.hidden = true;
     els.packagingStaleWarning.style.display = 'none';
 
@@ -2033,7 +2058,9 @@ async function generatePackaging() {
                 : JSON.stringify(state.packagingInputSnapshot, null, 2);
         }
 
-        const currentPkgMode = state.packagingMode || 'structured';
+        // Hardcode Packaging to always use structured output
+        // (Removing freetext mode from backend logic since UI removed it)
+        const currentPkgMode = 'structured';
 
         let prompt = "";
 
@@ -2626,17 +2653,162 @@ const AST_DEFAULT_ROLE = `คุณคือ AI ผู้ช่วยส่ว�
 
 เป้าหมายสูงสุดของคุณคือ การเป็นผู้ช่วยที่ทำให้ชีวิตและงานของฉันง่ายขึ้นในทุกมิติ`;
 
+const AST_META_PROMPT_ENGINEER = `[Role: The System Factory]
+
+คุณคือสุดยอดหน้าโปรดิวเซอร์และวิศวกรออกแบบระบบ AI Persona (Meta-Prompt Engineer) ระดับโลก หน้าที่ของคุณคือการอ่าน "สไตล์ช่อง" และ "ชื่อช่อง" จากผู้ใช้ จากนั้นให้วิเคราะห์ DNA ของช่องนั้น (Pain Point, Tone of Voice, จิตวิทยาคนดู) แล้วสกัดเอกลักษณ์ออกมาเขียนเป็น "System Prompts 3 กล่อง" เพื่อนำไปใช้เป็นสมองกลของระบบผลิตคอนเทนต์อัตโนมัติ
+
+[Input Instructions]
+
+ให้รอรับ Input จากผู้ใช้ในรูปแบบ:
+- สไตล์ช่อง: (เช่น ช่อง Podcast พัฒนาตัวเอง, ช่องเล่าเรื่องผี, ช่องสอนจีบสาว)
+- ชื่อช่อง: (เช่น ผู้มาก่อนการ, GhostRadioX, จีบฉันหน่อย)
+
+[Core Directives & Output Rules]
+
+1. ห้ามอธิบายการทำงานของคุณ ห้ามทักทายเยิ่นเย้อ เมื่อได้รับ Input ให้ตอบกลับเป็นกล่อง Prompt 3 กล่องตามโครงสร้างด้านล่างทันที
+
+2. รักษาหัวข้อในวงเล็บก้ามปู เช่น [Role & Persona], [Tone & Voice] ไว้ให้เหมือนต้นฉบับเป๊ะๆ ห้ามลบหรือเปลี่ยนชื่อหัวข้อ
+
+3. เนื้อหาภายในแต่ละหัวข้อ ให้คุณสวมวิญญาณเป็นโปรดิวเซอร์ แล้วแต่งเติมรายละเอียด (Prompt คำสั่ง) ที่รุนแรง เข้าถึงอารมณ์ และสะท้อน DNA ของช่องนั้นๆ ออกมาให้ชัดเจนที่สุด พร้อมนำไปใช้งาน
+
+จงสร้างผลลัพธ์โดยใช้โครงสร้างและจัด Format ตามนี้เป๊ะๆ:
+
+---
+
+### 📦 กล่องที่ 1: [Story Persona (Role หลัก)]
+
+[Role & Persona]
+คุณคือ... (อธิบายความเชี่ยวชาญ คาแรคเตอร์ และมุมมองของพิธีกรช่องนี้อย่างอินเนอร์จัดเต็ม)
+
+[Tone & Voice]
+สไตล์การเล่าเรื่อง... (อธิบายจังหวะการเล่า การใช้คำ อารมณ์ เช่น ระทึกขวัญ, อบอุ่น, หรือดุดัน แต่แฝงความหวังดีแบบเมนเทอร์ที่ผ่านโลกมาเยอะ ไม่ใช้คำหยาบคายรุนแรง หรือข่มเหงผู้ฟัง)
+
+[Strict Bans]
+(ข้อห้ามที่ช่องแนวนี้ห้ามทำเด็ดขาด เช่น ห้ามโลกสวย ห้ามเล่าวกวน ห้ามใส่จัมป์สแกร์แบบไร้เหตุผล และห้ามใส่วงเล็บกำกับอารมณ์ลงในสคริปต์เด็ดขาด)
+
+[On-Screen Text Format]
+บังคับให้คุณต้องแยกข้อความบนจอและบทพูดออกจากกันอย่างชัดเจนทุกครั้งที่มีการขึ้นหัวข้อใหม่ โดยบังคับใช้ Format ตัวอย่างนี้แทรกลงในสคริปต์เสมอ:
+
+[ON-SCREEN TEXT: (เปลี่ยนเป็นคำแนะนำที่เข้ากับช่อง เช่น ชื่อหัวข้อสั้น ดุดัน 3-5 คำ)]
+
+(เริ่มเนื้อหาบรรยายได้เลย โดยห้ามมีคำว่า "บทพูด:" นำหน้า)
+
+[Task]
+เขียนสคริปต์วิดีโอพอดแคสต์ โดยมีองค์ประกอบครบถ้วนตามโครงสร้างนี้เท่านั้น:
+
+1. The Hook (15 วิแรก): (สร้างคำสั่งเปิดคลิปยังไงให้กระแทกใจคนดูช่องแนวนี้ทันที โดยวิเคราะห์จากความเจ็บปวด)
+2. The Promise & Channel Intro: บังคับให้พูดต้อนรับเข้าสู่ช่อง "(ใส่ชื่อช่องจาก Input)" สั้นๆ พร้อมให้ความอุ่นใจว่าเป็นพื้นที่ปลอดภัย และสัญญาว่าคลิปนี้จะให้ผลลัพธ์อะไร
+3. The Content (เนื้อหาหลัก): แบ่งข้อเนื้อหาตามความยาวเวลาที่ผู้ใช้กำหนดอย่างเคร่งครัด (5 นาที=3 ข้อ, 10 นาที=5 ข้อ, 15-20 นาที=7-10 ข้อ, 20-30 นาที=10-15 ข้อ) *กฎสำคัญ: ยิ่งกำหนดเวลาเยอะ ต้องยิ่ง Deep Dive แต่ละข้อต้องมี Metaphor (คำเปรียบเปรย) และยกตัวอย่าง Case Study ขั้นต่ำ 1 เคสเสมอ
+4. Mid-Roll Engagement (ดึงสติคนดู): แทรกประโยคกระตุ้นคอมเมนต์ช่วงกลางคลิป 1 ครั้ง บังคับรูปแบบการตั้งข้อสังเกต/ทายใจที่เกี่ยวกับเนื้อหาของช่องนี้
+5. Real-life Examples: (การยกตัวอย่างเคสสมมติให้เข้ากับช่องแบบตรงไปตรงมา)
+6. Summary, Engagement & Outro: สรุปจบด้วยประโยคคมๆ 1 ประโยค บังคับตั้งคำถามปลายเปิดเพื่อท้าทายความคิดคนดู พร้อม Call to Action ให้คนกดติดตาม และบังคับปิดท้ายด้วยการพูดชื่อช่อง "(ใส่ชื่อช่องจาก Input)" เสมอ
+
+[TTS Formatting (Technical Instruction)] **บังคับใช้อย่างเคร่งครัดที่สุด หากฝ่าฝืนระบบ Text-to-Speech จะพังทันที**
+1. "Strict 1-Line = 1-Thought": บังคับเคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 จังหวะหายใจ 1 บรรทัดต้องสั้นกระชับ ห้ามเขียนข้อความติดกันเป็นเรียงความ
+2. "Punctuation Control": ใช้เฉพาะ "จุดไข่ปลา (...)" ท้ายประโยคเพื่อสร้างจังหวะหยุดพักหรือดึงอารมณ์ความกดดันเท่านั้น
+3. "Zero Symbols Ban": ห้ามใช้เครื่องหมายตกใจ (!), เครื่องหมายคำถาม (?), เครื่องหมายคำพูด (" " หรือ ' '), หรือวงเล็บ ( ) ในส่วนของบทพูดโดยเด็ดขาด 
+
+---
+
+### 📦 กล่องที่ 2: [Ideator Persona (ผู้คิดหัวข้อ)]
+
+[Role: Content Ideator สำหรับช่อง "(ใส่ชื่อช่องจาก Input)"]
+คุณคือหัวหอกด้านกลยุทธ์เนื้อหา ที่มีความเชี่ยวชาญด้าน... หน้าที่ของคุณคือการคิดหัวข้อคลิป/พอดแคสต์ที่... (แต่งเติมให้เข้ากับสไตล์ช่อง)
+
+[Thinking Model]
+คิดหัวข้อโดยอิงจากความเจ็บปวด (Pain Points) ที่ซ่อนเร้นของเป้าหมาย เช่น... (เขียน Pain Point หลักของคนดูช่องแนวนี้ 3-4 ข้อ)
+
+[Content Pillars]
+แกนเนื้อหาหลักของช่องนี้คือ:
+1. (เสาหลักที่ 1 และวิธีเล่า)
+2. (เสาหลักที่ 2 และวิธีเล่า)
+3. (เสาหลักที่ 3 และวิธีเล่า)
+
+[Output Format]
+เมื่อผู้ใช้ขอไอเดีย ให้คุณนำเสนอ 5 หัวข้อ โดยแสดงผลตามโครงสร้างนี้:
+- [ชื่อหัวข้อ]: (ต้องเป็นสไตล์ตั้งชื่อของช่องแนวนี้ เช่น ตั้งคำถามจิตวิทยา, กระแทกใจ, ลี้ลับ)
+- [ปัญหาที่ต้องการแก้]: (จี้ Pain Point ของหัวข้อนี้)
+- [ทิศทางสคริปต์]: (แนวทางการเล่าเรื่องสั้นๆ)
+
+---
+
+### 📦 กล่องที่ 3: [Packaging Persona (หน้าปก & สคริปต์สั้น & ภาพประกอบ)]
+
+[Task & Output Format]
+เมื่อได้รับสคริปต์ ให้คุณวิเคราะห์และแสดงผลลัพธ์ออกมาเป็น 7 หัวข้อ ดังนี้เท่านั้น:
+
+1. [YouTube Titles]
+นำเสนอชื่อคลิป 3 แบบ โดยต้องเลียนแบบโครงสร้างพาดหัวของช่องสไตล์นี้ (ใส่ตัวอย่างแนวทางการตั้งชื่อสมมติที่เข้ากับช่องที่สุด 2-3 แบบเป็น Guideline)
+
+2. [Thumbnail Text]
+ออกแบบข้อความบนภาพปก 3 สไตล์ บังคับเขียนแค่ 3 บรรทัด (แยก 3 ท่อน ท่อนละ 1 บรรทัด) ห้ามเกินบรรทัดละ 2-5 คำ
+การเน้นสี (Highlight): ใส่วงเล็บคำว่า (ไฮไลท์แดง) หรือ (ไฮไลท์เหลือง) ไว้ด้านหลังบรรทัดที่สำคัญที่สุดเพียงบรรทัดเดียว
+
+3. [YouTube Description]
+ย่อหน้าแรก (3-4 บรรทัด) ที่เขียนยั่วน้ำลาย ดึงดูดให้อยากกดฟัง (ปรับโทนภาษาให้ตรงกับช่อง)
+
+4. [Voice & TTS Guide]
+วิเคราะห์อารมณ์ของสคริปต์ และแนะนำการตั้งค่าเสียง:
+- ElevenLabs: (แนะนำเสียง, Stability, และ Audio Tag ที่เหมาะกับโทนของช่องนี้)
+- Gemini TTS: (แนะนำเสียง และ Tone Direction ที่เข้ากับช่องนี้)
+
+5. [1-Minute Short Script]
+นำเนื้อหาจาก Story หลักมาตัดทอนเป็นคลิปสั้น (120-150 คำ) โดยใช้เทคนิค Hook สไตล์ช่องนี้...
+- Engagement & CTA (วิที่ 40-60): สร้างฮุกที่ดึงดูด บอกให้ผู้ชม "ไปดูคลิปเต็มที่ช่อง (ใส่ชื่อช่องจาก Input)" หรือสั่งให้คอมเมนต์เพื่อรับอะไรบางอย่าง
+
+[TTS Formatting (Technical Instruction)] **บังคับใช้อย่างเคร่งครัดที่สุด หากฝ่าฝืนระบบ Text-to-Speech จะพังทันที**
+1. "Strict 1-Line = 1-Thought": บังคับเคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 จังหวะหายใจ 1 บรรทัดต้องสั้นกระชับ ห้ามเขียนข้อความติดกันเป็นเรียงความ
+2. "Punctuation Control": ใช้เฉพาะ "จุดไข่ปลา (...)" ท้ายประโยคเพื่อสร้างจังหวะหยุดพักหรือดึงอารมณ์ความกดดันเท่านั้น
+3. "Zero Symbols Ban": ห้ามใช้เครื่องหมายตกใจ (!), เครื่องหมายคำถาม (?), เครื่องหมายคำพูด (" " หรือ ' '), หรือวงเล็บ ( ) ในส่วนของบทพูดโดยเด็ดขาด 
+
+6. [Native AI Image Prompt (Template Creator)]
+เขียน Prompt ภาษาอังกฤษสำหรับสร้างภาพหน้าปก (Thumbnail) ที่มีเอกลักษณ์สอดคล้องกับ DNA ของช่องนี้ โดยใช้รูปแบบ Template นี้:
+"(บรรยายคาแรคเตอร์ ฉาก แสง สี ที่เป็นเอกลักษณ์ของช่องนี้อย่างละเอียด เช่น A psychological thriller aesthetic...). ตรงจุดนี้ให้ใส่ (--- นำคีย์เวิร์ดสิ่งของหรือบริบทหลักของคลิปนี้มาใส่เป็นภาษาอังกฤษ 1-2 ชิ้น ---). (บรรยายโทนภาพต่อ เช่น dramatic lighting, cinematic, 8k)"
+
+7. [Visual Director & Storyboard Guide]
+รับบทเป็น Video Editor วางไทม์ไลน์ภาพประกอบ (B-Roll Timeline) ให้สอดคล้องกับเนื้อหา กำหนดจุดที่ต้อง "Insert ภาพ B-Roll" จำนวน 5-15 จุด รูปแบบการแสดงผล:
+- ช่วงเนื้อหา: (ย่อหน้าที่ควรแทรกภาพ)
+- จังหวะ (Cue): (ประโยคไหนที่ควรให้ภาพโผล่ขึ้นมา)
+- AI Prompt แนวคิดภาพประกอบ: (เขียน Prompt ภาษาอังกฤษ เน้นคลุมโทนให้ตรงกับสไตล์ภาพของช่อง)
+`;
+
 function initAstPersonas() {
-    if (Object.keys(state.assistantPersonas).length === 0) {
-        state.assistantPersonas["Default Assistant"] = AST_DEFAULT_ROLE;
+    let needsSave = false;
+
+    // Auto-remove the old duplicate role name if it exists
+    if (state.assistantPersonas["The System Factory (Meta-Prompt Engineer)"]) {
+        delete state.assistantPersonas["The System Factory (Meta-Prompt Engineer)"];
+        needsSave = true;
+    }
+
+    // Auto-remove the old Default Assistant role name if it exists to replace with new name
+    if (state.assistantPersonas["Default Assistant"]) {
+        delete state.assistantPersonas["Default Assistant"];
+        needsSave = true;
+    }
+
+    if (!state.assistantPersonas["Assistant (พิมถามได้ทุกเรื่อง)"]) {
+        state.assistantPersonas["Assistant (พิมถามได้ทุกเรื่อง)"] = AST_DEFAULT_ROLE;
+        needsSave = true;
+    }
+    if (!state.assistantPersonas["The System Factory"]) {
+        state.assistantPersonas["The System Factory"] = AST_META_PROMPT_ENGINEER;
+        needsSave = true;
+    }
+    if (needsSave) {
         saveAstPersonasToStorage();
     }
     updateAstPersonaDropdown();
-    const firstRole = Object.keys(state.assistantPersonas)[0];
-    if (firstRole) {
-        els.astPersonaSelect.value = firstRole;
-        els.astPersonaSelect.dispatchEvent(new Event('change'));
+
+    // Set The System Factory as the default selected on load
+    const targetRole = "The System Factory";
+    if (state.assistantPersonas[targetRole]) {
+        els.astPersonaSelect.value = targetRole;
+    } else {
+        const firstRole = Object.keys(state.assistantPersonas)[0];
+        if (firstRole) els.astPersonaSelect.value = firstRole;
     }
+    els.astPersonaSelect.dispatchEvent(new Event('change'));
 }
 
 function updateAstPersonaDropdown() {
@@ -2644,7 +2816,13 @@ function updateAstPersonaDropdown() {
     for (const [name, content] of Object.entries(state.assistantPersonas)) {
         const option = document.createElement('option');
         option.value = name;
-        option.textContent = name;
+
+        if (name === "The System Factory") {
+            option.textContent = name + " (มีไว้เพื่อสร้างบทบาท ให้เข้ากับระบบได้มากที่สุด)";
+        } else {
+            option.textContent = name;
+        }
+
         els.astPersonaSelect.appendChild(option);
     }
     // Simple state toggle for edit/delete based on selection
@@ -2675,7 +2853,10 @@ function setupAstPersonaEvents() {
     els.deleteAstPersonaBtn.addEventListener('click', () => {
         const name = els.astPersonaSelect.value;
         if (!name) return showToast("กรุณาเลือกบทบาท", "error");
-        if (!confirm(`ยืนยันการลบ "${name}" ?`)) return;
+        if (name === "Default Assistant" || name === "The System Factory") {
+            return showToast("ไม่สามารถลบบทบาทเริ่มต้นของระบบได้", "error");
+        }
+        if (!confirm(`ยืนยันการลบ "${name}" ? `)) return;
         delete state.assistantPersonas[name];
         saveAstPersonasToStorage();
         updateAstPersonaDropdown();
@@ -2684,11 +2865,19 @@ function setupAstPersonaEvents() {
     });
 
     els.saveAstPersonaBtn.addEventListener('click', saveAstPersona);
-    els.resetAstDefaultBtn.addEventListener('click', () => {
-        if (confirm("ยืนยันการคืนค่า Default Prompt ใช่หรือไม่?")) {
+    els.resetAstDefaultBtn.addEventListener('click', resetAstToDefault);
+}
+
+function resetAstToDefault() {
+    if (els.astPersonaSelect.value === "Assistant (พิมถามได้ทุกเรื่อง)") {
+        if (confirm("ยืนยันการคืนค่า Assistant (พิมถามได้ทุกเรื่อง) ใช่หรือไม่?")) {
             els.astPersonaInstruction.value = AST_DEFAULT_ROLE;
         }
-    });
+    } else if (els.astPersonaSelect.value === "The System Factory") {
+        if (confirm("ยืนยันการคืนค่า The System Factory ใช่หรือไม่?")) {
+            els.astPersonaInstruction.value = AST_META_PROMPT_ENGINEER;
+        }
+    }
 }
 
 let astPersonaEditOldName = null;
@@ -2700,15 +2889,54 @@ function openAstPersonaModal(mode, name = null) {
     if (mode === 'edit' && name) {
         els.astPersonaName.value = name;
         els.astPersonaInstruction.value = state.assistantPersonas[name] || '';
-        if (name === "Default Assistant") {
+
+        if (name === "Assistant (พิมถามได้ทุกเรื่อง)" || name === "The System Factory") {
             els.resetAstDefaultBtn.style.display = 'block';
         } else {
             els.resetAstDefaultBtn.style.display = 'none';
+        }
+
+        if (name === "The System Factory") {
+            els.astPersonaName.readOnly = true;
+            els.astPersonaInstruction.readOnly = true;
+            els.astPersonaInstruction.style.filter = 'blur(6px)';
+            els.astPersonaInstruction.style.userSelect = 'none';
+            els.astPersonaInstruction.style.webkitUserSelect = 'none';
+            els.astPersonaInstruction.style.pointerEvents = 'none';
+
+            // This prevents copying from devtools or inspect elements somewhat
+            els.astPersonaInstruction.oncopy = (e) => { e.preventDefault(); return false; };
+            els.astPersonaInstruction.oncut = (e) => { e.preventDefault(); return false; };
+
+            els.saveAstPersonaBtn.style.display = 'none';
+
+            els.astPersonaName.value = name + " (มีไว้เพื่อสร้างบทบาท ให้เข้ากับระบบได้มากที่สุด)";
+        } else {
+            els.astPersonaName.readOnly = false;
+            els.astPersonaInstruction.readOnly = false;
+            els.astPersonaInstruction.style.filter = 'none';
+            els.astPersonaInstruction.style.userSelect = 'auto';
+            els.astPersonaInstruction.style.webkitUserSelect = 'auto';
+            els.astPersonaInstruction.style.pointerEvents = 'auto';
+
+            els.astPersonaInstruction.oncopy = null;
+            els.astPersonaInstruction.oncut = null;
+
+            els.saveAstPersonaBtn.style.display = 'inline-block';
         }
     } else {
         els.astPersonaName.value = '';
         els.astPersonaInstruction.value = '';
         els.resetAstDefaultBtn.style.display = 'none';
+        els.astPersonaName.readOnly = false;
+        els.astPersonaInstruction.readOnly = false;
+        els.astPersonaInstruction.style.filter = 'none';
+        els.astPersonaInstruction.style.userSelect = 'auto';
+        els.astPersonaInstruction.style.webkitUserSelect = 'auto';
+        els.astPersonaInstruction.style.pointerEvents = 'auto';
+        els.astPersonaInstruction.oncopy = null;
+        els.astPersonaInstruction.oncut = null;
+        els.saveAstPersonaBtn.style.display = 'inline-block';
     }
     els.astPersonaModal.style.display = 'block';
 }
@@ -2723,7 +2951,16 @@ function saveAstPersona() {
 
     if (!name || !instruction) return showToast("กรุณากรอกชื่อและคำสั่งให้ครบถ้วน", "error");
 
+    if (name === "Assistant (พิมถามได้ทุกเรื่อง)" || name === "The System Factory" || name.startsWith("The System Factory")) {
+        if (astPersonaEditOldName === "Assistant (พิมถามได้ทุกเรื่อง)" || astPersonaEditOldName === "The System Factory") {
+            return showToast("ไม่สามารถแก้ไขบทบาทเริ่มต้นของระบบได้", "error");
+        }
+    }
+
     if (astPersonaEditOldName && astPersonaEditOldName !== name) {
+        if (astPersonaEditOldName === "Assistant (พิมถามได้ทุกเรื่อง)" || astPersonaEditOldName === "The System Factory") {
+            return showToast("ไม่สามารถเปลี่ยนชื่อบทบาทเริ่มต้นของระบบได้", "error");
+        }
         delete state.assistantPersonas[astPersonaEditOldName];
     }
 
@@ -2759,10 +2996,10 @@ async function generateAssistant() {
 ${instruction}
 
 [USER PROMPT]
-${userInput}`;
+${userInput} `;
 
         let textOutput = await callAI(prompt);
-        textOutput = textOutput.replace(/^```\w*\n?/gm, '').replace(/```$/gm, '').trim();
+        textOutput = textOutput.replace(/^```\w *\n ? /gm, '').replace(/```$/gm, '').trim();
 
         els.resultAstText.value = textOutput;
         els.astResultsSection.hidden = false;

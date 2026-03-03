@@ -1319,7 +1319,7 @@ textarea:focus,
 }
 
 .story-mode-btn.active[data-mode="creator"],
-.packaging-mode-btn.active[data-mode="freetext"] {
+.packaging-mode-btn.active[data-mode="from_story"] {
     background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(52, 211, 153, 0.08));
     border-color: rgba(16, 185, 129, 0.4);
     color: #6ee7b7;
@@ -1328,7 +1328,7 @@ textarea:focus,
 }
 
 .story-mode-btn.active[data-mode="automation"],
-.packaging-mode-btn.active[data-mode="structured"] {
+.packaging-mode-btn.active[data-mode="custom_text"] {
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(251, 191, 36, 0.08));
     border-color: rgba(245, 158, 11, 0.4);
     color: #fcd34d;

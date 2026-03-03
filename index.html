@@ -74,8 +74,9 @@
         <div class="tabs-container">
             <button class="tab-btn active" data-tab="tabFashion"><i class="fa-solid fa-camera"></i> Fashion
                 Prompt</button>
-            <button class="tab-btn" data-tab="tabAssistant"><i class="fa-solid fa-robot"></i> AI Assistant</button>
-            <button class="tab-btn" data-tab="tabStory"><i class="fa-solid fa-book-open"></i> Story Prompt</button>
+            <button class="tab-btn" data-tab="tabAssistant"> <i class="fa-solid fa-wand-magic-sparkles"></i> AI
+                Assistant</button>
+            <button class="tab-btn" data-tab="tabStory"><i class="fa-solid fa-podcast"></i> Podcast</button>
             <button class="tab-btn" data-tab="tabPackaging"><i class="fa-solid fa-box-open"></i> Packaging
                 Engine</button>
         </div>
@@ -661,10 +662,10 @@
                                 </div>
                                 <div class="panel-content">
                                     <div class="input-group">
-                                        <label><i class="fa-solid fa-comment-dots"></i> พิมพ์สิ่งที่คุณต้องการให้ AI
-                                            ทำ...</label>
+                                        <label><i class="fa-solid fa-comment-dots"></i> ใส่ข้อมูลที่จะใช้สร้างช่อง
+                                            (Context / Identity)</label>
                                         <textarea id="assistantInput"
-                                            placeholder="เช่น ช่วยสรุปบทความนี้ให้หน่อย, ร่างอีเมลสมัครงาน, หรือคิดไอเดียมื้อเย็นวันนี้..."></textarea>
+                                            placeholder="- สไตล์ช่อง: (เช่น ช่อง Podcast พัฒนาตัวเอง, ช่องเล่าเรื่องผี, ช่องสอนจีบสาว)&#10;- ชื่อช่อง: (เช่น ผู้มาก่อนการ, GhostRadioX, จีบฉันหน่อย)&#10;- นำบทบาทที่มีอยู่แล้วใส่ มาให้ระบบวิเคราะห์และออกแบบได้เลย เช่น (Gem)"></textarea>
                                     </div>
                                 </div>
                             </section>
@@ -901,7 +902,7 @@
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-top: 30px;">
+                <div class="form-group" style="margin-top: 30px; display: none;">
                     <label><i class="fa-solid fa-lock"></i> Output Contract (Fixed Schema)</label>
                     <p style="font-size:0.8rem; color:var(--text-gray); margin-bottom:8px;">โครงสร้าง JSON
                         ที่ถูกล็อคไว้ในระบบ ไม่สามารถแก้ไขได้</p>
@@ -946,12 +947,20 @@
             </div>
             <div class="modal-footer"
                 style="padding: 20px; border-top: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                <button id="resetAstDefaultBtn" class="btn-danger" style="display: none; font-size: 0.9rem;">
-                    <i class="fa-solid fa-rotate-left"></i> Reset to Default
+                <button id="resetAstDefaultBtn" class="btn-danger"
+                    style="display: none; font-size: 0.9rem; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.1); color: #fca5a5; padding: 10px 16px; transition: all 0.3s; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.1);"
+                    onmouseover="this.style.background='rgba(239, 68, 68, 0.2)'; this.style.borderColor='rgba(239, 68, 68, 0.6)';"
+                    onmouseout="this.style.background='rgba(239, 68, 68, 0.1)'; this.style.borderColor='rgba(239, 68, 68, 0.4)';">
+                    <i class="fa-solid fa-rotate-left"></i> คืนค่าเริ่มต้น (Reset)
                 </button>
                 <div style="display: flex; gap: 10px; margin-left: auto;">
-                    <button class="btn-cancel" onclick="closeAstPersonaModal()">ยกเลิก (Cancel)</button>
-                    <button id="saveAstPersonaBtn" class="btn-primary">บันทึกบทบาท (Save)</button>
+                    <button class="btn-cancel" onclick="closeAstPersonaModal()"
+                        style="font-size: 0.9rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); color: #e2e8f0; padding: 10px 16px; transition: all 0.3s;"
+                        onmouseover="this.style.background='rgba(255, 255, 255, 0.1)';"
+                        onmouseout="this.style.background='rgba(255, 255, 255, 0.05)';">ยกเลิก (Cancel)</button>
+                    <button id="saveAstPersonaBtn" class="btn-primary"
+                        style="font-size: 0.9rem; padding: 10px 20px; border-radius: 8px;"><i
+                            class="fa-solid fa-floppy-disk"></i> บันทึกบทบาท (Save)</button>
                 </div>
             </div>
         </div>
