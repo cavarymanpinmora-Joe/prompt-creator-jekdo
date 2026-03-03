@@ -184,7 +184,7 @@ let state = {
     // Provider settings
     aiProvider: localStorage.getItem("ai_provider") || "gemini",
     apiKey: localStorage.getItem("gemini_api_key") || "",
-    modelName: localStorage.getItem("gemini_model") || "gemini-3.0-flash",
+    modelName: localStorage.getItem("gemini_model") === "gemini-3.0-flash" ? "gemini-2.5-flash" : (localStorage.getItem("gemini_model") || "gemini-2.5-flash"),
     openaiApiKey: localStorage.getItem("openai_api_key") || "",
     openaiModel: localStorage.getItem("openai_model") || "gpt-4o-mini",
     productImage: null,
@@ -2151,7 +2151,7 @@ function renderPackagingOutput(data) {
 
     // --- 1-Minute Short Script ---
     if (vp.one_minute_short_script) {
-        els.shortScriptContent.textContent = vp.one_minute_short_script;
+        els.shortScriptContent.innerHTML = vp.one_minute_short_script.replace(/\n/g, '<br>');
         els.shortScriptCard.style.display = 'flex';
         els.shortScriptCard.style.flexDirection = 'column';
     } else {
@@ -2495,7 +2495,7 @@ Do NOT output anything else. Do NOT include JSON formatting. Do NOT include Mark
         const responseText = await callAI(prompt);
         let finalScript = responseText.replace(/```(.*?)\n/g, '').replace(/```/g, '').trim();
 
-        els.shortScriptContent.textContent = finalScript;
+        els.shortScriptContent.innerHTML = finalScript.replace(/\n/g, '<br>');
 
         // Update model to save changes seamlessly
         if (state.packagingModel && state.packagingModel.video_packaging) {
