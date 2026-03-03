@@ -1943,7 +1943,7 @@ Generate:
 - 5 thumbnail options
 - 3 pinned comment options
 - 5 shorts hook lines (เน้นขยี้ Pain Point ให้คนหยุดดู)
-- 1 one_minute_short_script (Must be raw spoken dialogue. MUST use frequent line breaks/paragraphs for dramatic pauses to optimize for TTS engines like ElevenLabs. Use ellipses '...' sparingly only for mid-sentence dramatic pauses. Do NOT write as a single continuous paragraph. No speaker labels or visual text)
+- 1 one_minute_short_script (IMPORTANT: Do NOT copy/paste from the original script. You MUST analyze the core pain points, key insights, and most compelling moments from the full content, then CREATE A COMPLETELY NEW 1-minute short script that captures the essence and hooks viewers. Must be raw spoken dialogue optimized for TTS. MUST use frequent line breaks/paragraphs for dramatic pauses to optimize for TTS engines like ElevenLabs. Use ellipses '...' sparingly only for mid-sentence dramatic pauses. Do NOT write as a single continuous paragraph. No speaker labels or visual text)
 - 1 voice_recommendation
 
 No explanation.
@@ -2566,7 +2566,7 @@ window.addEventListener('click', (e) => { if (e.target === els.pkgPersonaModal) 
 async function regenerateShortScript() {
     if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
 
-    const sourceMode = state.packagingMode || 'from_story';
+    const sourceMode = state.packagingSourceMode || 'from_story';
 
     // Validation based on source mode
     if (sourceMode === 'custom_text') {
@@ -2600,7 +2600,7 @@ async function regenerateShortScript() {
 
     try {
         const prompt = `[ROLE]
-${persona.rolePrompt}
+${persona.editableStrategy}
 
 [INPUT STORY / CONTENT]
 ${contentBlock}
