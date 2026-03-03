@@ -2486,10 +2486,13 @@ ${contentBlock}
 Based on the provided input story, rewrite ONLY the 1-Minute Short Script.
 Do NOT output anything else. Do NOT include JSON formatting. Do NOT include Markdown code blocks. Just return the raw text of the 1-Minute Short Script following the rules established in your persona.
 - Make it 120-150 words.
-- Use line breaks (Enter) for pacing.
-- Use ellipses (...) for dramatic effect.
 - Include a strong Hook and a clear Call to Action at the end calling out the channel name.
-- STRICT RULE: Do NOT use parentheses () or any other instructional text. Only the spoken words.
+
+[TTS Formatting (Technical Instruction)]
+เพื่อควบคุมเสียง AI (ElevenLabs) ให้ออกมานุ่มลึก ทรงพลัง และมีจังหวะหยุดหายใจที่สมบูรณ์แบบ:
+- "Strict Line Breaking" (ห้ามพิมพ์ข้อความติดกันเป็นพรืดเด็ดขาด): บังคับให้เคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 ความคิด (1 บรรทัด ต้องมีแค่ 1 ประโยคเท่านั้น) ห้ามเขียนรวมเป็นพารากราฟยาวๆ เด็ดขาด เพื่อบังคับให้ AI ตัดจังหวะหายใจ
+- "Punctuation": ใช้จุดไข่ปลา (...) เฉพาะจุดที่ต้องการสร้างความกดดันให้ AI หยุดหายใจทิ้งจังหวะนานขึ้น
+- ข้อห้ามเด็ดขาด (Strict Cues Prohibition): ห้ามมีสัญลักษณ์ใดๆ ที่อ่านออกเสียงไม่ได้ (เช่น *, #, -, _, วงเล็บ) อยู่ในบทพูดเด็ดขาด ห้ามใส่วงเล็บกำกับใดๆ ทั้งสิ้นในส่วนนี้ ห้ามพิมพ์คำว่าไฮไลท์แดง หรือบอกเวลา (เช่น วิที่ 40-60) เด็ดขาด ให้มีแต่บทพูดเพียวๆ เท่านั้น ห้ามใส่อีโมจิหรือคำกำกับภาพ
 `;
 
         const responseText = await callAI(prompt);
