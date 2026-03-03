@@ -1239,6 +1239,29 @@ textarea:focus,
     box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
 }
 
+/* ==== STORY TOPIC BANNER ==== */
+.story-topic-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    margin-bottom: 1rem;
+    background: rgba(251, 191, 36, 0.08);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+    border-left: 3px solid #fbbf24;
+    border-radius: 10px;
+    color: #fcd34d;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.4;
+    animation: fadeIn 0.3s;
+}
+
+.story-topic-banner i {
+    flex-shrink: 0;
+    font-size: 1rem;
+}
+
 /* ==== STORY CREATOR STYLES ==== */
 .story-editable-output {
     width: 100%;

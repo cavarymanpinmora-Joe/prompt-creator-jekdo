@@ -196,6 +196,7 @@ let state = {
     contentModel: null,
     storyActiveView: 'text',
     storyMode: 'creator',
+    lastStoryTopicTitle: null,
     // Packaging Engine state
     packagingInputSnapshot: null,
     packagingModel: null,
@@ -879,6 +880,7 @@ function showIdeaConfirmPopup(idea, index) {
     document.body.appendChild(popup);
 
     // Start story generation (popup stays until it completes)
+    state.lastStoryTopicTitle = idea.title;
     const fullTopic = `${idea.title}\n\n${idea.description || ''}${idea.hook ? '\n\nHook: ' + idea.hook : ''}`;
     generateStoryPrompts(fullTopic).finally(() => {
         // Fade out popup after generation completes
@@ -1008,6 +1010,7 @@ async function generatePackagingFromStory() {
     }
 }
 window.generatePackagingFromStory = generatePackagingFromStory;
+window.generateStoryPrompts = generateStoryPrompts;
 
 // --- Settings Logic ---
 function setupSettingsEvents() {
@@ -1365,6 +1368,11 @@ async function generateStoryPrompts(topicOverride) {
     const topic = topicOverride || els.storyTopic.value.trim();
     if (!topic) return showToast("กรุณาระบุหัวข้อหรือโครงเรื่อง", "error");
 
+    // Set topic title for banner (use stored title from idea card or raw input)
+    if (!state.lastStoryTopicTitle) {
+        state.lastStoryTopicTitle = topic.split('\n')[0].trim();
+    }
+
     setLoading(true, els.generateStoryBtn);
     els.storyResultsSection.hidden = true;
 
@@ -1469,6 +1477,16 @@ ${lengthInstruction}
         }
 
         els.storyResultsSection.hidden = false;
+
+        // Show topic title banner
+        const banner = document.getElementById('storyTopicBanner');
+        const bannerText = document.getElementById('storyTopicBannerText');
+        if (banner && bannerText && state.lastStoryTopicTitle) {
+            bannerText.textContent = state.lastStoryTopicTitle;
+            banner.style.display = 'flex';
+        } else if (banner) {
+            banner.style.display = 'none';
+        }
         els.storyResultsSection.scrollIntoView({ behavior: 'smooth' });
 
         // Auto-hide idea cards after story is generated
@@ -1991,7 +2009,7 @@ async function generatePackaging() {
     const topicName = (sourceMode === 'custom_text')
         ? "Custom Script Input"
         : ((state.storyMode === 'creator')
-            ? (state.lastStoryTopic || els.storyTopic.value.trim() || "Creator Story")
+            ? (state.lastStoryTopicTitle || els.storyTopic.value.trim().split('\n')[0] || "Creator Story")
             : ((state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic"));
 
     setLoading(true, els.generatePackagingBtn);
@@ -2484,7 +2502,36 @@ function savePkgPersona() {
 
     closePkgPersonaModal();
     showToast("บันทึกเรียบร้อย", "success");
+
+    // Refresh the linked dropdown in Story modal if it's open
+    const storyPkgSelect = document.getElementById('modalLinkedPkgPersona');
+    if (storyPkgSelect) {
+        const prevVal = storyPkgSelect.value;
+        storyPkgSelect.innerHTML = '<option value="-1">-- ไม่เชื่อม (None) --</option>';
+        state.packagingPersonas.forEach((p, i) => {
+            const opt = document.createElement('option');
+            opt.value = i;
+            opt.textContent = p.name;
+            storyPkgSelect.appendChild(opt);
+        });
+        // Auto-select newly created persona
+        if (state._quickPkgFromStory) {
+            storyPkgSelect.value = state.packagingPersonas.length - 1;
+            state._quickPkgFromStory = false;
+        } else {
+            storyPkgSelect.value = prevVal;
+        }
+    }
 }
+
+// Quick create Packaging Persona from Story modal
+function openQuickPkgCreate() {
+    state._quickPkgFromStory = true;
+    openPkgPersonaModal('add');
+    // Ensure Pkg modal is above Story modal
+    els.pkgPersonaModal.style.zIndex = '10001';
+}
+window.openQuickPkgCreate = openQuickPkgCreate;
 
 // Close modal on outside click
 window.addEventListener('click', (e) => { if (e.target === els.pkgPersonaModal) closePkgPersonaModal(); });
