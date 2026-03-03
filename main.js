@@ -1414,6 +1414,7 @@ ${lengthInstruction}
             state.storyResultData = textOutput;
             state.contentModel = null;
             state.storyVersion++;
+            state.lastStoryTopic = topic;
             els.resultStoryText.value = textOutput;
             els.resultStoryJson.textContent = '';
             applyStoryModeUI();
@@ -1990,7 +1991,7 @@ async function generatePackaging() {
     const topicName = (sourceMode === 'custom_text')
         ? "Custom Script Input"
         : ((state.storyMode === 'creator')
-            ? (els.storyTopic.value.trim() || "Creator Story")
+            ? (state.lastStoryTopic || els.storyTopic.value.trim() || "Creator Story")
             : ((state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic"));
 
     setLoading(true, els.generatePackagingBtn);
