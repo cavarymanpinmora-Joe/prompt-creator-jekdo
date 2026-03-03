@@ -296,8 +296,8 @@ const els = {
     packagingPersonaSelect: document.getElementById('packagingPersonaSelect'),
     packagingResultsSection: document.getElementById('packagingResultsSection'),
     packagingStructuredView: document.getElementById('packagingStructuredView'),
-    packagingFreeTextView: document.getElementById('packagingFreeTextView'),
-    resultPackagingFreeText: document.getElementById('resultPackagingFreeText'),
+    packagingCustomInputView: document.getElementById('packagingCustomInputView'),
+    packagingCustomText: document.getElementById('packagingCustomText'),
     packagingSnapshotBar: document.getElementById('packagingSnapshotBar'),
     packagingSnapshotTopic: document.getElementById('packagingSnapshotTopic'),
     packagingStaleWarning: document.getElementById('packagingStaleWarning'),
@@ -1913,25 +1913,27 @@ function setupPackagingModeEvents() {
             els.packagingModeBtns.forEach(b => b.classList.remove('active'));
             e.currentTarget.classList.add('active');
 
-            // Only toggle views if we have generated output
-            if (!els.packagingResultsSection.hidden && state.packagingModel) {
-                applyPackagingModeUI();
-            }
+            applyPackagingModeUI();
         });
     });
 }
 
 function applyPackagingModeUI() {
-    if (state.packagingMode === 'freetext') {
-        els.packagingStructuredView.style.display = 'none';
-        els.packagingFreeTextView.style.display = 'flex';
+    if (state.packagingMode === 'custom_text') {
+        els.packagingCustomInputView.style.display = 'flex';
+        // Hide stale warning when in custom mode
+        els.packagingStaleWarning.style.display = 'none';
+        els.packagingSnapshotBar.style.display = 'none';
     } else {
-        els.packagingStructuredView.style.display = 'block';
-        els.packagingFreeTextView.style.display = 'none';
+        els.packagingCustomInputView.style.display = 'none';
+        els.packagingSnapshotBar.style.display = 'flex';
+        updatePackagingStaleState();
     }
 }
 
 function updatePackagingStaleState() {
+    if (state.packagingMode === 'custom_text') return;
+
     if (state.packagingModel && state.storyVersion !== state.packagingSnapshotVersion) {
         els.packagingStaleWarning.style.display = 'flex';
     } else {
@@ -1939,30 +1941,57 @@ function updatePackagingStaleState() {
     }
 }
 
+function openPackagingFullscreen() {
+    if (!els.packagingCustomText) return;
+    els.expandModalTitle.innerHTML = '<i class="fa-solid fa-file-pen"></i> เขียนเนื้อหา/สคริปต์ (Custom Script)';
+    els.expandModalTextarea.value = els.packagingCustomText.value;
+    els.expandModalTextarea.placeholder = els.packagingCustomText.placeholder;
+    els.expandModal.style.display = 'block';
+
+    // Store reference so we know where to save back
+    state.currentExpandSource = els.packagingCustomText;
+}
+window.openPackagingFullscreen = openPackagingFullscreen;
+
 async function generatePackaging() {
     if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
-    // Dual-mode validation
-    if (state.storyMode === 'creator') {
-        if (!state.storyResultData || !state.storyResultData.trim()) return showToast("กรุณา Generate Story ก่อน แล้วค่อยกลับมา Generate Packaging", "error");
+
+    // Determine the source mode
+    const sourceMode = state.packagingMode || 'from_story';
+
+    // Validation based on source mode
+    if (sourceMode === 'custom_text') {
+        if (!els.packagingCustomText.value || !els.packagingCustomText.value.trim()) {
+            return showToast("กรุณางวางสคริปต์ลงในช่อง Custom Script ก่อนกด Generate", "error");
+        }
     } else {
-        if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน แล้วค่อยกลับมา Generate Packaging", "error");
+        // Dual-mode validation for 'from_story'
+        if (state.storyMode === 'creator') {
+            if (!state.storyResultData || !state.storyResultData.trim()) return showToast("กรุณา Generate Story ก่อน หรือเลือกโหมด 'วางสคริปต์เอง'", "error");
+        } else {
+            if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน หรือเลือกโหมด 'วางสคริปต์เอง'", "error");
+        }
     }
 
     // Get selected persona
     const persona = state.packagingPersonas[state.selectedPkgPersonaIndex];
     if (!persona) return showToast("กรุณาเลือก Packaging Persona ก่อน", "error");
 
-    // Snapshot: clone based on mode
-    if (state.storyMode === 'creator') {
-        state.packagingInputSnapshot = state.storyResultData;
-    } else {
-        state.packagingInputSnapshot = JSON.parse(JSON.stringify(state.contentModel));
+    // Process Snapshot & Validation if coming from Story
+    if (sourceMode === 'from_story') {
+        if (state.storyMode === 'creator') {
+            state.packagingInputSnapshot = state.storyResultData;
+        } else {
+            state.packagingInputSnapshot = JSON.parse(JSON.stringify(state.contentModel));
+        }
+        state.packagingSnapshotVersion = state.storyVersion;
     }
-    state.packagingSnapshotVersion = state.storyVersion;
 
-    const topicName = (state.storyMode === 'creator')
-        ? (els.storyTopic.value.trim() || "Creator Story")
-        : ((state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic");
+    const topicName = (sourceMode === 'custom_text')
+        ? "Custom Script Input"
+        : ((state.storyMode === 'creator')
+            ? (els.storyTopic.value.trim() || "Creator Story")
+            : ((state.packagingInputSnapshot.meta && state.packagingInputSnapshot.meta.topic) || "Unknown Topic"));
 
     setLoading(true, els.generatePackagingBtn);
     els.packagingResultsSection.hidden = true;
@@ -1976,9 +2005,14 @@ async function generatePackaging() {
             : '';
 
         // Build content block based on mode
-        const contentBlock = (state.storyMode === 'creator')
-            ? state.packagingInputSnapshot
-            : JSON.stringify(state.packagingInputSnapshot, null, 2);
+        let contentBlock = "";
+        if (sourceMode === 'custom_text') {
+            contentBlock = els.packagingCustomText.value.trim();
+        } else {
+            contentBlock = (state.storyMode === 'creator')
+                ? state.packagingInputSnapshot
+                : JSON.stringify(state.packagingInputSnapshot, null, 2);
+        }
 
         const currentPkgMode = state.packagingMode || 'structured';
 
@@ -2457,19 +2491,33 @@ window.addEventListener('click', (e) => { if (e.target === els.pkgPersonaModal) 
 async function regenerateShortScript() {
     if (!getActiveApiKey()) return showToast("กรุณาตั้งค่า API Key ก่อน", "error") || (els.settingsModal.style.display = "block");
 
-    // Dual-mode validation (same as packaging)
-    if (state.storyMode === 'creator') {
-        if (!state.storyResultData || !state.storyResultData.trim()) return showToast("กรุณา Generate Story ก่อน", "error");
+    const sourceMode = state.packagingMode || 'from_story';
+
+    // Validation based on source mode
+    if (sourceMode === 'custom_text') {
+        if (!els.packagingCustomText.value || !els.packagingCustomText.value.trim()) {
+            return showToast("กรุณางวางสคริปต์ลงในช่อง Custom Script ก่อนกด Generate", "error");
+        }
     } else {
-        if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน", "error");
+        // Dual-mode validation (same as packaging)
+        if (state.storyMode === 'creator') {
+            if (!state.storyResultData || !state.storyResultData.trim()) return showToast("กรุณา Generate Story ก่อน", "error");
+        } else {
+            if (!state.contentModel) return showToast("กรุณา Generate Story ก่อน", "error");
+        }
     }
 
     const persona = state.packagingPersonas[state.selectedPkgPersonaIndex];
     if (!persona) return showToast("กรุณาเลือก Packaging Persona ก่อน", "error");
 
-    const contentBlock = (state.storyMode === 'creator')
-        ? state.packagingInputSnapshot
-        : JSON.stringify(state.packagingInputSnapshot, null, 2);
+    let contentBlock = "";
+    if (sourceMode === 'custom_text') {
+        contentBlock = els.packagingCustomText.value.trim();
+    } else {
+        contentBlock = (state.storyMode === 'creator')
+            ? state.packagingInputSnapshot
+            : JSON.stringify(state.packagingInputSnapshot, null, 2);
+    }
 
     // Set UI loading state
     els.regenerateShortScriptBtn.disabled = true;

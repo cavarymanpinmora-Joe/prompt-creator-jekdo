@@ -501,19 +501,41 @@
                     </div>
                 </section>
 
-                <!-- Output Mode Toggle -->
+                <!-- Custom Input Area (Formerly Free Text Mode) -->
                 <div class="packaging-mode-toggle-container glass-panel"
                     style="padding: 16px 20px; margin-bottom: 15px;">
                     <div style="margin-bottom: 10px; color: var(--text-gray); font-size: 0.85rem; font-weight: 500;">
-                        <i class="fa-solid fa-sliders"></i> โหมดการส่งออก (Output Mode)
+                        <i class="fa-solid fa-square-pen"></i> แหล่งข้อมูล (Source Data)
                     </div>
                     <div class="story-mode-toggle">
-                        <button class="story-mode-btn packaging-mode-btn active" data-mode="freetext">
-                            <i class="fa-solid fa-feather"></i> Free Text Mode (เขียนข้อความอิสระ)
+                        <button class="story-mode-btn packaging-mode-btn active" data-mode="from_story">
+                            <i class="fa-solid fa-link"></i> ดึงจาก Story ล่าสุด
                         </button>
-                        <button class="story-mode-btn packaging-mode-btn" data-mode="structured">
-                            <i class="fa-solid fa-layer-group"></i> Structured Mode (การ์ด JSON)
+                        <button class="story-mode-btn packaging-mode-btn" data-mode="custom_text">
+                            <i class="fa-solid fa-keyboard"></i> วางสคริปต์เอง (Custom Input)
                         </button>
+                    </div>
+                </div>
+
+                <!-- Custom Text Input Section -->
+                <div id="packagingCustomInputView" class="result-card glass-panel video-compact"
+                    style="flex-direction: column; display: none; margin-bottom: 15px;">
+                    <div class="card-header-compact"
+                        style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">
+                        <div class="header-title">
+                            <i class="fa-solid fa-file-pen"></i>
+                            <h3>วางสคริปต์ของคุณที่นี่ (Custom Script)</h3>
+                        </div>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <button class="copy-btn-large" onclick="openPackagingFullscreen()"
+                                style="background: rgba(251, 191, 36, 0.1); color: #fcd34d; border-color: rgba(251, 191, 36, 0.3);">
+                                <i class="fa-solid fa-expand"></i> Expand
+                            </button>
+                        </div>
+                    </div>
+                    <div class="story-view-content" style="display: block;">
+                        <textarea id="packagingCustomText" class="story-editable-output"
+                            placeholder="วางเนื้อหา สคริปต์ หรือบทความของคุณทั้งหมดที่นี่ เพื่อให้ AI วิเคราะห์ทำ Packaging..."></textarea>
                     </div>
                 </div>
 
@@ -590,24 +612,6 @@
                                         class="fa-regular fa-copy"></i> COPY VOICE</button>
                             </div>
                             <div id="voiceRecommendationContent" class="packaging-fields"></div>
-                        </div>
-                    </div>
-
-                    <!-- Free Text Viewer -->
-                    <div id="packagingFreeTextView" class="result-card glass-panel video-compact"
-                        style="flex-direction: column; display: none;">
-                        <div class="card-header-compact"
-                            style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">
-                            <div class="header-title">
-                                <i class="fa-solid fa-feather"></i>
-                                <h3>Packaging Free Text Output</h3>
-                            </div>
-                            <button class="copy-btn-large" onclick="copyPackagingSection('freeText')"><i
-                                    class="fa-regular fa-copy"></i> COPY TEXT</button>
-                        </div>
-                        <div class="story-view-content" style="display: block;">
-                            <textarea id="resultPackagingFreeText" class="story-editable-output" readonly
-                                placeholder="เนื้อหาจะแสดงที่นี่..."></textarea>
                         </div>
                     </div>
                 </section>
