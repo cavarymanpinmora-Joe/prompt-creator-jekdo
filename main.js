@@ -799,8 +799,15 @@ async function generateIdeas() {
             lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
         }
 
+        // Clean conflicting output formats from the persona prompt
+        let cleanIdeatorPrompt = persona.ideatorPrompt;
+        const outputFormatIndex = cleanIdeatorPrompt.indexOf('[Output Format]');
+        if (outputFormatIndex !== -1) {
+            cleanIdeatorPrompt = cleanIdeatorPrompt.substring(0, outputFormatIndex);
+        }
+
         const prompt = `[SYSTEM INSTRUCTION]
-${persona.ideatorPrompt}
+${cleanIdeatorPrompt}
 
 [USER REQUEST]
 ${userInput}
