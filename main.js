@@ -822,13 +822,22 @@ ${lengthInstruction}
 [{"title":"...","description":"...","hook":"..."}]`;
 
         let textOutput = await callAI(prompt);
-        textOutput = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
 
         let ideas;
         try {
-            ideas = JSON.parse(textOutput);
+            // Remove markdown code blocks if any
+            let cleanText = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+
+            // Extract the first JSON array [] block in case AI adds conversational text
+            const arrayMatch = cleanText.match(/\[\s*\{[\s\S]*\}\s*\]/);
+            if (arrayMatch) {
+                cleanText = arrayMatch[0];
+            }
+
+            ideas = JSON.parse(cleanText);
             if (!Array.isArray(ideas)) ideas = [ideas];
-        } catch {
+        } catch (e) {
+            console.error("JSON Parse Error:", e, textOutput);
             showToast("⚠️ AI ส่ง output ที่ไม่ใช่ JSON ลองใหม่อีกครั้ง", "error");
             els.generateStoryBtn.disabled = false;
             updateStoryButtonLabel(persona);
