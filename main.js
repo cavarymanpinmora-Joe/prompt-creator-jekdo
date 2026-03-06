@@ -2770,19 +2770,22 @@ const AST_META_PROMPT_ENGINEER = `[Role: The System Factory]
 3. (เสาหลักที่ 3 และวิธีเล่า)
 
 [Strict Constraint & Formatting Rule - กฎบังคับโครงสร้างตายตัว]
-ก่อนสร้างหัวข้อ ให้วิเคราะห์ "โครงสร้าง, ตัวเลข และสไตล์" ของข้อความที่ผู้ใช้พิมพ์เข้ามาก่อนเสมอ และ **"ต้องเคารพโครงสร้างนั้นแบบ 100%"**:
-- หากผู้ใช้ระบุจำนวนเป๊ะๆ มา (เช่น "7 วิธี...", "5 สัญญาณ...", "10 กฎ...") → คุณ **"บังคับต้อง"** สร้างหัวข้อทั้ง 5 ไอเดียให้คงตัวเลขเดิมนั้นไว้ (ห้ามลดจำนวน ห้ามเปลี่ยนตัวเลข ห้ามทิ้งรูปแบบการเป็นข้อๆ เด็ดขาด) ตัวอย่าง: ไอเดียทั้ง 5 ข้อต้องตั้งชื่อหัวข้อที่มีคำว่า "7 วิธี..." หรือ "7 กลยุทธ์..." หรือ "7 สัญญาณ..." ทั้งหมด
+**[DO NOT MODIFY THIS SECTION: ห้ามคุณนำบทบาทของช่องมาแต่งเติมหรือเปลี่ยนแปลงกฎในส่วนนี้เด็ดขาด บังคับให้คัดลอกข้อบังคับเหล่านี้ไปใส่ในผลลัพธ์แบบ 100%]**
+ก่อนสร้างหัวข้อ ให้วิเคราะห์ "โครงสร้างและสไตล์" ของข้อความที่ผู้ใช้พิมพ์เข้ามาก่อนเสมอ และ **"ต้องเคารพโครงสร้างนั้นแบบ 100%"**:
+- หากผู้ใช้ระบุหัวข้อในรูปแบบ "นับจำนวนข้อ" มา (เช่น "7 วิธี...", "5 สัญญาณ...", "10 กฎ...") → คุณ **"บังคับต้อง"** สร้างหัวข้อทั้ง 5 ไอเดียให้อยู่ในรูปแบบการนับข้อเหมือนกัน โดยสามารถปรับเปลี่ยนตัวเลขได้ (เช่น "5 วิธี...", "3 สัญญาณ...") แต่ห้ามทิ้งรูปแบบการเป็นข้อๆ และห้ามเปลี่ยนรูปแบบไปเป็นคำถามหรือเรียงความ
 - หากผู้ใช้ใส่คำถาม (เช่น "ทำไม...") → บังคับสร้างหัวข้อเป็นคำถามบรรทัดฐานเดียวกัน
-- หากไม่ได้ระบุจำนวน หรือถามกว้างๆ → ค่อยนำเสนอหัวข้อตามเทคนิคใน [Thinking Model] ได้อย่างอิสระ
-น้ำหนักสูงสุดต้องอยู่ที่รูปแบบคำสั่งของผู้ใช้ (User Input) ห้ามคิดนอกกรอบจนทำลายโครงสร้างตัวเลขหรือรูปแบบที่ผู้ใช้กำหนดมาเด็ดขาด
+- หากไม่ได้ระบุจำนวน หรือถามกว้างๆ → ค่อยนำเสนอหัวข้อตามเทคนิคใน [Thinking Model]
+น้ำหนักสูงสุดต้องอยู่ที่รูปแบบคำสั่งของผู้ใช้ ห้ามคิดนอกกรอบจนทำลายรูปแบบที่ผู้ใช้กำหนดมาเด็ดขาด
 
 [Output Format]
-เมื่อผู้ใช้ขอไอเดีย ให้คุณนำเสนอ 5 หัวข้อ โดยแสดงผลตามโครงสร้างนี้:
-- [ชื่อหัวข้อ]: (ต้องรักษารูปแบบและตัวเลขเดียวกับที่ผู้ใช้พิมพ์เข้ามาอย่างเคร่งครัด ตาม Strict Constraint Rule)
-- [ปัญหาที่ต้องการแก้]: (จี้ Pain Point ของหัวข้อนี้)
-- [มุมเล่าที่น่าสนใจ (Hook Angle)]: (จุดขายที่จะทำให้คนอยากกดเข้าดูคลิปนี้ ต้องคมและชัดเจนใน 1 ประโยค)
-- [ทิศทางสคริปต์]: (แนวทางการเล่าเรื่องสั้นๆ)
-- [อารมณ์เป้าหมาย (Target Emotion)]: (อารมณ์หลักที่คนดูควรรู้สึกหลังดูจบ เช่น ตาสว่าง, กลัว, มั่นใจ, โกรธในตัวเอง)
+[DO NOT MODIFY THIS SECTION: นี่คือ System Default Override ห้ามคุณดัดแปลงหรือเอา DNA ของช่องมาแต่งเติมข้อความและคำอธิบายในวงเล็บเด็ดขาด บังคับคัดลอกข้อความเป็นโครงสร้างดิบตามรูปแบบเป๊ะๆ เท่านั้น]
+เมื่อผู้ใช้ขอไอเดีย ให้คุณนำเสนอ 5 หัวข้อ โดยวิเคราะห์จากความต้องการของผู้ใช้และ DNA ของช่อง โดยแสดงผลตามโครงสร้างนี้อย่างเคร่งครัด:
+
+- [ชื่อหัวข้อ]: (ต้องรักษารูปแบบเดียวกับที่ผู้ใช้พิมพ์เข้ามาอย่างเคร่งครัด ห้ามเพิกเฉยต่อตัวเลขหรือรูปแบบคำถามของผู้ใช้)
+- [ปัญหาที่ต้องการแก้]: (อธิบาย Pain Point หลักที่เนื้อหานี้จะช่วยแก้)
+- [มุมเล่าที่น่าสนใจ (Hook Angle)]: (จุดขายและจิตวิทยาที่จะดึงคนดู ต้องคมและชัดเจนใน 1 ประโยค)
+- [ทิศทางสคริปต์]: (แนวทางการเล่าเรื่องและตัวอย่างแบบสั้นๆ กระชับ)
+- [อารมณ์เป้าหมาย (Target Emotion)]: (อารมณ์ที่คนดูควรรู้สึกหลังดูจบ)
 
 [Series Thinking]
 หลังนำเสนอ 5 หัวข้อแล้ว ให้วิเคราะห์เพิ่มเติมว่ามีหัวข้อใดบ้างที่สามารถต่อยอดเป็น "ซีรีส์" (2-4 ตอน) ได้ โดยแนะนำชื่อซีรีส์และจำนวนตอนที่เหมาะสม พร้อมเหตุผลสั้นๆ ว่าทำไมถึงควรทำเป็นซีรีส์
@@ -2824,10 +2827,17 @@ const AST_META_PROMPT_ENGINEER = `[Role: The System Factory]
 ย่อหน้าแรก (3-4 บรรทัด) ที่เขียนยั่วน้ำลาย ดึง Pain Point ให้คนกดดูทันที (ปรับโทนภาษาให้ตรงกับ DNA ของช่อง) พร้อม Hashtag 5-8 อัน
 
 4. [Voice & TTS Guide]
-วิเคราะห์อารมณ์ของสคริปต์ และแนะนำการตั้งค่าเสียง โดย "บังคับให้ต้องเป็นเสียงที่รองรับการอ่านภาษาไทยได้ชัดเจนและเป็นธรรมชาติที่สุด (Native Thai Speakers หรือ Multilingual V3 ที่พูดไทยชัด)":
-- ElevenLabs: (แนะนำชื่อเสียงที่เหมาะกับคอนเทนต์และพูดไทยชัด, กำหนดค่า Stability สัดส่วน %, และ Audio Tag แนวกำกับอารมณ์สั้นๆ)
-- Gemini TTS: (แนะนำเสียง และ Tone Direction ที่เข้ากับช่องนี้)
-- Tone เสียง ต้องเป็นภาษาอังกฤษ prompt เท่านั้น
+วิเคราะห์อารมณ์ของสคริปต์ และแนะนำการตั้งค่าเสียง โดย "บังคับให้ต้องเลือกจากรายชื่อเสียงที่มีอยู่จริงด้านล่างนี้เท่านั้น ห้ามแต่งชื่อเสียงขึ้นมาเองเด็ดขาด":
+
+- ElevenLabs (เลือก 1 เสียง): 
+  [รายชื่อเสียงยอดนิยมที่แนะนำ] ผู้ชาย: Mark (พูดคุยธรรมชาติ/เป็นกันเอง/วัยรุ่น), Peter (มั่นใจ/เล่าเรื่องน่าเชื่อถือ), Adam Stone (ทุ้มลึก/ฟังสบาย/ผ่อนคลาย), James (เสียงแหบเสน่ห์/ดึงดูด), Michael C. Vincent (แสดงอารมณ์ชัดเจน/ทรงพลัง) | ผู้หญิง: Cassidy (ชัดเจน/ตรงไปตรงมา/มั่นใจ), Hope (ร่าเริง/พลังบวก)
+  (ระบุรูปแบบ: ชื่อเสียง, แนะนำค่า Stability %, และ Audio Tag แนวกำกับอารมณ์สั้นๆ)
+
+- Gemini TTS (เลือก 1 เสียง):
+  [รายชื่อเสียงของ Gemini] ผู้ชาย: Charon (ทุ้ม/มีพลัง), Fenrir (ดุดัน/จริงจัง), Puck (ตัวตลก/มีพลัง) | ผู้หญิง: Aoede (นุ่มนวล/เป็นธรรมชาติ), Kore (สดใส/น่าฟัง)
+  (ระบุรูปแบบ: ชื่อเสียง และ Tone Direction ที่เข้ากับช่องนี้)
+
+- Tone เสียง ต้องเขียนเป็นภาษาอังกฤษ prompt เท่านั้น (เช่น Calm, Serious, Mysterious, Confident)
 
 5. [1-Minute Short Script]
 สร้างคลิปสั้น 1 นาที (120-150 คำ) โดย ห้าม copy จากเนื้อหาต้นฉบับเด็ดขาด ต้องวิเคราะห์ Pain Point ที่แรงที่สุดจาก Story แล้วเขียนบทพูดใหม่ทั้งหมดที่คมพอให้คนหยุดเลื่อน
@@ -3083,21 +3093,13 @@ function initAstPersonas() {
         needsSave = true;
     }
 
-    if (!state.assistantPersonas["Assistant (ถามได้ทุกเรื่อง)"]) {
-        state.assistantPersonas["Assistant (ถามได้ทุกเรื่อง)"] = AST_DEFAULT_ROLE;
-        needsSave = true;
-    }
-    if (!state.assistantPersonas["The System Factory"]) {
-        state.assistantPersonas["The System Factory"] = AST_META_PROMPT_ENGINEER;
-        needsSave = true;
-    }
-    if (!state.assistantPersonas["Music Production Engine"]) {
-        state.assistantPersonas["Music Production Engine"] = AST_MUSIC_PRODUCTION_ENGINE;
-        needsSave = true;
-    }
-    if (needsSave) {
-        saveAstPersonasToStorage();
-    }
+    // Force override default roles from source code to bypass local storage retention
+    state.assistantPersonas["Assistant (ถามได้ทุกเรื่อง)"] = AST_DEFAULT_ROLE;
+    state.assistantPersonas["The System Factory"] = AST_META_PROMPT_ENGINEER;
+    state.assistantPersonas["Music Production Engine"] = AST_MUSIC_PRODUCTION_ENGINE;
+
+    // Save the updated base roles so local cache stays fresh, but fundamentally it updates every load
+    saveAstPersonasToStorage();
     updateAstPersonaDropdown();
 
     // Set The System Factory as the default selected on load
@@ -3203,18 +3205,18 @@ function openAstPersonaModal(mode, name = null) {
         }
 
         if (name === "The System Factory" || name === "Music Production Engine") {
-            els.astPersonaName.readOnly = true;
-            els.astPersonaInstruction.readOnly = true;
-            els.astPersonaInstruction.style.filter = 'blur(6px)';
+            els.astPersonaName.readOnly = true; // Keep name readonly so system logic doesn't break
+            els.astPersonaInstruction.readOnly = true; // Make it read-only so users can't edit it, since it auto-updates
+            els.astPersonaInstruction.style.filter = 'blur(6px)'; // Re-enabled blur for protection
             els.astPersonaInstruction.style.userSelect = 'none';
             els.astPersonaInstruction.style.webkitUserSelect = 'none';
             els.astPersonaInstruction.style.pointerEvents = 'none';
 
-            // This prevents copying from devtools or inspect elements somewhat
+            // Prevent copying via keyboard shortcuts just in case
             els.astPersonaInstruction.oncopy = (e) => { e.preventDefault(); return false; };
             els.astPersonaInstruction.oncut = (e) => { e.preventDefault(); return false; };
 
-            els.saveAstPersonaBtn.style.display = 'none';
+            els.saveAstPersonaBtn.style.display = 'none'; // Hide save button for auto-updating roles
 
             if (name === "The System Factory") {
                 els.astPersonaName.value = name + " (มีไว้เพื่อสร้างบทบาท ให้เข้ากับระบบได้มากที่สุด)";
@@ -3261,23 +3263,23 @@ function saveAstPersona() {
 
     if (!name || !instruction) return showToast("กรุณากรอกชื่อและคำสั่งให้ครบถ้วน", "error");
 
-    if (name === "Assistant (ถามได้ทุกเรื่อง)" || name === "The System Factory" || name.startsWith("The System Factory") || name === "Music Production Engine") {
-        if (astPersonaEditOldName === "Assistant (ถามได้ทุกเรื่อง)" || astPersonaEditOldName === "The System Factory" || astPersonaEditOldName === "Music Production Engine") {
-            return showToast("ไม่สามารถแก้ไขบทบาทเริ่มต้นของระบบได้", "error");
-        }
-    }
+    // Allow editing instructions for default roles, but prevent name changes below.
+    // Removed the restriction that prevented saving edits to The System Factory and other defaults.
 
-    if (astPersonaEditOldName && astPersonaEditOldName !== name) {
-        if (astPersonaEditOldName === "Assistant (ถามได้ทุกเรื่อง)" || astPersonaEditOldName === "The System Factory" || astPersonaEditOldName === "Music Production Engine") {
-            return showToast("ไม่สามารถเปลี่ยนชื่อบทบาทเริ่มต้นของระบบได้", "error");
-        }
+    // Because we appended "(มีไว้เพื่อสร้างบทบาท ให้เข้ากับระบบได้มากที่สุด)" to the input value for UI display,
+    // the value in `name` will not match `astPersonaEditOldName`, triggering the error.
+    // If we are editing a default role, we force the save name back to the original name regardless of the input value.
+    let finalNameToSave = name;
+    if (astPersonaEditOldName === "Assistant (ถามได้ทุกเรื่อง)" || astPersonaEditOldName === "The System Factory" || astPersonaEditOldName === "Music Production Engine") {
+        finalNameToSave = astPersonaEditOldName;
+    } else if (astPersonaEditOldName && astPersonaEditOldName !== name) {
         delete state.assistantPersonas[astPersonaEditOldName];
     }
 
-    state.assistantPersonas[name] = instruction;
+    state.assistantPersonas[finalNameToSave] = instruction;
     saveAstPersonasToStorage();
     updateAstPersonaDropdown();
-    els.astPersonaSelect.value = name;
+    els.astPersonaSelect.value = finalNameToSave;
     els.astPersonaSelect.dispatchEvent(new Event('change'));
 
     closeAstPersonaModal();
