@@ -777,11 +777,37 @@ async function generateIdeas() {
     els.storyResultsSection.hidden = true;
 
     try {
+        // Map minutes to character ranges
+        const LENGTH_MAP = {
+            '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
+            '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
+            '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
+            '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
+            '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
+            '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+        };
+
+        let lengthInstruction;
+        const selectedLen = els.storyLengthSelect.value;
+        if (selectedLen === 'custom') {
+            const customLen = els.storyLengthCustomInput.value.trim();
+            lengthInstruction = customLen ? `ความยาวระดับที่ต้องการ: ${customLen}` : "ความยาวที่ต้องการ: ไม่ระบุความยาวที่แน่นอน";
+        } else if (LENGTH_MAP[selectedLen]) {
+            const len = LENGTH_MAP[selectedLen];
+            lengthInstruction = `ความยาวรดับที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`;
+        } else {
+            lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
+        }
+
         const prompt = `[SYSTEM INSTRUCTION]
 ${persona.ideatorPrompt}
 
 [USER REQUEST]
 ${userInput}
+
+[REQUIREMENT]
+${lengthInstruction}
+สำคัญ: โปรดคิดหัวข้อที่มีความลึกและกว้างเพียงพอที่จะนำไปขยายเขียนสคริปต์ให้ได้ความยาวระดับนี้ (หากเวลายาวมาก หัวข้อควรครอบคลุมหลายแง่มุม ไม่แคบจนเกินไป)
 
 [OUTPUT FORMAT]
 ตอบเป็น JSON array เท่านั้น ห้ามมีข้อความอื่นใดนอก JSON
@@ -1388,7 +1414,7 @@ async function generateStoryPrompts(topicOverride) {
             '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
             '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
             '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
-            '20-30': { min: 10000, max: 15000, label: '20-30 นาที' }
+            '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
         };
 
         let lengthInstruction;
@@ -1403,6 +1429,11 @@ async function generateStoryPrompts(topicOverride) {
             lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
         }
 
+        let expansionRule = "";
+        if (selectedLen !== 'custom' && selectedLen !== '') {
+            expansionRule = `\n\nข้อควรระวังสำคัญ!! เพื่อให้ได้ความยาวตามที่กำหนด ${lengthInstruction}: หากหัวข้อมีประเด็นน้อย คุณ **ต้อง** ขยายความแต่ละประเด็นให้ลึกที่สุด โดยใส่ "กรณีศึกษา (Case Studies)", "การยกตัวอย่างสถานการณ์จริง (Real-life examples)", "วิธีการนำไปใช้แบบ Step-by-step", หรือ "การเล่าเรื่องเปรียบเปรย (Storytelling)" ลงไปในเนื้อหาด้วย เพื่อให้จำนวนตัวอักษรถึงเป้าหมายที่กำหนด`;
+        }
+
         // Safety lock: force creator mode while automation is disabled
         if (state.storyMode !== 'creator') state.storyMode = 'creator';
 
@@ -1414,7 +1445,7 @@ async function generateStoryPrompts(topicOverride) {
 ${topic}
 
 ข้อกำหนดเพิ่มเติม:
-${lengthInstruction}
+${lengthInstruction}${expansionRule}
 
 กรุณาเขียนเนื้อหาสคริปต์เต็มตามหัวข้อและบทบาทที่กำหนด ตอบเป็นข้อความล้วนเท่านั้น ห้ามใช้ JSON ห้ามใช้ markdown`;
 
@@ -1439,7 +1470,7 @@ ${lengthInstruction}
 ${topic}
 
 ข้อกำหนดเพิ่มเติม:
-${lengthInstruction}
+${lengthInstruction}${expansionRule}
 
 คุณต้องตอบกลับเป็น valid JSON เท่านั้น ห้ามมี markdown ห้ามมีคำอธิบาย ห้ามมีข้อความใดๆ นอก JSON
 ใช้ schema structure นี้เท่านั้น:
