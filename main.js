@@ -1383,8 +1383,11 @@ async function generatePrompts() {
         const selectedPersona = els.personaSelect.value;
         const isUGC = selectedPersona && selectedPersona.toLowerCase().includes("ugc");
 
-        els.resultImage.value = data.image_prompt;
-
+        let extractedPrompt = data.image_prompt;
+        if (typeof extractedPrompt === 'object' && extractedPrompt !== null) {
+            extractedPrompt = JSON.stringify(extractedPrompt, null, 2);
+        }
+        els.resultImage.value = extractedPrompt || '';
         if (isUGC) {
             els.resultVideoWalk.value = UGC_VIDEO_PROMPT_STATIC.trim();
             els.resultVideoZoom.value = UGC_VIDEO_PROMPT_ZOOM.trim();
@@ -1591,6 +1594,7 @@ function copyToClipboard(id) {
     const text = (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el.value : el.textContent;
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
+window.copyToClipboard = copyToClipboard;
 
 // --- Apply Story Mode UI Visibility ---
 function applyStoryModeUI() {
