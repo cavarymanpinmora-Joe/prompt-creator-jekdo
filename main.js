@@ -3411,6 +3411,8 @@ function copyAssistantResult() {
 // --- Studio State ---
 let studioState = {
     currentStep: 1,
+    studioIdeas: [],      // Array of { title, description, hook }
+    selectedIdeaIndex: -1, // Which idea was selected
     scriptText: '',
     parsedChunks: [], // Array of { label, cue, text }
     generatedImages: {}, // { sceneIndex: { url, prompt } }
@@ -3430,7 +3432,13 @@ function initStudio() {
         });
     });
 
-    // Generate Script button
+    // Generate Ideas button (Step 1)
+    const genIdeasBtn = document.getElementById('studioGenerateIdeasBtn');
+    if (genIdeasBtn) {
+        genIdeasBtn.addEventListener('click', studioGenerateIdeas);
+    }
+
+    // Generate Script button (Step 2)
     const genBtn = document.getElementById('studioGenerateScriptBtn');
     if (genBtn) {
         genBtn.addEventListener('click', studioGenerateScript);
@@ -3456,11 +3464,11 @@ function updateStudioPersonaDropdown() {
 
 // --- Stepper Navigation ---
 function studioGoToStep(stepNum) {
-    if (stepNum < 1 || stepNum > 4) return;
+    if (stepNum < 1 || stepNum > 5) return;
     studioState.currentStep = stepNum;
 
     // Hide all panels
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= 5; i++) {
         const panel = document.getElementById(`studioStep${i}`);
         if (panel) panel.style.display = 'none';
     }
@@ -3489,19 +3497,170 @@ function studioGoToStep(stepNum) {
         }
     });
 
-    // If navigating to Step 2/3, populate chunks/scenes if available
-    if (stepNum === 2 && studioState.parsedChunks.length > 0) {
+    // If navigating to Step 3/4, populate chunks/scenes if available
+    if (stepNum === 3 && studioState.parsedChunks.length > 0) {
         renderVoiceChunks();
     }
-    if (stepNum === 3 && studioState.parsedChunks.length > 0) {
+    if (stepNum === 4 && studioState.parsedChunks.length > 0) {
         renderVisualScenes();
     }
-    if (stepNum === 4) {
+    if (stepNum === 5) {
         renderExportSummary();
     }
 }
 
-// --- Script Generation (Box 1) ---
+// --- Ideator Generation (Step 1: Box 1) ---
+async function studioGenerateIdeas() {
+    if (!getActiveApiKey()) {
+        showToast("กรุณาตั้งค่า API Key ก่อน", "error");
+        els.settingsModal.style.display = "block";
+        return;
+    }
+
+    const personaName = document.getElementById('studioPersonaSelect').value;
+    const userInput = document.getElementById('studioIdeaInput').value.trim();
+    const lengthVal = document.getElementById('studioLengthSelect').value;
+
+    if (!personaName) return showToast("กรุณาเลือกบทบาท AI", "error");
+    if (!userInput) return showToast("กรุณาพิมพ์สิ่งที่ต้องการ เช่น 'ขอหัวข้อเกี่ยวกับการพัฒนาตัวเอง 5 ข้อ'", "error");
+
+    const persona = state.storyPersonas[personaName];
+    if (!persona) return showToast("ไม่พบบทบาทที่เลือก", "error");
+
+    const LENGTH_MAP = {
+        '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
+        '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
+        '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
+        '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
+        '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
+        '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+    };
+    const len = LENGTH_MAP[lengthVal];
+    const lengthInstruction = len
+        ? `ความยาวระดับที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`
+        : "ความยาวที่ต้องการ: ไม่ระบุ";
+
+    // Check if persona has ideatorPrompt, otherwise use generic ideator
+    let ideatorSystemPrompt;
+    if (persona.ideatorPrompt && persona.ideatorPrompt.trim()) {
+        let cleanIdeatorPrompt = persona.ideatorPrompt;
+        const outputFormatIndex = cleanIdeatorPrompt.indexOf('[Output Format]');
+        if (outputFormatIndex !== -1) {
+            cleanIdeatorPrompt = cleanIdeatorPrompt.substring(0, outputFormatIndex);
+        }
+        ideatorSystemPrompt = cleanIdeatorPrompt;
+    } else {
+        ideatorSystemPrompt = `คุณคือ Content Ideator มืออาชีพ ที่เชี่ยวชาญในการคิดหัวข้อคลิปที่น่าสนใจ มี Hook แรง และมีศักยภาพในการดึงดูดคนดู`;
+    }
+
+    const prompt = `[SYSTEM INSTRUCTION]
+${ideatorSystemPrompt}
+
+[USER REQUEST]
+${userInput}
+
+[REQUIREMENT]
+${lengthInstruction}
+สำคัญ: โปรดคิดหัวข้อที่มีความลึกและกว้างเพียงพอที่จะนำไปขยายเขียนสคริปต์ให้ได้ความยาวระดับนี้
+
+[OUTPUT FORMAT]
+ตอบเป็น JSON array เท่านั้น ห้ามมีข้อความอื่นใดนอก JSON
+**สำคัญมาก: ข้อความทั้งหมดใน JSON (title, description, hook) ต้องเขียนเป็นภาษาไทย (THAI LANGUAGE) เท่านั้น**
+
+แต่ละ item ใน array ต้องมี:
+- "title": ชื่อหัวข้อสั้นๆ
+- "description": คำอธิบายสั้นๆ ว่าหัวข้อนี้น่าสนใจยังไง
+- "hook": ประโยคเปิดเรื่องที่ดึงดูดคนดู
+
+ตัวอย่าง JSON:
+[{"title":"...","description":"...","hook":"..."}]`;
+
+    // Set loading state
+    const btn = document.getElementById('studioGenerateIdeasBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังคิดหัวข้อ...';
+    document.getElementById('studioIdeaCardsSection').style.display = 'none';
+
+    try {
+        let textOutput = await callAI(prompt);
+
+        let ideas;
+        try {
+            let cleanText = textOutput.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+            const arrayMatch = cleanText.match(/\[\s*\{[\s\S]*\}\s*\]/);
+            if (arrayMatch) cleanText = arrayMatch[0];
+            ideas = JSON.parse(cleanText);
+            if (!Array.isArray(ideas)) ideas = [ideas];
+        } catch (e) {
+            console.error("JSON Parse Error:", e, textOutput);
+            showToast("⚠️ AI ส่ง output ที่ไม่ใช่ JSON ลองใหม่อีกครั้ง", "error");
+            return;
+        }
+
+        // Store ideas
+        studioState.studioIdeas = ideas;
+        studioState.selectedIdeaIndex = -1;
+
+        // Render idea cards
+        renderStudioIdeaCards(ideas);
+        document.getElementById('studioIdeaCardsSection').style.display = 'block';
+        document.getElementById('studioIdeaCardsSection').scrollIntoView({ behavior: 'smooth' });
+
+        showToast(`สร้างหัวข้อสำเร็จ! (${ideas.length} หัวข้อ)`, "success");
+    } catch (err) {
+        showToast("เกิดข้อผิดพลาด: " + err.message, "error");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-lightbulb"></i> คิดหัวข้อ (Generate Ideas)';
+    }
+}
+
+function renderStudioIdeaCards(ideas) {
+    const grid = document.getElementById('studioIdeaCardsGrid');
+    grid.innerHTML = '';
+    ideas.forEach((idea, index) => {
+        const card = document.createElement('div');
+        card.className = 'idea-card glass-panel';
+        card.innerHTML = `
+            <div class="idea-card-number">${index + 1}</div>
+            <div class="idea-card-body">
+                <h3 class="idea-card-title">${idea.title || 'Untitled'}</h3>
+                <p class="idea-card-desc">${idea.description || ''}</p>
+                ${idea.hook ? `<p class="idea-card-hook"><i class="fa-solid fa-quote-left"></i> ${idea.hook}</p>` : ''}
+            </div>
+            <button class="idea-card-select-btn" onclick="studioSelectIdea(${index})">
+                <i class="fa-solid fa-check"></i> เลือกหัวข้อนี้
+            </button>
+        `;
+        grid.appendChild(card);
+    });
+}
+
+function studioSelectIdea(index) {
+    const idea = studioState.studioIdeas[index];
+    if (!idea) return showToast("ไม่พบหัวข้อที่เลือก", "error");
+
+    // Highlight selected card
+    document.querySelectorAll('#studioIdeaCardsGrid .idea-card').forEach(c => c.classList.remove('selected'));
+    document.getElementById('studioIdeaCardsGrid').children[index].classList.add('selected');
+    studioState.selectedIdeaIndex = index;
+
+    // Build the topic text for Step 2 (Script Engine)
+    let topicText = `หัวข้อ: ${idea.title}\n`;
+    if (idea.description) topicText += `รายละเอียด: ${idea.description}\n`;
+    if (idea.hook) topicText += `Hook: ${idea.hook}`;
+
+    // Auto-fill the script topic in Step 2
+    const topicInput = document.getElementById('studioTopicInput');
+    if (topicInput) topicInput.value = topicText.trim();
+
+    showToast(`เลือกหัวข้อ "${idea.title}" แล้ว! กำลังไป Step 2...`, "success");
+
+    // Navigate to Step 2 (Script Engine) after a moment
+    setTimeout(() => studioGoToStep(2), 800);
+}
+
+// --- Script Generation (Step 2: Box 2) ---
 async function studioGenerateScript() {
     if (!getActiveApiKey()) {
         showToast("กรุณาตั้งค่า API Key ก่อน", "error");
@@ -3823,6 +3982,7 @@ window.studioToggleScene = studioToggleScene;
 window.studioCopyScenePrompt = studioCopyScenePrompt;
 window.studioGenerateSceneImage = studioGenerateSceneImage;
 window.studioRegenerateSceneImage = studioRegenerateSceneImage;
+window.studioSelectIdea = studioSelectIdea;
 
 // Initialize studio when DOM is ready
 initStudio();

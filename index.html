@@ -707,35 +707,40 @@
 
             <!-- AI Studio Tab (6-Box Creator Workflow) -->
             <div id="tabStudio" class="tab-content" style="display: none;">
-                <!-- Stepper Navigation -->
+                <!-- Stepper Navigation (5 Steps) -->
                 <div class="studio-stepper glass-panel">
                     <div class="studio-step active" data-step="1">
                         <div class="step-number">1</div>
-                        <div class="step-label"><i class="fa-solid fa-scroll"></i> สร้างบท</div>
+                        <div class="step-label"><i class="fa-solid fa-lightbulb"></i> หาไอเดีย</div>
                     </div>
                     <div class="step-connector"></div>
                     <div class="studio-step" data-step="2">
                         <div class="step-number">2</div>
-                        <div class="step-label"><i class="fa-solid fa-microphone"></i> สร้างเสียง</div>
+                        <div class="step-label"><i class="fa-solid fa-scroll"></i> สร้างบท</div>
                     </div>
                     <div class="step-connector"></div>
                     <div class="studio-step" data-step="3">
                         <div class="step-number">3</div>
-                        <div class="step-label"><i class="fa-solid fa-image"></i> สร้างภาพ</div>
+                        <div class="step-label"><i class="fa-solid fa-microphone"></i> สร้างเสียง</div>
                     </div>
                     <div class="step-connector"></div>
                     <div class="studio-step" data-step="4">
                         <div class="step-number">4</div>
+                        <div class="step-label"><i class="fa-solid fa-image"></i> สร้างภาพ</div>
+                    </div>
+                    <div class="step-connector"></div>
+                    <div class="studio-step" data-step="5">
+                        <div class="step-number">5</div>
                         <div class="step-label"><i class="fa-solid fa-download"></i> ส่งออก</div>
                     </div>
                 </div>
 
-                <!-- ====== STEP 1: Script Engine ====== -->
+                <!-- ====== STEP 1: Ideator (หาไอเดีย) ====== -->
                 <div class="studio-panel" id="studioStep1" style="display: block;">
                     <section class="glass-panel">
                         <div class="panel-header">
-                            <h2><i class="fa-solid fa-scroll" style="color: #fbbf24;"></i> กล่อง 1: AI
-                                สร้างบท (Script Engine)</h2>
+                            <h2><i class="fa-solid fa-lightbulb" style="color: #fbbf24;"></i> กล่อง 1: AI คิดหัวข้อ
+                                (Ideator)</h2>
                         </div>
                         <div class="panel-content">
                             <!-- Persona Selection -->
@@ -747,13 +752,14 @@
                             </div>
                             <!-- Topic Input -->
                             <div class="input-group">
-                                <label for="studioTopicInput">หัวข้อ / โครงเรื่อง (Topic)</label>
-                                <textarea id="studioTopicInput"
-                                    placeholder="เช่น: สรุปหนังสือ Atomic Habits ภายใน 10 นาที..."></textarea>
+                                <label for="studioIdeaInput"><i class="fa-solid fa-pen-nib"></i> สิ่งที่คุณต้องการให้ AI
+                                    คิดหัวข้อ</label>
+                                <textarea id="studioIdeaInput"
+                                    placeholder="เช่น: ขอหัวข้อเกี่ยวกับการพัฒนาตัวเอง 5 ข้อ, ขอ Idea คลิปเกี่ยวกับ AI สำหรับคนทั่วไป..."></textarea>
                             </div>
                             <!-- Length Selection -->
                             <div class="input-group">
-                                <label for="studioLengthSelect">ความยาว (Length Target)</label>
+                                <label for="studioLengthSelect">ความยาวเป้าหมาย (Length Target)</label>
                                 <select id="studioLengthSelect" class="form-select">
                                     <option value="5-8">5-8 นาที (Short)</option>
                                     <option value="8-10" selected>8-10 นาที (Standard)</option>
@@ -762,6 +768,39 @@
                                     <option value="16-20">16-20 นาที (Deep Dive)</option>
                                     <option value="20-30">20-30 นาที (Extended)</option>
                                 </select>
+                            </div>
+                        </div>
+                    </section>
+                    <!-- Generate Ideas Button -->
+                    <div class="action-container">
+                        <button id="studioGenerateIdeasBtn" class="btn-generate">
+                            <i class="fa-solid fa-lightbulb"></i> คิดหัวข้อ (Generate Ideas)
+                        </button>
+                    </div>
+                    <!-- Idea Cards Grid -->
+                    <section class="results-container" id="studioIdeaCardsSection" style="display: none;">
+                        <div class="panel-header" style="margin-bottom: 12px;">
+                            <h3 style="color: #fcd34d; margin: 0;"><i class="fa-solid fa-wand-magic-sparkles"></i>
+                                เลือกหัวข้อที่ชอบ</h3>
+                        </div>
+                        <div id="studioIdeaCardsGrid" class="studio-idea-grid"></div>
+                    </section>
+                </div>
+
+                <!-- ====== STEP 2: Script Engine ====== -->
+                <div class="studio-panel" id="studioStep2" style="display: none;">
+                    <section class="glass-panel">
+                        <div class="panel-header">
+                            <h2><i class="fa-solid fa-scroll" style="color: #a78bfa;"></i> กล่อง 2: AI สร้างบท (Script
+                                Engine)</h2>
+                        </div>
+                        <div class="panel-content">
+                            <!-- Topic from Ideator (auto-filled or manual) -->
+                            <div class="input-group">
+                                <label for="studioTopicInput"><i class="fa-solid fa-lightbulb"
+                                        style="color: #fbbf24;"></i> หัวข้อที่เลือก (Topic)</label>
+                                <textarea id="studioTopicInput"
+                                    placeholder="หัวข้อจะถูกใส่อัตโนมัติจาก Step 1 หรือพิมพ์เองได้เลย..."></textarea>
                             </div>
                         </div>
                     </section>
@@ -783,7 +822,7 @@
                                 <div style="display: flex; gap: 8px; align-items: center;">
                                     <button class="copy-btn-large" onclick="studioCopyScript()"><i
                                             class="fa-regular fa-copy"></i> COPY</button>
-                                    <button class="copy-btn-large studio-next-btn" onclick="studioGoToStep(2)"
+                                    <button class="copy-btn-large studio-next-btn" onclick="studioGoToStep(3)"
                                         style="background: var(--primary); color: white;">ถัดไป: สร้างเสียง
                                         <i class="fa-solid fa-arrow-right"></i></button>
                                 </div>
@@ -794,13 +833,20 @@
                             </div>
                         </div>
                     </section>
+                    <div class="action-container" style="margin-top: 10px;">
+                        <button class="btn-generate"
+                            style="background: rgba(251,191,36,0.15); border: 1px solid rgba(251,191,36,0.4); color: #fcd34d;"
+                            onclick="studioGoToStep(1)">
+                            <i class="fa-solid fa-arrow-left"></i> กลับ: หาไอเดีย
+                        </button>
+                    </div>
                 </div>
 
-                <!-- ====== STEP 2: Voice (TTS) ====== -->
-                <div class="studio-panel" id="studioStep2" style="display: none;">
+                <!-- ====== STEP 3: Voice (TTS) ====== -->
+                <div class="studio-panel" id="studioStep3" style="display: none;">
                     <section class="glass-panel">
                         <div class="panel-header">
-                            <h2><i class="fa-solid fa-microphone" style="color: #8b5cf6;"></i> กล่อง 2: AI
+                            <h2><i class="fa-solid fa-microphone" style="color: #8b5cf6;"></i> กล่อง 3: AI
                                 สร้างเสียง (TTS Voice)</h2>
                         </div>
                         <div class="panel-content">
@@ -813,7 +859,7 @@
                             <div id="studioVoiceChunks" class="studio-voice-chunks">
                                 <div class="studio-placeholder-msg">
                                     <i class="fa-solid fa-arrow-left" style="opacity:0.3;"></i>
-                                    <span>กรุณากลับไปสร้างบทที่ กล่อง 1 ก่อน</span>
+                                    <span>กรุณากลับไปสร้างบทที่ กล่อง 2 ก่อน</span>
                                 </div>
                             </div>
                         </div>
@@ -821,20 +867,20 @@
                     <div class="action-container" style="display: flex; gap: 10px;">
                         <button class="btn-generate"
                             style="flex:1; background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.4); color: #c4b5fd;"
-                            onclick="studioGoToStep(1)">
+                            onclick="studioGoToStep(2)">
                             <i class="fa-solid fa-arrow-left"></i> กลับ: สร้างบท
                         </button>
-                        <button class="btn-generate studio-next-btn" style="flex:2;" onclick="studioGoToStep(3)">
+                        <button class="btn-generate studio-next-btn" style="flex:2;" onclick="studioGoToStep(4)">
                             ถัดไป: สร้างภาพ <i class="fa-solid fa-arrow-right"></i>
                         </button>
                     </div>
                 </div>
 
-                <!-- ====== STEP 3: Visuals (Image Generation) ====== -->
-                <div class="studio-panel" id="studioStep3" style="display: none;">
+                <!-- ====== STEP 4: Visuals (Image Generation) ====== -->
+                <div class="studio-panel" id="studioStep4" style="display: none;">
                     <section class="glass-panel">
                         <div class="panel-header">
-                            <h2><i class="fa-solid fa-image" style="color: #f59e0b;"></i> กล่อง 3: AI
+                            <h2><i class="fa-solid fa-image" style="color: #f59e0b;"></i> กล่อง 4: AI
                                 ตากล้อง (Visuals)</h2>
                         </div>
                         <div class="panel-content">
@@ -862,7 +908,7 @@
                             <div id="studioVisualScenes" class="studio-visual-scenes">
                                 <div class="studio-placeholder-msg">
                                     <i class="fa-solid fa-arrow-left" style="opacity:0.3;"></i>
-                                    <span>กรุณาสร้างบทที่ กล่อง 1 ก่อน
+                                    <span>กรุณาสร้างบทที่ กล่อง 2 ก่อน
                                         เพื่อให้ระบบวิเคราะห์ฉากสำหรับสร้างภาพ</span>
                                 </div>
                             </div>
@@ -875,20 +921,20 @@
                     <div class="action-container" style="display: flex; gap: 10px;">
                         <button class="btn-generate"
                             style="flex:1; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d;"
-                            onclick="studioGoToStep(2)">
+                            onclick="studioGoToStep(3)">
                             <i class="fa-solid fa-arrow-left"></i> กลับ: สร้างเสียง
                         </button>
-                        <button class="btn-generate studio-next-btn" style="flex:2;" onclick="studioGoToStep(4)">
+                        <button class="btn-generate studio-next-btn" style="flex:2;" onclick="studioGoToStep(5)">
                             ถัดไป: ส่งออก <i class="fa-solid fa-arrow-right"></i>
                         </button>
                     </div>
                 </div>
 
-                <!-- ====== STEP 4: Export ====== -->
-                <div class="studio-panel" id="studioStep4" style="display: none;">
+                <!-- ====== STEP 5: Export ====== -->
+                <div class="studio-panel" id="studioStep5" style="display: none;">
                     <section class="glass-panel">
                         <div class="panel-header">
-                            <h2><i class="fa-solid fa-download" style="color: #10b981;"></i> กล่อง 4:
+                            <h2><i class="fa-solid fa-download" style="color: #10b981;"></i> กล่อง 5:
                                 ส่งออกวัตถุดิบ (Export Assets)</h2>
                         </div>
                         <div class="panel-content" style="text-align: center; padding: 2rem;">
@@ -914,7 +960,7 @@
                     <div class="action-container">
                         <button class="btn-generate"
                             style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7;"
-                            onclick="studioGoToStep(3)">
+                            onclick="studioGoToStep(4)">
                             <i class="fa-solid fa-arrow-left"></i> กลับ: สร้างภาพ
                         </button>
                     </div>

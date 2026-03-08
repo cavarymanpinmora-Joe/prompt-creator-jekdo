@@ -2559,3 +2559,10 @@ textarea:focus,
         max-width: 100%;
     }
 }
+
+/* Studio Idea Grid - reuse idea-card layout */
+.studio-idea-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
