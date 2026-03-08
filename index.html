@@ -855,6 +855,21 @@
                                 <code>[ON-SCREEN TEXT]</code> อัตโนมัติ กดฟังเสียงทีละท่อน หรือ
                                 สร้างเสียงทั้งหมดในคลิกเดียว
                             </p>
+                            <!-- Voice Selection Dropdown -->
+                            <div class="input-group" style="margin-bottom: 15px;">
+                                <label for="studioVoiceSelect"><i class="fa-solid fa-headphones"></i> เลือกเสียง
+                                    (Voice)</label>
+                                <select id="studioVoiceSelect" class="form-select"></select>
+                                <small id="studioVoiceProviderHint"
+                                    style="color: var(--text-gray); opacity: 0.7;"></small>
+                            </div>
+                            <!-- Generate All Button -->
+                            <div style="margin-bottom: 15px;">
+                                <button id="studioGenerateAllVoicesBtn" class="btn-generate"
+                                    style="width:100%; background: rgba(139,92,246,0.2); border: 1px solid rgba(139,92,246,0.5); color: #c4b5fd;">
+                                    <i class="fa-solid fa-volume-up"></i> สร้างเสียงทั้งหมด (Generate All Voices)
+                                </button>
+                            </div>
                             <!-- Chunks will be rendered dynamically -->
                             <div id="studioVoiceChunks" class="studio-voice-chunks">
                                 <div class="studio-placeholder-msg">
@@ -1096,6 +1111,50 @@
                             <option value="gpt-4.1-mini">GPT-4.1 Mini (ใหม่ล่าสุด)</option>
                             <option value="gpt-4.1">GPT-4.1 (ใหม่ล่าสุด / Premium)</option>
                         </select>
+                    </div>
+                </div>
+
+                <!-- TTS & Media Provider Section -->
+                <div style="margin-top: 2rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
+                    <div class="input-group">
+                        <label><i class="fa-solid fa-microphone"></i> TTS Provider (Text-to-Speech)</label>
+                        <div class="provider-toggle" style="display: flex; gap: 10px; margin-top: 8px;">
+                            <label class="provider-radio"
+                                style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="ttsProvider" value="gemini" id="ttsProviderGemini" checked
+                                    style="accent-color: var(--primary);">
+                                <span style="font-weight:500;">🔷 Gemini TTS</span>
+                            </label>
+                            <label class="provider-radio"
+                                style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="ttsProvider" value="kie" id="ttsProviderKie"
+                                    style="accent-color: #c084fc;">
+                                <span style="font-weight:500;">🟣 Kie.ai (ElevenLabs V3)</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div id="geminiTtsSettingsGroup" style="margin-top: 1rem;">
+                        <div class="input-group">
+                            <label for="geminiTtsModelSelect">Gemini TTS Model</label>
+                            <select id="geminiTtsModelSelect">
+                                <option value="gemini-2.5-flash-preview-tts" selected>Gemini 2.5 Flash TTS (เร็ว /
+                                    Default)</option>
+                                <option value="gemini-2.5-pro-preview-tts">Gemini 2.5 Pro TTS (คุณภาพสูง)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="kieSettingsGroup" style="margin-top: 1rem; display: none;">
+                        <div class="input-group">
+                            <label for="kieApiKey">Kie.ai API Key</label>
+                            <div class="password-wrapper">
+                                <input type="password" id="kieApiKey" placeholder="วาง API Key จาก kie.ai ที่นี่">
+                                <button id="toggleKieApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
+                            </div>
+                            <small>สำหรับใช้ ElevenLabs TTS และสร้างภาพ · <a href="https://kie.ai/api-key"
+                                    target="_blank"
+                                    style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ API
+                                    Key</a></small>
+                        </div>
                     </div>
                 </div>
             </div>

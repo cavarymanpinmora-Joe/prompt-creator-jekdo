@@ -179,6 +179,57 @@ const STORY_DEFAULT_ROLE = `
 - ใช้ schema structure ที่ระบุในแต่ละ prompt เท่านั้น
 `;
 
+// --- TTS Voice Lists ---
+const GEMINI_TTS_VOICES = [
+    { id: 'Zephyr', name: 'Zephyr', gender: 'หญิง', desc: 'สดใส, กระตือรือร้น' },
+    { id: 'Puck', name: 'Puck', gender: 'ชาย', desc: 'ร่าเริง, ตื่นเต้น' },
+    { id: 'Charon', name: 'Charon', gender: 'ชาย', desc: 'ทุ้ม, อบอุ่น, น่าเชื่อถือ' },
+    { id: 'Kore', name: 'Kore', gender: 'หญิง', desc: 'หนักแน่น, มั่นใจ' },
+    { id: 'Fenrir', name: 'Fenrir', gender: 'ชาย', desc: 'เป็นกันเอง, ชัดเจน' },
+    { id: 'Aoede', name: 'Aoede', gender: 'หญิง', desc: 'นุ่มนวล, สุขุม' },
+    { id: 'Leda', name: 'Leda', gender: 'หญิง', desc: 'สงบ, มืออาชีพ' },
+    { id: 'Orus', name: 'Orus', gender: 'ชาย', desc: 'ผู้ใหญ่, ทุ้มลึก' },
+    { id: 'Sulafat', name: 'Sulafat', gender: 'หญิง', desc: 'อบอุ่น, จริงจัง' },
+    { id: 'Callirrhoe', name: 'Callirrhoe', gender: 'หญิง', desc: 'สบายๆ, เป็นกันเอง' },
+    { id: 'Autonoe', name: 'Autonoe', gender: 'หญิง', desc: 'สดใส, สว่าง' },
+    { id: 'Enceladus', name: 'Enceladus', gender: 'ชาย', desc: 'นุ่ม, เสียงลมหายใจ' },
+    { id: 'Iapetus', name: 'Iapetus', gender: 'ชาย', desc: 'ชัดเจน, กระชับ' },
+    { id: 'Umbriel', name: 'Umbriel', gender: 'ชาย', desc: 'สบายๆ, ผ่อนคลาย' },
+    { id: 'Algieba', name: 'Algieba', gender: 'ชาย', desc: 'เนียน, ลื่นไหล' },
+    { id: 'Despina', name: 'Despina', gender: 'หญิง', desc: 'เนียน, นุ่มนวล' },
+    { id: 'Erinome', name: 'Erinome', gender: 'หญิง', desc: 'ชัดเจน, คมชัด' },
+    { id: 'Algenib', name: 'Algenib', gender: 'ชาย', desc: 'แหบเล็กน้อย, ดิบ' },
+    { id: 'Rasalgethi', name: 'Rasalgethi', gender: 'ชาย', desc: 'ให้ข้อมูล, น่าฟัง' },
+    { id: 'Laomedeia', name: 'Laomedeia', gender: 'หญิง', desc: 'ร่าเริง, สนุกสนาน' },
+    { id: 'Achernar', name: 'Achernar', gender: 'หญิง', desc: 'นุ่ม, อ่อนโยน' },
+    { id: 'Alnilam', name: 'Alnilam', gender: 'ชาย', desc: 'หนักแน่น, จริงจัง' },
+    { id: 'Schedar', name: 'Schedar', gender: 'ชาย', desc: 'สม่ำเสมอ, มั่นคง' },
+    { id: 'Gacrux', name: 'Gacrux', gender: 'หญิง', desc: 'ผู้ใหญ่, มีวุฒิภาวะ' },
+    { id: 'Pulcherrima', name: 'Pulcherrima', gender: 'หญิง', desc: 'พลังสูง, กระตือรือร้น' },
+    { id: 'Achird', name: 'Achird', gender: 'ชาย', desc: 'พูดคุย, เป็นธรรมชาติ' },
+    { id: 'Zubenelgenubi', name: 'Zubenelgenubi', gender: 'ชาย', desc: 'ทุ้มมาก, เข้มขรึม' },
+    { id: 'Vindemiatrix', name: 'Vindemiatrix', gender: 'หญิง', desc: 'สงบ, ผ่อนคลาย' },
+    { id: 'Sadachbia', name: 'Sadachbia', gender: 'ชาย', desc: 'ทุ้มลึก, มีพลัง' },
+    { id: 'Sadaltager', name: 'Sadaltager', gender: 'ชาย', desc: 'เนียน, ราบรื่น' }
+];
+
+const ELEVENLABS_V3_VOICES = [
+    // ⭐ เสียงแนะนำ
+    { id: 'UgBBYS2sOqTuMpoF3BR0', name: 'Mark', gender: 'ชาย', desc: 'สบาย, เป็นธรรมชาติ', category: '⭐ แนะนำ' },
+    { id: 'ZthjuvLPty3kTMaNKVKb', name: 'Peter', gender: 'ชาย', desc: 'มั่นใจ, น่าเชื่อถือ, เล่าเรื่อง', category: '⭐ แนะนำ' },
+    { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', gender: 'ชาย', desc: 'สดใส, โซเชียลมีเดีย', category: '⭐ แนะนำ' },
+    // 🔥 Popular (Kie.ai)
+    { id: 'tnSpp4vdxKPjI9w0GnoV', name: 'Hope', gender: 'หญิง', desc: 'ร่าเริง, สดใส', category: '🔥 Popular' },
+    { id: 'MnUw1cSnpiLoLhpd3Hqp', name: 'Heather Rey', gender: 'หญิง', desc: 'รีบๆ, เป็นมิตร', category: '🔥 Popular' },
+    { id: 'kPzsL2i3teMYv0FxEYQ6', name: 'Brittney', gender: 'หญิง', desc: 'โซเชียล, สนุก, วัยรุ่น', category: '🔥 Popular' },
+    { id: 'IjnA9kwZJHJ20Fp7Vmy6', name: 'Matthew', gender: 'ชาย', desc: 'สบาย, เป็นมิตร, เนียน', category: '🔥 Popular' },
+    { id: 'KoQQbl9zjAdLgKZjm8Ol', name: 'Pro Narrator', gender: 'ชาย', desc: 'เล่าเรื่องน่าเชื่อ', category: '🔥 Popular' },
+    { id: 'hpp4J3VqNfWAUOO0d1Us', name: 'Bella', gender: 'หญิง', desc: 'มืออาชีพ, สดใส, อบอุ่น', category: '🔥 Popular' },
+    { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', gender: 'ชาย', desc: 'ดุดัน, หนักแน่น', category: '🔥 Popular' },
+    { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian', gender: 'ชาย', desc: 'ทุ้ม, อบอุ่น, ปลอบโยน', category: '🔥 Popular' },
+    { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', gender: 'หญิง', desc: 'สนุก, สดใส, อบอุ่น', category: '🔥 Popular' }
+];
+
 // --- State Management ---
 let state = {
     // Provider settings
@@ -187,6 +238,10 @@ let state = {
     modelName: localStorage.getItem("gemini_model") === "gemini-3.0-flash" ? "gemini-2.5-flash" : (localStorage.getItem("gemini_model") || "gemini-2.5-flash"),
     openaiApiKey: localStorage.getItem("openai_api_key") || "",
     openaiModel: localStorage.getItem("openai_model") || "gpt-4o-mini",
+    // TTS Provider settings
+    ttsProvider: localStorage.getItem("tts_provider") || "gemini",
+    kieApiKey: localStorage.getItem("kie_api_key") || "",
+    geminiTtsModel: localStorage.getItem("gemini_tts_model") || "gemini-2.5-flash-preview-tts",
     productImage: null,
     modelImage: null,
     personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}"),
@@ -349,7 +404,20 @@ const els = {
     modalIdeatorContent: document.getElementById('modalIdeatorContent'),
     ideaCardsSection: document.getElementById('ideaCardsSection'),
     ideaCardsGrid: document.getElementById('ideaCardsGrid'),
-    regenerateIdeasBtn: document.getElementById('regenerateIdeasBtn')
+    regenerateIdeasBtn: document.getElementById('regenerateIdeasBtn'),
+    // TTS Provider Settings
+    ttsProviderGemini: document.getElementById('ttsProviderGemini'),
+    ttsProviderKie: document.getElementById('ttsProviderKie'),
+    kieSettingsGroup: document.getElementById('kieSettingsGroup'),
+    kieApiKeyInput: document.getElementById('kieApiKey'),
+    toggleKieApiKeyBtn: document.getElementById('toggleKieApiKey'),
+    geminiTtsSettingsGroup: document.getElementById('geminiTtsSettingsGroup'),
+    geminiTtsModelSelect: document.getElementById('geminiTtsModelSelect'),
+    // Studio TTS (Step 3)
+    studioVoiceSelect: document.getElementById('studioVoiceSelect'),
+    studioVoiceProviderHint: document.getElementById('studioVoiceProviderHint'),
+    studioGenerateAllVoicesBtn: document.getElementById('studioGenerateAllVoicesBtn'),
+    studioVoiceChunks: document.getElementById('studioVoiceChunks')
 };
 
 // --- Initialization ---
@@ -370,6 +438,22 @@ function init() {
     els.openaiModelSelect.value = state.openaiModel;
     // Update status
     updateApiStatus(getActiveApiKey() ? true : false);
+
+    // Restore TTS provider selection
+    if (state.ttsProvider === 'kie') {
+        els.ttsProviderKie.checked = true;
+        els.kieSettingsGroup.style.display = 'block';
+        els.geminiTtsSettingsGroup.style.display = 'none';
+    } else {
+        els.ttsProviderGemini.checked = true;
+        els.geminiTtsSettingsGroup.style.display = 'block';
+    }
+    // Restore Kie.ai API key
+    if (state.kieApiKey) els.kieApiKeyInput.value = state.kieApiKey;
+    // Restore Gemini TTS model
+    els.geminiTtsModelSelect.value = state.geminiTtsModel;
+    // Populate voice dropdown
+    studioPopulateVoiceDropdown();
 
     initPersonas();
     initStoryPersonas();
@@ -403,6 +487,11 @@ function init() {
     // Regenerate Ideas button
     if (els.regenerateIdeasBtn) {
         els.regenerateIdeasBtn.addEventListener('click', () => generateIdeas());
+    }
+
+    // TTS Generate All button
+    if (els.studioGenerateAllVoicesBtn) {
+        els.studioGenerateAllVoicesBtn.addEventListener('click', () => studioGenerateAllVoices());
     }
 }
 
@@ -1113,6 +1202,20 @@ function setupSettingsEvents() {
             return;
         }
         updateApiStatus(true);
+
+        // Save TTS Provider settings
+        const selectedTtsProvider = document.querySelector('input[name="ttsProvider"]:checked').value;
+        state.ttsProvider = selectedTtsProvider;
+        localStorage.setItem("tts_provider", selectedTtsProvider);
+        const kieKey = els.kieApiKeyInput.value.trim();
+        state.kieApiKey = kieKey;
+        localStorage.setItem("kie_api_key", kieKey);
+        // Save Gemini TTS model
+        state.geminiTtsModel = els.geminiTtsModelSelect.value;
+        localStorage.setItem("gemini_tts_model", state.geminiTtsModel);
+        // Update voice dropdown to match new TTS provider
+        studioPopulateVoiceDropdown();
+
         showToast("บันทึกเรียบร้อย", "success");
         els.settingsModal.style.display = "none";
     });
@@ -1122,14 +1225,33 @@ function setupSettingsEvents() {
         if (confirm("ถอด API Key ทั้งหมด?")) {
             localStorage.removeItem("gemini_api_key");
             localStorage.removeItem("openai_api_key");
+            localStorage.removeItem("kie_api_key");
             state.apiKey = "";
             state.openaiApiKey = "";
+            state.kieApiKey = "";
             els.apiKeyInput.value = "";
             els.openaiApiKeyInput.value = "";
+            els.kieApiKeyInput.value = "";
             updateApiStatus(false);
             showToast("ถอด Key เรียบร้อย", "info");
             els.settingsModal.style.display = "none";
         }
+    });
+
+    // TTS Provider toggle
+    document.querySelectorAll('input[name="ttsProvider"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            const isKie = e.target.value === 'kie';
+            els.kieSettingsGroup.style.display = isKie ? 'block' : 'none';
+            els.geminiTtsSettingsGroup.style.display = isKie ? 'none' : 'block';
+        });
+    });
+
+    // Kie.ai toggle key visibility
+    els.toggleKieApiKeyBtn.addEventListener('click', () => {
+        const type = els.kieApiKeyInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        els.kieApiKeyInput.setAttribute('type', type);
+        els.toggleKieApiKeyBtn.innerHTML = type === 'password' ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
     });
 }
 
@@ -1139,6 +1261,302 @@ function updateApiStatus(isValid) {
     els.apiStatusIndicator.querySelector('.status-text').textContent = isValid ? `${providerLabel} Active` : "Set API Key";
     els.apiStatusIndicator.style.borderColor = isValid ? "var(--success)" : "var(--glass-border)";
 }
+
+// ===============================================
+// --- TTS Voice System ---
+// ===============================================
+
+function studioPopulateVoiceDropdown() {
+    if (!els.studioVoiceSelect) return;
+    const select = els.studioVoiceSelect;
+    select.innerHTML = '';
+
+    if (state.ttsProvider === 'kie') {
+        // ElevenLabs V3 voices with category groups
+        const categories = {};
+        ELEVENLABS_V3_VOICES.forEach(v => {
+            const cat = v.category || 'อื่นๆ';
+            if (!categories[cat]) categories[cat] = [];
+            categories[cat].push(v);
+        });
+        for (const [catName, voices] of Object.entries(categories)) {
+            const group = document.createElement('optgroup');
+            group.label = catName;
+            voices.forEach(v => {
+                const opt = document.createElement('option');
+                opt.value = v.id;
+                opt.textContent = `${v.name} — ${v.desc} (${v.gender})`;
+                group.appendChild(opt);
+            });
+            select.appendChild(group);
+        }
+        els.studioVoiceProviderHint.textContent = '🟣 Kie.ai (ElevenLabs V3) · เปลี่ยนได้ใน Settings';
+        // Check if Kie API key is set
+        if (!state.kieApiKey) {
+            els.studioVoiceProviderHint.innerHTML = '⚠️ กรุณาตั้งค่า Kie.ai API Key ใน <a href="#" onclick="els.settingsModal.style.display=\'block\'; return false;" style="color:#c4b5fd; text-decoration:underline;">Settings</a>';
+        }
+    } else {
+        // Gemini TTS voices
+        GEMINI_TTS_VOICES.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.id;
+            opt.textContent = `${v.name} — ${v.desc} (${v.gender})`;
+            select.appendChild(opt);
+        });
+        els.studioVoiceProviderHint.textContent = '🔷 Gemini TTS · เปลี่ยนได้ใน Settings';
+        // Check if Gemini API key is set
+        if (!state.apiKey) {
+            els.studioVoiceProviderHint.innerHTML = '⚠️ กรุณาตั้งค่า Gemini API Key ใน <a href="#" onclick="els.settingsModal.style.display=\'block\'; return false;" style="color:#c4b5fd; text-decoration:underline;">Settings</a>';
+        }
+    }
+}
+
+// Generate TTS via Gemini API
+async function generateGeminiTTS(text, voiceName) {
+    const apiKey = state.apiKey;
+    if (!apiKey) throw new Error('กรุณาตั้งค่า Gemini API Key ใน Settings');
+
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.geminiTtsModel}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            contents: [{ parts: [{ text: text }] }],
+            generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                    voiceConfig: {
+                        prebuiltVoiceConfig: { voiceName: voiceName }
+                    }
+                }
+            }
+        })
+    });
+
+    if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `Gemini TTS Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const audioData = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    const mimeType = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType || 'audio/mp3';
+    if (!audioData) throw new Error('ไม่ได้รับข้อมูลเสียงจาก Gemini');
+
+    // Convert base64 to blob
+    const byteCharacters = atob(audioData);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    return new Blob([byteArray], { type: mimeType });
+}
+
+// Generate TTS via Kie.ai (ElevenLabs V3)
+async function generateKieTTS(text, voiceId) {
+    const apiKey = state.kieApiKey;
+    if (!apiKey) throw new Error('กรุณาตั้งค่า Kie.ai API Key ใน Settings');
+
+    // Create task
+    const createResponse = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+            model: 'elevenlabs/text-to-dialogue-v3',
+            input: {
+                dialogue: [{ text: text, voice: voiceId }],
+                stability: 0.5
+            }
+        })
+    });
+
+    if (!createResponse.ok) {
+        const errData = await createResponse.json().catch(() => ({}));
+        throw new Error(errData?.message || `Kie.ai Error: ${createResponse.status}`);
+    }
+
+    const createData = await createResponse.json();
+    const taskId = createData?.data?.taskId;
+    if (!taskId) throw new Error('ไม่ได้รับ taskId จาก Kie.ai');
+
+    // Poll for result
+    const maxAttempts = 60;
+    for (let i = 0; i < maxAttempts; i++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+        const statusResponse = await fetch(`https://api.kie.ai/api/v1/jobs/getTask?taskId=${taskId}`, {
+            headers: { 'Authorization': `Bearer ${apiKey}` }
+        });
+
+        if (!statusResponse.ok) continue;
+
+        const statusData = await statusResponse.json();
+        const taskStatus = statusData?.data?.status;
+
+        if (taskStatus === 'completed' || taskStatus === 'success') {
+            const outputUrl = statusData?.data?.output?.url || statusData?.data?.output;
+            if (!outputUrl) throw new Error('ไม่พบ URL ไฟล์เสียงจาก Kie.ai');
+
+            // Download the audio file
+            const audioResponse = await fetch(outputUrl);
+            if (!audioResponse.ok) throw new Error('ดาวน์โหลดเสียงจาก Kie.ai ล้มเหลว');
+            return await audioResponse.blob();
+        } else if (taskStatus === 'failed' || taskStatus === 'error') {
+            throw new Error(statusData?.data?.error || 'Kie.ai task failed');
+        }
+    }
+    throw new Error('Kie.ai: หมดเวลาสร้างเสียง (timeout)');
+}
+
+// Generate TTS for a single chunk
+async function studioGenerateChunkVoice(chunkIndex) {
+    const chunksContainer = els.studioVoiceChunks;
+    const chunkCards = chunksContainer.querySelectorAll('.voice-chunk-card');
+    if (chunkIndex >= chunkCards.length) return;
+
+    const card = chunkCards[chunkIndex];
+    const textEl = card.querySelector('.voice-chunk-text');
+    const text = textEl?.textContent?.trim();
+    if (!text) return showToast('ไม่มีข้อความในท่อนนี้', 'error');
+
+    const voiceId = els.studioVoiceSelect.value;
+    if (!voiceId) return showToast('กรุณาเลือกเสียงก่อน', 'error');
+
+    // UI: Loading state
+    const genBtn = card.querySelector('.voice-chunk-gen-btn');
+    const playBtn = card.querySelector('.voice-chunk-play-btn');
+    const dlBtn = card.querySelector('.voice-chunk-dl-btn');
+    const originalText = genBtn.innerHTML;
+    genBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้าง...';
+    genBtn.disabled = true;
+
+    try {
+        let audioBlob;
+        if (state.ttsProvider === 'kie') {
+            audioBlob = await generateKieTTS(text, voiceId);
+        } else {
+            audioBlob = await generateGeminiTTS(text, voiceId);
+        }
+
+        // Store blob on the card
+        const audioUrl = URL.createObjectURL(audioBlob);
+        card.dataset.audioUrl = audioUrl;
+        card.dataset.audioBlob = 'ready';
+
+        // Enable play & download buttons
+        playBtn.disabled = false;
+        playBtn.style.opacity = '1';
+        dlBtn.disabled = false;
+        dlBtn.style.opacity = '1';
+
+        genBtn.innerHTML = '<i class="fa-solid fa-check"></i> สำเร็จ';
+        genBtn.style.background = 'rgba(34,197,94,0.2)';
+        genBtn.style.color = '#4ade80';
+        setTimeout(() => {
+            genBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> สร้างใหม่';
+            genBtn.style.background = '';
+            genBtn.style.color = '';
+            genBtn.disabled = false;
+        }, 2000);
+
+        showToast(`สร้างเสียงท่อน ${chunkIndex + 1} สำเร็จ`, 'success');
+    } catch (err) {
+        genBtn.innerHTML = originalText;
+        genBtn.disabled = false;
+        showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+    }
+}
+
+// Play audio for a chunk
+function studioPlayChunkVoice(chunkIndex) {
+    const chunkCards = els.studioVoiceChunks.querySelectorAll('.voice-chunk-card');
+    if (chunkIndex >= chunkCards.length) return;
+
+    const card = chunkCards[chunkIndex];
+    const audioUrl = card.dataset.audioUrl;
+    if (!audioUrl) return showToast('กรุณาสร้างเสียงก่อน', 'error');
+
+    // Stop any currently playing audio
+    if (window._currentTTSAudio) {
+        window._currentTTSAudio.pause();
+        window._currentTTSAudio = null;
+    }
+
+    const audio = new Audio(audioUrl);
+    window._currentTTSAudio = audio;
+
+    const playBtn = card.querySelector('.voice-chunk-play-btn');
+    playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+    card.classList.add('voice-chunk-playing');
+
+    audio.addEventListener('ended', () => {
+        playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        card.classList.remove('voice-chunk-playing');
+        window._currentTTSAudio = null;
+    });
+
+    audio.play().catch(err => showToast('เล่นเสียงไม่สำเร็จ', 'error'));
+}
+
+// Download audio for a chunk
+function studioDownloadChunkVoice(chunkIndex) {
+    const chunkCards = els.studioVoiceChunks.querySelectorAll('.voice-chunk-card');
+    if (chunkIndex >= chunkCards.length) return;
+
+    const card = chunkCards[chunkIndex];
+    const audioUrl = card.dataset.audioUrl;
+    if (!audioUrl) return showToast('กรุณาสร้างเสียงก่อน', 'error');
+
+    const title = card.querySelector('.voice-chunk-title')?.textContent || `chunk_${chunkIndex}`;
+    const a = document.createElement('a');
+    a.href = audioUrl;
+    a.download = `${title.replace(/[^a-zA-Z0-9ก-๛]/g, '_')}.mp3`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+
+// Generate all voices
+async function studioGenerateAllVoices() {
+    const chunkCards = els.studioVoiceChunks.querySelectorAll('.voice-chunk-card');
+    if (chunkCards.length === 0) return showToast('ไม่มีท่อนเสียงให้สร้าง', 'error');
+
+    const voiceId = els.studioVoiceSelect.value;
+    if (!voiceId) return showToast('กรุณาเลือกเสียงก่อน', 'error');
+
+    // Check API key
+    if (state.ttsProvider === 'kie' && !state.kieApiKey) {
+        return showToast('กรุณาตั้งค่า Kie.ai API Key ใน Settings', 'error');
+    }
+    if (state.ttsProvider === 'gemini' && !state.apiKey) {
+        return showToast('กรุณาตั้งค่า Gemini API Key ใน Settings', 'error');
+    }
+
+    const btn = els.studioGenerateAllVoicesBtn;
+    btn.disabled = true;
+    const total = chunkCards.length;
+
+    for (let i = 0; i < total; i++) {
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้าง ${i + 1}/${total}...`;
+        await studioGenerateChunkVoice(i);
+        // Small delay between chunks
+        if (i < total - 1) await new Promise(r => setTimeout(r, 500));
+    }
+
+    btn.innerHTML = '<i class="fa-solid fa-check"></i> สร้างเสียงเสร็จทั้งหมดแล้ว!';
+    btn.disabled = false;
+    setTimeout(() => {
+        btn.innerHTML = '<i class="fa-solid fa-volume-up"></i> สร้างเสียงทั้งหมด (Generate All Voices)';
+    }, 3000);
+}
+
+// Expose TTS functions globally for inline onclick
+window.studioGenerateChunkVoice = studioGenerateChunkVoice;
+window.studioPlayChunkVoice = studioPlayChunkVoice;
+window.studioDownloadChunkVoice = studioDownloadChunkVoice;
 
 // ===============================================
 // --- AI Provider Abstraction Layer ---
@@ -3803,14 +4221,17 @@ function renderVoiceChunks() {
     if (!container || studioState.parsedChunks.length === 0) return;
 
     container.innerHTML = studioState.parsedChunks.map((chunk, i) => `
-        <div class="studio-voice-chunk">
+        <div class="studio-voice-chunk voice-chunk-card">
             <div class="studio-chunk-header">
-                <span class="studio-chunk-label"><i class="fa-solid fa-music"></i> ${chunk.label}</span>
+                <span class="studio-chunk-label voice-chunk-title"><i class="fa-solid fa-music"></i> ${chunk.label}</span>
                 <span class="studio-chunk-cue">${chunk.cue}</span>
             </div>
-            <div class="studio-chunk-text">${chunk.text.substring(0, 150)}${chunk.text.length > 150 ? '...' : ''}</div>
-            <div class="studio-chunk-actions">
-                <button onclick="studioCopyChunk(${i})"><i class="fa-regular fa-copy"></i> Copy</button>
+            <div class="studio-chunk-text voice-chunk-text">${chunk.text.substring(0, 200)}${chunk.text.length > 200 ? '...' : ''}</div>
+            <div class="studio-chunk-actions voice-chunk-actions">
+                <button onclick="studioCopyChunk(${i})" title="คัดลอกข้อความ"><i class="fa-regular fa-copy"></i> Copy</button>
+                <button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง"><i class="fa-solid fa-volume-up"></i> สร้างเสียง</button>
+                <button class="voice-chunk-play-btn" onclick="studioPlayChunkVoice(${i})" title="ฟังเสียง" disabled style="opacity:0.4;"><i class="fa-solid fa-play"></i></button>
+                <button class="voice-chunk-dl-btn" onclick="studioDownloadChunkVoice(${i})" title="ดาวน์โหลด" disabled style="opacity:0.4;"><i class="fa-solid fa-download"></i></button>
             </div>
         </div>
     `).join('');
