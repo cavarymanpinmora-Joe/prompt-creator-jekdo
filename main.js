@@ -1529,7 +1529,7 @@ function studioPlayChunkVoice(chunkIndex) {
 }
 
 // Download audio for a chunk
-function studioDownloadChunkVoice(chunkIndex) {
+async function studioDownloadChunkVoice(chunkIndex) {
     const chunkCards = els.studioVoiceChunks.querySelectorAll('.voice-chunk-card');
     if (chunkIndex >= chunkCards.length) return;
 
@@ -1537,10 +1537,19 @@ function studioDownloadChunkVoice(chunkIndex) {
     const audioUrl = card.dataset.audioUrl;
     if (!audioUrl) return showToast('กรุณาสร้างเสียงก่อน', 'error');
 
+    // Determine extension from blob type
+    let ext = 'mp3';
+    try {
+        const resp = await fetch(audioUrl);
+        const blob = await resp.blob();
+        if (blob.type.includes('wav') || blob.type.includes('L16') || blob.type.includes('pcm')) ext = 'wav';
+        else if (blob.type.includes('mp4') || blob.type.includes('aac')) ext = 'mp4';
+    } catch (e) { /* fallback to mp3 */ }
+
     const title = card.querySelector('.voice-chunk-title')?.textContent || `chunk_${chunkIndex}`;
     const a = document.createElement('a');
     a.href = audioUrl;
-    a.download = `${title.replace(/[^a-zA-Z0-9ก-๛]/g, '_')}.mp3`;
+    a.download = `${title.replace(/[^a-zA-Z0-9ก-๛]/g, '_')}.${ext}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -4325,7 +4334,8 @@ function renderVoiceChunks() {
                 <span class="studio-chunk-label voice-chunk-title"><i class="fa-solid fa-music"></i> ${chunk.label}</span>
                 <span class="studio-chunk-cue">${chunk.cue}</span>
             </div>
-            <div class="studio-chunk-text voice-chunk-text">${chunk.text.substring(0, 200)}${chunk.text.length > 200 ? '...' : ''}</div>
+            <div class="studio-chunk-text">${chunk.text.substring(0, 200)}${chunk.text.length > 200 ? '...' : ''}</div>
+            <div class="voice-chunk-text" style="display:none;">${chunk.text}</div>
             <div class="studio-chunk-actions voice-chunk-actions">
                 <button onclick="studioCopyChunk(${i})" title="คัดลอกข้อความ"><i class="fa-regular fa-copy"></i> Copy</button>
                 <button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง"><i class="fa-solid fa-volume-up"></i> สร้างเสียง</button>
