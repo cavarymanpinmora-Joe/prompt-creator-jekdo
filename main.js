@@ -1539,13 +1539,23 @@ async function studioGenerateAllVoices() {
     btn.disabled = true;
     const total = chunkCards.length;
 
+    // Show progress popup
+    const progress = showStudioProgressPopup({
+        icon: 'fa-solid fa-microphone',
+        stepLabel: 'STEP 3 · สร้างเสียง',
+        title: '🎤 AI กำลังสร้างเสียง',
+        description: `กำลังสร้างเสียงท่อนที่ 1/${total} กรุณารอสักครู่...`
+    });
+
     for (let i = 0; i < total; i++) {
+        progress.update(`กำลังสร้างเสียงท่อนที่ ${i + 1}/${total} กรุณารอสักครู่...`);
         btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้าง ${i + 1}/${total}...`;
         await studioGenerateChunkVoice(i);
         // Small delay between chunks
         if (i < total - 1) await new Promise(r => setTimeout(r, 500));
     }
 
+    progress.dismiss();
     btn.innerHTML = '<i class="fa-solid fa-check"></i> สร้างเสียงเสร็จทั้งหมดแล้ว!';
     btn.disabled = false;
     setTimeout(() => {
@@ -1557,6 +1567,50 @@ async function studioGenerateAllVoices() {
 window.studioGenerateChunkVoice = studioGenerateChunkVoice;
 window.studioPlayChunkVoice = studioPlayChunkVoice;
 window.studioDownloadChunkVoice = studioDownloadChunkVoice;
+
+// ===============================================
+// --- Studio Progress Popup ---
+// ===============================================
+
+/**
+ * Show a progress popup for AI Studio steps
+ * @param {object} opts - { icon, stepLabel, title, description }
+ * @returns {{ update(desc), dismiss() }}
+ */
+function showStudioProgressPopup({ icon, stepLabel, title, description }) {
+    // Remove existing popup if any
+    const existing = document.getElementById('studioProgressPopup');
+    if (existing) existing.remove();
+
+    const popup = document.createElement('div');
+    popup.id = 'studioProgressPopup';
+    popup.className = 'idea-confirm-overlay';
+    popup.innerHTML = `
+        <div class="idea-confirm-box glass-panel" style="max-width: 460px;">
+            <div class="idea-confirm-icon" style="background: linear-gradient(135deg, rgba(139,92,246,0.25), rgba(236,72,153,0.15));">
+                <i class="${icon}" style="color: #c4b5fd;"></i>
+            </div>
+            <div style="font-size: 0.78rem; color: var(--text-gray); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; opacity: 0.7;">${stepLabel}</div>
+            <h3 style="margin-bottom: 8px;">${title}</h3>
+            <p class="idea-confirm-desc" id="studioProgressDesc">${description}</p>
+            <div class="idea-confirm-loader">
+                <div class="idea-confirm-bar"></div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(popup);
+
+    return {
+        update(newDesc) {
+            const desc = document.getElementById('studioProgressDesc');
+            if (desc) desc.textContent = newDesc;
+        },
+        dismiss() {
+            popup.classList.add('fade-out');
+            setTimeout(() => popup.remove(), 500);
+        }
+    };
+}
 
 // ===============================================
 // --- AI Provider Abstraction Layer ---
@@ -3999,6 +4053,14 @@ ${lengthInstruction}
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังคิดหัวข้อ...';
     document.getElementById('studioIdeaCardsSection').style.display = 'none';
 
+    // Show progress popup
+    const progress = showStudioProgressPopup({
+        icon: 'fa-solid fa-lightbulb',
+        stepLabel: 'STEP 1 · หาไอเดีย',
+        title: '💡 AI กำลังคิดหัวข้อให้คุณ',
+        description: 'กำลังวิเคราะห์และสร้างหัวข้อที่น่าสนใจ กรุณารอสักครู่...'
+    });
+
     try {
         let textOutput = await callAI(prompt);
 
@@ -4028,6 +4090,7 @@ ${lengthInstruction}
     } catch (err) {
         showToast("เกิดข้อผิดพลาด: " + err.message, "error");
     } finally {
+        progress.dismiss();
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-lightbulb"></i> คิดหัวข้อ (Generate Ideas)';
     }
@@ -4115,6 +4178,14 @@ async function studioGenerateScript() {
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้างบท...';
 
+    // Show progress popup
+    const progress = showStudioProgressPopup({
+        icon: 'fa-solid fa-pen-nib',
+        stepLabel: 'STEP 2 · สร้างบท',
+        title: '✍️ AI กำลังเขียนสคริปต์',
+        description: 'กำลังสร้างเนื้อหาตามหัวข้อที่คุณเลือก กรุณารอสักครู่...'
+    });
+
     try {
         const systemPrompt = persona.storytellerPrompt || '';
         const userPrompt = `${topic}\n\n${lengthInstruction}\n\nสิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา`;
@@ -4137,6 +4208,7 @@ async function studioGenerateScript() {
     } catch (err) {
         showToast("เกิดข้อผิดพลาด: " + err.message, "error");
     } finally {
+        progress.dismiss();
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-bolt"></i> สร้างบท (Generate Script)';
     }
