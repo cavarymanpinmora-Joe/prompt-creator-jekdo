@@ -3404,3 +3404,425 @@ function copyAssistantResult() {
     navigator.clipboard.writeText(text).then(() => showToast("คัดลอกเรียบร้อย", "success"));
 }
 
+// ==========================================
+// AI STUDIO - 6-Box Creator Workflow Module
+// ==========================================
+
+// --- Studio State ---
+let studioState = {
+    currentStep: 1,
+    scriptText: '',
+    parsedChunks: [], // Array of { label, cue, text }
+    generatedImages: {}, // { sceneIndex: { url, prompt } }
+    extraImages: [] // Custom images outside the script
+};
+
+// --- Studio Initialization (called from init) ---
+function initStudio() {
+    // Sync Studio persona dropdown with Story personas
+    updateStudioPersonaDropdown();
+
+    // Setup stepper click events
+    document.querySelectorAll('.studio-step').forEach(step => {
+        step.addEventListener('click', () => {
+            const stepNum = parseInt(step.dataset.step);
+            studioGoToStep(stepNum);
+        });
+    });
+
+    // Generate Script button
+    const genBtn = document.getElementById('studioGenerateScriptBtn');
+    if (genBtn) {
+        genBtn.addEventListener('click', studioGenerateScript);
+    }
+}
+
+// --- Persona Dropdown Sync ---
+function updateStudioPersonaDropdown() {
+    const select = document.getElementById('studioPersonaSelect');
+    if (!select) return;
+    select.innerHTML = '<option value="">-- เลือกบทบาท (Select Role) --</option>';
+    for (const [name, data] of Object.entries(state.storyPersonas)) {
+        const option = document.createElement('option');
+        option.value = name;
+        const linked = (data.ideatorPrompt && data.ideatorPrompt.trim()) ? '🔗 ' : '';
+        option.textContent = linked + name;
+        select.appendChild(option);
+    }
+    // Auto-select first persona
+    const firstRole = Object.keys(state.storyPersonas)[0];
+    if (firstRole) select.value = firstRole;
+}
+
+// --- Stepper Navigation ---
+function studioGoToStep(stepNum) {
+    if (stepNum < 1 || stepNum > 4) return;
+    studioState.currentStep = stepNum;
+
+    // Hide all panels
+    for (let i = 1; i <= 4; i++) {
+        const panel = document.getElementById(`studioStep${i}`);
+        if (panel) panel.style.display = 'none';
+    }
+    // Show target panel
+    const targetPanel = document.getElementById(`studioStep${stepNum}`);
+    if (targetPanel) targetPanel.style.display = 'block';
+
+    // Update stepper UI
+    const steps = document.querySelectorAll('.studio-step');
+    const connectors = document.querySelectorAll('.step-connector');
+
+    steps.forEach((step, index) => {
+        const sNum = parseInt(step.dataset.step);
+        step.classList.remove('active', 'completed');
+        if (sNum === stepNum) {
+            step.classList.add('active');
+        } else if (sNum < stepNum) {
+            step.classList.add('completed');
+        }
+    });
+
+    connectors.forEach((conn, index) => {
+        conn.classList.remove('completed');
+        if (index + 1 < stepNum) {
+            conn.classList.add('completed');
+        }
+    });
+
+    // If navigating to Step 2/3, populate chunks/scenes if available
+    if (stepNum === 2 && studioState.parsedChunks.length > 0) {
+        renderVoiceChunks();
+    }
+    if (stepNum === 3 && studioState.parsedChunks.length > 0) {
+        renderVisualScenes();
+    }
+    if (stepNum === 4) {
+        renderExportSummary();
+    }
+}
+
+// --- Script Generation (Box 1) ---
+async function studioGenerateScript() {
+    if (!getActiveApiKey()) {
+        showToast("กรุณาตั้งค่า API Key ก่อน", "error");
+        els.settingsModal.style.display = "block";
+        return;
+    }
+
+    const personaName = document.getElementById('studioPersonaSelect').value;
+    const topic = document.getElementById('studioTopicInput').value.trim();
+    const lengthVal = document.getElementById('studioLengthSelect').value;
+
+    if (!personaName) return showToast("กรุณาเลือกบทบาท AI", "error");
+    if (!topic) return showToast("กรุณาพิมพ์หัวข้อ / โครงเรื่อง", "error");
+
+    const persona = state.storyPersonas[personaName];
+    if (!persona) return showToast("ไม่พบบทบาทที่เลือก", "error");
+
+    const LENGTH_MAP = {
+        '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
+        '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
+        '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
+        '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
+        '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
+        '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+    };
+
+    const len = LENGTH_MAP[lengthVal];
+    const lengthInstruction = len
+        ? `ความยาว: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`
+        : "ความยาว: ไม่ระบุ";
+
+    // Set loading state
+    const btn = document.getElementById('studioGenerateScriptBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้างบท...';
+
+    try {
+        const systemPrompt = persona.storytellerPrompt || '';
+        const userPrompt = `${topic}\n\n${lengthInstruction}\n\nสิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา`;
+
+        const result = await callAI(systemPrompt, userPrompt);
+
+        // Store script
+        studioState.scriptText = result;
+
+        // Parse chunks
+        studioState.parsedChunks = parseScriptChunks(result);
+
+        // Display result
+        const scriptResult = document.getElementById('studioScriptResult');
+        const scriptText = document.getElementById('studioScriptText');
+        scriptResult.hidden = false;
+        scriptText.value = result;
+
+        showToast(`สร้างบทสำเร็จ! (${studioState.parsedChunks.length} ท่อน)`, "success");
+    } catch (err) {
+        showToast("เกิดข้อผิดพลาด: " + err.message, "error");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-bolt"></i> สร้างบท (Generate Script)';
+    }
+}
+
+// --- Script Parser ---
+function parseScriptChunks(text) {
+    const chunks = [];
+    const regex = /\[ON-SCREEN TEXT:\s*(.+?)\]/gi;
+    let lastIndex = 0;
+    let match;
+    let chunkIndex = 0;
+
+    // First chunk: everything before any marker (Hook)
+    const firstMatch = regex.exec(text);
+    if (firstMatch) {
+        const hookText = text.substring(0, firstMatch.index).trim();
+        if (hookText) {
+            chunks.push({
+                label: `00_Hook`,
+                cue: 'เปิดคลิป (Hook)',
+                text: hookText,
+                onScreenText: ''
+            });
+            chunkIndex++;
+        }
+        // Process this first match
+        const markerText = firstMatch[1].trim();
+        // Find text between this marker and the next
+        regex.lastIndex = firstMatch.index + firstMatch[0].length;
+        lastIndex = regex.lastIndex;
+
+        // Continue finding subsequent markers
+        while ((match = regex.exec(text)) !== null) {
+            const chunkText = text.substring(lastIndex, match.index).trim();
+            if (chunkText || markerText) {
+                const prevMarker = chunks.length > 0 ? chunks[chunks.length - 1] : null;
+                // Push the previous segment
+                if (lastIndex > 0 && (chunkText || (chunkIndex > 0))) {
+                    // Find the marker that started this segment
+                }
+            }
+            chunks.push({
+                label: `${String(chunkIndex).padStart(2, '0')}_${markerText.substring(0, 20)}`,
+                cue: markerText,
+                text: chunkText,
+                onScreenText: markerText
+            });
+            chunkIndex++;
+            lastIndex = regex.lastIndex;
+        }
+
+        // Last segment: text after the last marker
+        const lastText = text.substring(lastIndex).trim();
+        if (lastText && chunks.length > 0) {
+            // Append to last chunk or create ending chunk
+            chunks[chunks.length - 1].text = (chunks[chunks.length - 1].text + '\n' + lastText).trim();
+        } else if (lastText) {
+            chunks.push({
+                label: `${String(chunkIndex).padStart(2, '0')}_Ending`,
+                cue: 'ปิดท้าย',
+                text: lastText,
+                onScreenText: ''
+            });
+        }
+    } else {
+        // No markers found - treat entire text as one chunk
+        chunks.push({
+            label: '00_Full_Script',
+            cue: 'สคริปต์เต็ม',
+            text: text.trim(),
+            onScreenText: ''
+        });
+    }
+
+    return chunks;
+}
+
+// --- Render Voice Chunks (Step 2) ---
+function renderVoiceChunks() {
+    const container = document.getElementById('studioVoiceChunks');
+    if (!container || studioState.parsedChunks.length === 0) return;
+
+    container.innerHTML = studioState.parsedChunks.map((chunk, i) => `
+        <div class="studio-voice-chunk">
+            <div class="studio-chunk-header">
+                <span class="studio-chunk-label"><i class="fa-solid fa-music"></i> ${chunk.label}</span>
+                <span class="studio-chunk-cue">${chunk.cue}</span>
+            </div>
+            <div class="studio-chunk-text">${chunk.text.substring(0, 150)}${chunk.text.length > 150 ? '...' : ''}</div>
+            <div class="studio-chunk-actions">
+                <button onclick="studioCopyChunk(${i})"><i class="fa-regular fa-copy"></i> Copy</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+// --- Render Visual Scenes (Step 3) ---
+function renderVisualScenes() {
+    const container = document.getElementById('studioVisualScenes');
+    const extraBtn = document.getElementById('studioAddExtraImage');
+    if (!container || studioState.parsedChunks.length === 0) return;
+
+    container.innerHTML = studioState.parsedChunks.map((chunk, i) => {
+        const img = studioState.generatedImages[i];
+        return `
+        <div class="studio-scene-card ${img ? '' : ''}" id="studioScene${i}">
+            <div class="studio-scene-header">
+                <span class="studio-scene-title"><i class="fa-solid fa-film"></i> ฉาก ${String(i).padStart(2, '0')}: ${chunk.cue}</span>
+                <label class="studio-toggle">
+                    <input type="checkbox" checked onchange="studioToggleScene(${i}, this.checked)">
+                    <span class="studio-toggle-slider"></span>
+                </label>
+            </div>
+            <div class="studio-scene-image-area" id="studioSceneArea${i}">
+                ${img ? `<img src="${img.url}" alt="Scene ${i}">` : '<span style="color: var(--text-gray); font-size: 0.85rem; opacity: 0.5;">ยังไม่ได้สร้างภาพ</span>'}
+                <div class="studio-scene-actions">
+                    <button onclick="studioGenerateSceneImage(${i})"><i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ</button>
+                    <button onclick="studioRegenerateSceneImage(${i})"><i class="fa-solid fa-rotate"></i> สุ่มใหม่</button>
+                    <button onclick="studioCopyScenePrompt(${i})"><i class="fa-regular fa-copy"></i> Copy Prompt</button>
+                </div>
+            </div>
+        </div>
+        `;
+    }).join('');
+
+    if (extraBtn) extraBtn.style.display = 'flex';
+}
+
+// --- Render Export Summary (Step 4) ---
+function renderExportSummary() {
+    const summary = document.getElementById('studioExportSummary');
+    const list = document.getElementById('studioExportList');
+    const downloadBtn = document.getElementById('studioDownloadZipBtn');
+    if (!summary || !list) return;
+
+    const hasScript = studioState.scriptText.length > 0;
+    const imageCount = Object.keys(studioState.generatedImages).length + studioState.extraImages.length;
+    const chunkCount = studioState.parsedChunks.length;
+
+    if (hasScript || imageCount > 0) {
+        summary.style.display = 'block';
+        list.innerHTML = `
+            <div>📝 <strong>Script:</strong> ${hasScript ? 'script.txt (1 ไฟล์)' : 'ยังไม่มี'}</div>
+            <div>🎵 <strong>Audio:</strong> ${chunkCount} ท่อน (ยังไม่ได้สร้างเสียง - Coming Soon)</div>
+            <div>🖼️ <strong>Images:</strong> ${imageCount} รูป</div>
+        `;
+        if (downloadBtn) downloadBtn.disabled = false;
+    }
+}
+
+// --- Studio Utility Functions ---
+function studioCopyScript() {
+    const text = document.getElementById('studioScriptText')?.value;
+    if (!text) return showToast("ไม่มีเนื้อหาให้คัดลอก", "error");
+    navigator.clipboard.writeText(text).then(() => showToast("คัดลอกสคริปต์เรียบร้อย", "success"));
+}
+
+function studioCopyChunk(index) {
+    const chunk = studioState.parsedChunks[index];
+    if (!chunk) return;
+    navigator.clipboard.writeText(chunk.text).then(() => showToast(`คัดลอกท่อน ${chunk.label} เรียบร้อย`, "success"));
+}
+
+function studioToggleScene(index, enabled) {
+    const card = document.getElementById(`studioScene${index}`);
+    if (card) {
+        card.classList.toggle('disabled', !enabled);
+    }
+}
+
+function studioCopyScenePrompt(index) {
+    const img = studioState.generatedImages[index];
+    if (img && img.prompt) {
+        navigator.clipboard.writeText(img.prompt).then(() => showToast("คัดลอก Prompt เรียบร้อย", "success"));
+    } else {
+        // Generate prompt from chunk text for copying (even if image not generated yet)
+        const chunk = studioState.parsedChunks[index];
+        if (chunk) {
+            const prompt = `Cinematic shot, ${chunk.cue}, ${chunk.text.substring(0, 100)}, professional lighting, 8k, detailed`;
+            navigator.clipboard.writeText(prompt).then(() => showToast("คัดลอก Prompt เรียบร้อย", "success"));
+        }
+    }
+}
+
+async function studioGenerateSceneImage(index) {
+    const chunk = studioState.parsedChunks[index];
+    if (!chunk) return;
+
+    const model = document.getElementById('studioImageModel')?.value || 'flux';
+    const aspect = document.getElementById('studioAspectRatio')?.value || '9:16';
+
+    // Build prompt from chunk context
+    const prompt = `Cinematic shot, ${chunk.cue}, professional photography, dramatic lighting, 8k resolution`;
+
+    // Determine API endpoint 
+    const baseUrl = 'https://flux-image-generator.jekdogravity2.workers.dev';
+    const endpoint = model === 'phoenix' ? '/api/phoenix' : '/api/flux';
+
+    // Build request body
+    const body = { prompt };
+    if (model === 'flux') {
+        body.steps = 4;
+    } else {
+        body.guidance = 3;
+        body.steps = 25;
+    }
+    // Map aspect ratio to dimensions
+    const dims = { '1:1': [1024, 1024], '9:16': [768, 1344], '16:9': [1344, 768] };
+    const [w, h] = dims[aspect] || [1024, 1024];
+    body.width = w;
+    body.height = h;
+
+    showToast(`กำลังสร้างภาพฉาก ${index}...`, "success");
+
+    try {
+        const res = await fetch(baseUrl + endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+
+        if (!res.ok) throw new Error(`API Error: ${res.status}`);
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+
+        studioState.generatedImages[index] = { url, prompt };
+
+        // Update the scene card
+        const area = document.getElementById(`studioSceneArea${index}`);
+        if (area) {
+            const imgEl = area.querySelector('img');
+            if (imgEl) {
+                imgEl.src = url;
+            } else {
+                const span = area.querySelector('span');
+                if (span) span.remove();
+                const newImg = document.createElement('img');
+                newImg.src = url;
+                newImg.alt = `Scene ${index}`;
+                area.insertBefore(newImg, area.firstChild);
+            }
+        }
+
+        showToast(`สร้างภาพฉาก ${index} สำเร็จ!`, "success");
+    } catch (err) {
+        showToast(`เกิดข้อผิดพลาด: ${err.message}`, "error");
+    }
+}
+
+function studioRegenerateSceneImage(index) {
+    studioGenerateSceneImage(index);
+}
+
+// --- Expose global functions for inline onclick ---
+window.studioGoToStep = studioGoToStep;
+window.studioCopyScript = studioCopyScript;
+window.studioCopyChunk = studioCopyChunk;
+window.studioToggleScene = studioToggleScene;
+window.studioCopyScenePrompt = studioCopyScenePrompt;
+window.studioGenerateSceneImage = studioGenerateSceneImage;
+window.studioRegenerateSceneImage = studioRegenerateSceneImage;
+
+// Initialize studio when DOM is ready
+initStudio();

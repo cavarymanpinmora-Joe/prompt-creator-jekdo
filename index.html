@@ -79,6 +79,8 @@
             <button class="tab-btn" data-tab="tabStory"><i class="fa-solid fa-podcast"></i> Podcast</button>
             <button class="tab-btn" data-tab="tabPackaging"><i class="fa-solid fa-box-open"></i> Packaging
                 Engine</button>
+            <button class="tab-btn" data-tab="tabStudio"><i class="fa-solid fa-wand-magic-sparkles"></i> AI
+                Studio</button>
         </div>
 
         <!-- Main Content -->
@@ -698,7 +700,226 @@
                                     </div>
                                 </div>
                             </section>
-                        </div> <!-- End AI Assistant Tab -->
+                        </div> <!-- End AI Assistant Tab Inner (input-group) -->
+                    </div> <!-- End panel-content -->
+                </section> <!-- End persona-panel section -->
+            </div> <!-- End AI Assistant Tab -->
+
+            <!-- AI Studio Tab (6-Box Creator Workflow) -->
+            <div id="tabStudio" class="tab-content" style="display: none;">
+                <!-- Stepper Navigation -->
+                <div class="studio-stepper glass-panel">
+                    <div class="studio-step active" data-step="1">
+                        <div class="step-number">1</div>
+                        <div class="step-label"><i class="fa-solid fa-scroll"></i> สร้างบท</div>
+                    </div>
+                    <div class="step-connector"></div>
+                    <div class="studio-step" data-step="2">
+                        <div class="step-number">2</div>
+                        <div class="step-label"><i class="fa-solid fa-microphone"></i> สร้างเสียง</div>
+                    </div>
+                    <div class="step-connector"></div>
+                    <div class="studio-step" data-step="3">
+                        <div class="step-number">3</div>
+                        <div class="step-label"><i class="fa-solid fa-image"></i> สร้างภาพ</div>
+                    </div>
+                    <div class="step-connector"></div>
+                    <div class="studio-step" data-step="4">
+                        <div class="step-number">4</div>
+                        <div class="step-label"><i class="fa-solid fa-download"></i> ส่งออก</div>
+                    </div>
+                </div>
+
+                <!-- ====== STEP 1: Script Engine ====== -->
+                <div class="studio-panel" id="studioStep1" style="display: block;">
+                    <section class="glass-panel">
+                        <div class="panel-header">
+                            <h2><i class="fa-solid fa-scroll" style="color: #fbbf24;"></i> กล่อง 1: AI
+                                สร้างบท (Script Engine)</h2>
+                        </div>
+                        <div class="panel-content">
+                            <!-- Persona Selection -->
+                            <div class="input-group">
+                                <label for="studioPersonaSelect">บทบาท AI (Persona)</label>
+                                <select id="studioPersonaSelect">
+                                    <option value="">-- เลือกบทบาท (Select Role) --</option>
+                                </select>
+                            </div>
+                            <!-- Topic Input -->
+                            <div class="input-group">
+                                <label for="studioTopicInput">หัวข้อ / โครงเรื่อง (Topic)</label>
+                                <textarea id="studioTopicInput"
+                                    placeholder="เช่น: สรุปหนังสือ Atomic Habits ภายใน 10 นาที..."></textarea>
+                            </div>
+                            <!-- Length Selection -->
+                            <div class="input-group">
+                                <label for="studioLengthSelect">ความยาว (Length Target)</label>
+                                <select id="studioLengthSelect" class="form-select">
+                                    <option value="5-8">5-8 นาที (Short)</option>
+                                    <option value="8-10" selected>8-10 นาที (Standard)</option>
+                                    <option value="10-13">10-13 นาที (Medium)</option>
+                                    <option value="13-16">13-16 นาที (Long)</option>
+                                    <option value="16-20">16-20 นาที (Deep Dive)</option>
+                                    <option value="20-30">20-30 นาที (Extended)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </section>
+                    <!-- Generate & Result -->
+                    <div class="action-container">
+                        <button id="studioGenerateScriptBtn" class="btn-generate">
+                            <i class="fa-solid fa-bolt"></i> สร้างบท (Generate Script)
+                        </button>
+                    </div>
+                    <!-- Script Result Area -->
+                    <section class="results-container" id="studioScriptResult" hidden>
+                        <div class="result-card glass-panel video-compact" style="flex-direction: column;">
+                            <div class="card-header-compact"
+                                style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">
+                                <div class="header-title">
+                                    <i class="fa-solid fa-file-lines"></i>
+                                    <h3>Script Output</h3>
+                                </div>
+                                <div style="display: flex; gap: 8px; align-items: center;">
+                                    <button class="copy-btn-large" onclick="studioCopyScript()"><i
+                                            class="fa-regular fa-copy"></i> COPY</button>
+                                    <button class="copy-btn-large studio-next-btn" onclick="studioGoToStep(2)"
+                                        style="background: var(--primary); color: white;">ถัดไป: สร้างเสียง
+                                        <i class="fa-solid fa-arrow-right"></i></button>
+                                </div>
+                            </div>
+                            <div class="story-view-content" style="display: block;">
+                                <textarea id="studioScriptText" class="story-editable-output"
+                                    placeholder="สคริปต์จะแสดงที่นี่..."></textarea>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ====== STEP 2: Voice (TTS) ====== -->
+                <div class="studio-panel" id="studioStep2" style="display: none;">
+                    <section class="glass-panel">
+                        <div class="panel-header">
+                            <h2><i class="fa-solid fa-microphone" style="color: #8b5cf6;"></i> กล่อง 2: AI
+                                สร้างเสียง (TTS Voice)</h2>
+                        </div>
+                        <div class="panel-content">
+                            <p style="color: var(--text-gray); font-size: 0.9rem; margin-bottom: 15px;">
+                                <i class="fa-solid fa-info-circle"></i> ระบบจะแบ่งสคริปต์ตาม
+                                <code>[ON-SCREEN TEXT]</code> อัตโนมัติ กดฟังเสียงทีละท่อน หรือ
+                                สร้างเสียงทั้งหมดในคลิกเดียว
+                            </p>
+                            <!-- Chunks will be rendered dynamically -->
+                            <div id="studioVoiceChunks" class="studio-voice-chunks">
+                                <div class="studio-placeholder-msg">
+                                    <i class="fa-solid fa-arrow-left" style="opacity:0.3;"></i>
+                                    <span>กรุณากลับไปสร้างบทที่ กล่อง 1 ก่อน</span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    <div class="action-container" style="display: flex; gap: 10px;">
+                        <button class="btn-generate"
+                            style="flex:1; background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.4); color: #c4b5fd;"
+                            onclick="studioGoToStep(1)">
+                            <i class="fa-solid fa-arrow-left"></i> กลับ: สร้างบท
+                        </button>
+                        <button class="btn-generate studio-next-btn" style="flex:2;" onclick="studioGoToStep(3)">
+                            ถัดไป: สร้างภาพ <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ====== STEP 3: Visuals (Image Generation) ====== -->
+                <div class="studio-panel" id="studioStep3" style="display: none;">
+                    <section class="glass-panel">
+                        <div class="panel-header">
+                            <h2><i class="fa-solid fa-image" style="color: #f59e0b;"></i> กล่อง 3: AI
+                                ตากล้อง (Visuals)</h2>
+                        </div>
+                        <div class="panel-content">
+                            <!-- Global Settings Bar -->
+                            <div class="studio-visuals-settings"
+                                style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+                                <div class="input-group" style="flex: 1; min-width: 180px;">
+                                    <label for="studioAspectRatio">สัดส่วนภาพ (Aspect Ratio)</label>
+                                    <select id="studioAspectRatio" class="form-select">
+                                        <option value="1:1">Square (1:1) - IG/FB</option>
+                                        <option value="9:16" selected>Vertical (9:16) - TikTok/Shorts
+                                        </option>
+                                        <option value="16:9">Horizontal (16:9) - YouTube</option>
+                                    </select>
+                                </div>
+                                <div class="input-group" style="flex: 1; min-width: 180px;">
+                                    <label for="studioImageModel">ผู้ช่วยถ่ายภาพ (AI Model)</label>
+                                    <select id="studioImageModel" class="form-select">
+                                        <option value="flux" selected>FLUX (เร็ว & เนียน)</option>
+                                        <option value="phoenix">Phoenix (อลังการ & Cinematic)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <!-- Per-Scene Image Cards -->
+                            <div id="studioVisualScenes" class="studio-visual-scenes">
+                                <div class="studio-placeholder-msg">
+                                    <i class="fa-solid fa-arrow-left" style="opacity:0.3;"></i>
+                                    <span>กรุณาสร้างบทที่ กล่อง 1 ก่อน
+                                        เพื่อให้ระบบวิเคราะห์ฉากสำหรับสร้างภาพ</span>
+                                </div>
+                            </div>
+                            <!-- Extra Image Button -->
+                            <button id="studioAddExtraImage" class="studio-add-extra-btn" style="display:none;">
+                                <i class="fa-solid fa-plus"></i> เพิ่มรูปภาพพิเศษ (Custom Image)
+                            </button>
+                        </div>
+                    </section>
+                    <div class="action-container" style="display: flex; gap: 10px;">
+                        <button class="btn-generate"
+                            style="flex:1; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d;"
+                            onclick="studioGoToStep(2)">
+                            <i class="fa-solid fa-arrow-left"></i> กลับ: สร้างเสียง
+                        </button>
+                        <button class="btn-generate studio-next-btn" style="flex:2;" onclick="studioGoToStep(4)">
+                            ถัดไป: ส่งออก <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ====== STEP 4: Export ====== -->
+                <div class="studio-panel" id="studioStep4" style="display: none;">
+                    <section class="glass-panel">
+                        <div class="panel-header">
+                            <h2><i class="fa-solid fa-download" style="color: #10b981;"></i> กล่อง 4:
+                                ส่งออกวัตถุดิบ (Export Assets)</h2>
+                        </div>
+                        <div class="panel-content" style="text-align: center; padding: 2rem;">
+                            <i class="fa-solid fa-file-zipper"
+                                style="font-size: 4rem; color: #10b981; opacity: 0.6; margin-bottom: 1.5rem;"></i>
+                            <p style="color: var(--text-gray); font-size: 1rem; margin-bottom: 1rem;">
+                                ดาวน์โหลดวัตถุดิบทั้งหมด (เสียง + รูป + สคริปต์) เป็นไฟล์ .zip</p>
+                            <div id="studioExportSummary"
+                                style="text-align: left; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; margin-bottom: 1.5rem; display: none;">
+                                <h4 style="color: #10b981; margin-bottom: 10px;"><i class="fa-solid fa-list-check"></i>
+                                    สรุปไฟล์ที่จะดาวน์โหลด:</h4>
+                                <div id="studioExportList"
+                                    style="color: var(--text-gray); font-size: 0.9rem; line-height: 1.8;">
+                                </div>
+                            </div>
+                            <button id="studioDownloadZipBtn" class="btn-generate"
+                                style="background: linear-gradient(135deg, #10b981, #059669); max-width: 400px; margin: 0 auto;"
+                                disabled>
+                                <i class="fa-solid fa-download"></i> Download All Assets (.zip)
+                            </button>
+                        </div>
+                    </section>
+                    <div class="action-container">
+                        <button class="btn-generate"
+                            style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7;"
+                            onclick="studioGoToStep(3)">
+                            <i class="fa-solid fa-arrow-left"></i> กลับ: สร้างภาพ
+                        </button>
+                    </div>
+                </div>
+            </div> <!-- End AI Studio Tab -->
         </main>
     </div>
 
