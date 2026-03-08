@@ -1357,6 +1357,33 @@ async function generateKieTTS(text, voiceId) {
     const apiKey = state.kieApiKey;
     if (!apiKey) throw new Error('กรุณาตั้งค่า Kie.ai API Key ใน Settings');
 
+    // Split long text into multiple dialogue entries (ElevenLabs limit: 5000 chars total)
+    const MAX_CHARS = 4500;
+    const dialogueEntries = [];
+
+    if (text.length <= MAX_CHARS) {
+        dialogueEntries.push({ text: text, voice: voiceId });
+    } else {
+        // Split at paragraph or sentence boundaries
+        let remaining = text;
+        while (remaining.length > 0) {
+            if (remaining.length <= MAX_CHARS) {
+                dialogueEntries.push({ text: remaining.trim(), voice: voiceId });
+                break;
+            }
+            // Find best split point: paragraph break, then sentence end
+            let splitAt = remaining.lastIndexOf('\n\n', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = remaining.lastIndexOf('\n', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = remaining.lastIndexOf('...', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = remaining.lastIndexOf('。', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = remaining.lastIndexOf('. ', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = MAX_CHARS; // force split
+
+            dialogueEntries.push({ text: remaining.substring(0, splitAt).trim(), voice: voiceId });
+            remaining = remaining.substring(splitAt).trim();
+        }
+    }
+
     // Create task
     const createResponse = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
         method: 'POST',
@@ -1367,7 +1394,7 @@ async function generateKieTTS(text, voiceId) {
         body: JSON.stringify({
             model: 'elevenlabs/text-to-dialogue-v3',
             input: {
-                dialogue: [{ text: text, voice: voiceId }],
+                dialogue: dialogueEntries,
                 stability: 0.5
             }
         })
@@ -1382,10 +1409,10 @@ async function generateKieTTS(text, voiceId) {
     const taskId = createData?.data?.taskId;
     if (!taskId) throw new Error('ไม่ได้รับ taskId จาก Kie.ai');
 
-    // Poll for result
-    const maxAttempts = 60;
+    // Poll for result (max ~5 minutes for longer audio)
+    const maxAttempts = 100;
     for (let i = 0; i < maxAttempts; i++) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        await new Promise(resolve => setTimeout(resolve, 3000));
 
         const statusResponse = await fetch(`https://api.kie.ai/api/v1/jobs/getTask?taskId=${taskId}`, {
             headers: { 'Authorization': `Bearer ${apiKey}` }
