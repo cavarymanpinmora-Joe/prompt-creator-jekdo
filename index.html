@@ -820,8 +820,13 @@
                                     <h3>Script Output</h3>
                                 </div>
                                 <div style="display: flex; gap: 8px; align-items: center;">
-                                    <button class="copy-btn-large" onclick="studioCopyScript()"><i
-                                            class="fa-regular fa-copy"></i> COPY</button>
+                                    <button class="copy-btn-large" onclick="openStoryFullscreen()">
+                                        <i class="fa-solid fa-expand"></i> ขยายเต็มจอ
+                                    </button>
+                                    <button class="copy-btn-large" onclick="studioSyncScriptEdits()"
+                                        style="background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.4); color: #c4b5fd;">
+                                        <i class="fa-solid fa-floppy-disk"></i> บันทึก
+                                    </button>
                                     <button class="copy-btn-large studio-next-btn" onclick="studioGoToStep(3)"
                                         style="background: var(--primary); color: white;">ถัดไป: สร้างเสียง
                                         <i class="fa-solid fa-arrow-right"></i></button>

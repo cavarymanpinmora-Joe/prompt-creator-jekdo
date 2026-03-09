@@ -1069,14 +1069,19 @@ function openStoryFullscreen() {
     const existing = document.getElementById('storyFullscreenModal');
     if (existing) existing.remove();
 
-    const content = els.resultStoryText.value || 'ยังไม่มีเนื้อหา';
+    // Check AI Studio script first, then Story tab
+    const studioTA = document.getElementById('studioScriptText');
+    const isStudio = studioTA && studioTA.value && studioTA.value.trim().length > 0;
+    const content = isStudio ? studioTA.value : (els.resultStoryText.value || 'ยังไม่มีเนื้อหา');
+
     const modal = document.createElement('div');
     modal.id = 'storyFullscreenModal';
+    modal.dataset.source = isStudio ? 'studio' : 'story';
     modal.className = 'story-fullscreen-overlay';
     modal.innerHTML = `
         <div class="story-fullscreen-box glass-panel">
             <div class="story-fullscreen-header">
-                <h2><i class="fa-solid fa-expand"></i> Story Full View</h2>
+                <h2><i class="fa-solid fa-expand"></i> Script Full View</h2>
                 <button class="story-fullscreen-close" onclick="document.getElementById('storyFullscreenModal').remove()">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
@@ -1099,11 +1104,24 @@ window.openStoryFullscreen = openStoryFullscreen;
 
 function syncFullscreenAndClose() {
     const fullscreenTA = document.getElementById('fullscreenTextarea');
-    if (fullscreenTA) {
-        els.resultStoryText.value = fullscreenTA.value;
-        state.storyResultData = fullscreenTA.value;
-    }
     const modal = document.getElementById('storyFullscreenModal');
+    const source = modal?.dataset?.source || 'story';
+
+    if (fullscreenTA) {
+        const editedText = fullscreenTA.value;
+
+        if (source === 'studio') {
+            // Write back to AI Studio's studioScriptText
+            const studioTA = document.getElementById('studioScriptText');
+            if (studioTA) studioTA.value = editedText;
+        } else {
+            // Write back to Story tab's resultStoryText
+            els.resultStoryText.value = editedText;
+            state.storyResultData = editedText;
+        }
+    }
+
+    // Close the modal first
     if (modal) modal.remove();
     showToast("บันทึกการแก้ไขเรียบร้อย", "success");
 }
@@ -4661,63 +4679,21 @@ async function studioGenerateScript() {
 function parseScriptChunks(text) {
     const chunks = [];
     const regex = /\[ON-SCREEN TEXT:\s*(.+?)\]/gi;
-    let lastIndex = 0;
     let match;
     let chunkIndex = 0;
 
-    // First chunk: everything before any marker (Hook)
-    const firstMatch = regex.exec(text);
-    if (firstMatch) {
-        const hookText = text.substring(0, firstMatch.index).trim();
-        if (hookText) {
-            chunks.push({
-                label: `00_Hook`,
-                cue: 'เปิดคลิป (Hook)',
-                text: hookText,
-                onScreenText: ''
-            });
-            chunkIndex++;
-        }
-        // Process this first match
-        const markerText = firstMatch[1].trim();
-        // Find text between this marker and the next
-        regex.lastIndex = firstMatch.index + firstMatch[0].length;
-        lastIndex = regex.lastIndex;
+    // Collect all marker positions first
+    const markers = [];
+    while ((match = regex.exec(text)) !== null) {
+        markers.push({
+            fullMatch: match[0],
+            markerText: match[1].trim(),
+            startIndex: match.index,
+            endIndex: match.index + match[0].length
+        });
+    }
 
-        // Continue finding subsequent markers
-        while ((match = regex.exec(text)) !== null) {
-            const chunkText = text.substring(lastIndex, match.index).trim();
-            if (chunkText || markerText) {
-                const prevMarker = chunks.length > 0 ? chunks[chunks.length - 1] : null;
-                // Push the previous segment
-                if (lastIndex > 0 && (chunkText || (chunkIndex > 0))) {
-                    // Find the marker that started this segment
-                }
-            }
-            chunks.push({
-                label: `${String(chunkIndex).padStart(2, '0')}_${markerText.substring(0, 20)}`,
-                cue: markerText,
-                text: chunkText,
-                onScreenText: markerText
-            });
-            chunkIndex++;
-            lastIndex = regex.lastIndex;
-        }
-
-        // Last segment: text after the last marker
-        const lastText = text.substring(lastIndex).trim();
-        if (lastText && chunks.length > 0) {
-            // Append to last chunk or create ending chunk
-            chunks[chunks.length - 1].text = (chunks[chunks.length - 1].text + '\n' + lastText).trim();
-        } else if (lastText) {
-            chunks.push({
-                label: `${String(chunkIndex).padStart(2, '0')}_Ending`,
-                cue: 'ปิดท้าย',
-                text: lastText,
-                onScreenText: ''
-            });
-        }
-    } else {
+    if (markers.length === 0) {
         // No markers found - treat entire text as one chunk
         chunks.push({
             label: '00_Full_Script',
@@ -4725,6 +4701,38 @@ function parseScriptChunks(text) {
             text: text.trim(),
             onScreenText: ''
         });
+        return chunks;
+    }
+
+    // Hook: everything BEFORE the first marker
+    const hookText = text.substring(0, markers[0].startIndex).trim();
+    if (hookText) {
+        chunks.push({
+            label: '00_Hook',
+            cue: 'เปิดคลิป (Hook)',
+            text: hookText,
+            onScreenText: ''
+        });
+        chunkIndex++;
+    }
+
+    // Process each marker and the text that follows it
+    for (let i = 0; i < markers.length; i++) {
+        const currentMarker = markers[i];
+        const nextMarker = markers[i + 1]; // undefined for the last marker
+
+        // Text between this marker's end and the next marker's start (or end of text)
+        const textStart = currentMarker.endIndex;
+        const textEnd = nextMarker ? nextMarker.startIndex : text.length;
+        const chunkText = text.substring(textStart, textEnd).trim();
+
+        chunks.push({
+            label: `${String(chunkIndex).padStart(2, '0')}_${currentMarker.markerText.substring(0, 20)}`,
+            cue: currentMarker.markerText,
+            text: chunkText,
+            onScreenText: currentMarker.markerText
+        });
+        chunkIndex++;
     }
 
     return chunks;
@@ -4814,6 +4822,24 @@ function renderExportSummary() {
 }
 
 // --- Studio Utility Functions ---
+function studioSyncScriptEdits() {
+    const text = document.getElementById('studioScriptText')?.value;
+    if (!text || text.trim() === '') {
+        return showToast("⚠️ ไม่มีข้อความสคริปต์ให้บันทึก", "error");
+    }
+
+    // Update state with edited text
+    studioState.scriptText = text;
+    studioState.parsedChunks = parseScriptChunks(text);
+
+    // Re-render Step 3 voice chunks and Step 4 visuals with new chunks
+    renderVoiceChunks();
+    renderVisualScenes();
+    renderExportSummary();
+
+    showToast(`💾 บันทึกสำเร็จ! อัปเดต ${studioState.parsedChunks.length} ท่อนเสียงแล้ว`, "success");
+}
+
 function studioCopyScript() {
     const text = document.getElementById('studioScriptText')?.value;
     if (!text) return showToast("ไม่มีเนื้อหาให้คัดลอก", "error");
@@ -4926,6 +4952,7 @@ window.studioCopyScenePrompt = studioCopyScenePrompt;
 window.studioGenerateSceneImage = studioGenerateSceneImage;
 window.studioRegenerateSceneImage = studioRegenerateSceneImage;
 window.studioSelectIdea = studioSelectIdea;
+window.studioSyncScriptEdits = studioSyncScriptEdits;
 
 // Initialize studio when DOM is ready
 initStudio();
