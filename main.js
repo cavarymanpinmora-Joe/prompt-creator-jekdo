@@ -251,6 +251,9 @@ let state = {
     kieApiKey: localStorage.getItem("kie_api_key") || "",
     elevenLabsApiKey: localStorage.getItem("elevenlabs_api_key") || "",
     geminiTtsModel: localStorage.getItem("gemini_tts_model") || "gemini-2.5-flash-preview-tts",
+    // Image Generation settings
+    imageProvider: localStorage.getItem("image_provider") || "flux",
+    fluxBaseUrl: localStorage.getItem("flux_base_url") || "",
     productImage: null,
     modelImage: null,
     personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}"),
@@ -426,6 +429,10 @@ const els = {
     elevenLabsApiKeyInput: document.getElementById('elevenLabsApiKey'),
     toggleKieApiKeyBtn: document.getElementById('toggleKieApiKey'),
     toggleElevenLabsApiKeyBtn: document.getElementById('toggleElevenLabsApiKey'),
+    // Image Generation Settings (Step 4)
+    fluxBaseUrlInput: document.getElementById('fluxBaseUrl'),
+    fluxImageSettingsGroup: document.getElementById('fluxImageSettingsGroup'),
+    kieImageSettingsGroup: document.getElementById('kieImageSettingsGroup'),
     // Studio TTS (Step 3)
     studioVoiceSelect: document.getElementById('studioVoiceSelect'),
     studioVoiceProviderHint: document.getElementById('studioVoiceProviderHint'),
@@ -485,6 +492,16 @@ function init() {
     if (state.elevenLabsApiKey) els.elevenLabsApiKeyInput.value = state.elevenLabsApiKey;
     // Restore Gemini TTS model
     els.geminiTtsModelSelect.value = state.geminiTtsModel;
+    // Restore Image Generation settings
+    if (state.fluxBaseUrl) els.fluxBaseUrlInput.value = state.fluxBaseUrl;
+    // Restore image provider radio
+    const imgProvRadio = document.getElementById(state.imageProvider === 'kie' ? 'imgProviderKie' : 'imgProviderFlux');
+    if (imgProvRadio) imgProvRadio.checked = true;
+    // Show/hide image settings groups
+    if (els.fluxImageSettingsGroup) els.fluxImageSettingsGroup.style.display = state.imageProvider === 'flux' ? 'block' : 'none';
+    if (els.kieImageSettingsGroup) els.kieImageSettingsGroup.style.display = state.imageProvider === 'kie' ? 'block' : 'none';
+    // Update Step 4 model dropdown based on image provider
+    updateImageModelDropdown(state.imageProvider);
     // Populate voice dropdown
     studioPopulateVoiceDropdown();
 
@@ -1277,6 +1294,16 @@ function setupSettingsEvents() {
         // Save Gemini TTS model
         state.geminiTtsModel = els.geminiTtsModelSelect.value;
         localStorage.setItem("gemini_tts_model", state.geminiTtsModel);
+
+        // Save Image Generation settings
+        const selectedImageProvider = document.querySelector('input[name="imageProvider"]:checked')?.value || 'flux';
+        state.imageProvider = selectedImageProvider;
+        localStorage.setItem("image_provider", selectedImageProvider);
+        state.fluxBaseUrl = els.fluxBaseUrlInput.value.trim();
+        localStorage.setItem("flux_base_url", state.fluxBaseUrl);
+        // Update Step 4 model dropdown
+        updateImageModelDropdown(selectedImageProvider);
+
         // Update voice dropdown to match new TTS provider
         studioPopulateVoiceDropdown();
 
@@ -1329,6 +1356,16 @@ function setupSettingsEvents() {
         const type = els.elevenLabsApiKeyInput.getAttribute('type') === 'password' ? 'text' : 'password';
         els.elevenLabsApiKeyInput.setAttribute('type', type);
         els.toggleElevenLabsApiKeyBtn.innerHTML = type === 'password' ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
+    });
+
+    // Image Provider radio toggle
+    document.querySelectorAll('input[name="imageProvider"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            const isKie = e.target.value === 'kie';
+            if (els.fluxImageSettingsGroup) els.fluxImageSettingsGroup.style.display = isKie ? 'none' : 'block';
+            if (els.kieImageSettingsGroup) els.kieImageSettingsGroup.style.display = isKie ? 'block' : 'none';
+            updateImageModelDropdown(e.target.value);
+        });
     });
 }
 
@@ -4873,6 +4910,25 @@ function studioCopyScenePrompt(index) {
     }
 }
 
+// Update Step 4 model dropdown based on selected image provider
+function updateImageModelDropdown(provider) {
+    const select = document.getElementById('studioImageModel');
+    if (!select) return;
+    select.innerHTML = '';
+    if (provider === 'kie') {
+        select.innerHTML = `
+            <option value="nano-banana-2" selected>nano-banana-2</option>
+            <option value="gpt-image">GPT-Image-1.5</option>
+        `;
+    } else {
+        select.innerHTML = `
+            <option value="flux" selected>FLUX (เร็ว & เนียน)</option>
+            <option value="phoenix">Phoenix (Cinematic)</option>
+        `;
+    }
+}
+window.updateImageModelDropdown = updateImageModelDropdown;
+
 async function studioGenerateSceneImage(index) {
     const chunk = studioState.parsedChunks[index];
     if (!chunk) return;
@@ -4883,51 +4939,95 @@ async function studioGenerateSceneImage(index) {
     // Build prompt from chunk context
     const prompt = `Cinematic shot, ${chunk.cue}, professional photography, dramatic lighting, 8k resolution`;
 
-    // Determine API endpoint 
-    const baseUrl = 'https://flux-image-generator.jekdogravity2.workers.dev';
-    const endpoint = model === 'phoenix' ? '/api/phoenix' : '/api/flux';
-
-    // Build request body
-    const body = { prompt };
-    if (model === 'flux') {
-        body.steps = 4;
-    } else {
-        body.guidance = 3;
-        body.steps = 25;
-    }
     // Map aspect ratio to dimensions
     const dims = { '1:1': [1024, 1024], '9:16': [768, 1344], '16:9': [1344, 768] };
     const [w, h] = dims[aspect] || [1024, 1024];
-    body.width = w;
-    body.height = h;
 
     showToast(`กำลังสร้างภาพฉาก ${index}...`, "success");
 
     try {
-        const res = await fetch(baseUrl + endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
+        let imageUrl;
 
-        if (!res.ok) throw new Error(`API Error: ${res.status}`);
+        if (model === 'flux' || model === 'phoenix') {
+            // --- Flux / Phoenix via Base URL ---
+            const baseUrl = state.fluxBaseUrl;
+            if (!baseUrl) {
+                showToast('⚠️ กรุณาตั้งค่า Base URL ในหน้า Settings ก่อน', 'error');
+                return;
+            }
+            // Clean trailing slash and append path
+            const cleanBase = baseUrl.replace(/\/+$/, '');
+            const endpointUrl = model === 'phoenix' ? `${cleanBase}/api/phoenix` : `${cleanBase}/api/flux`;
+            const body = { prompt, width: w, height: h };
+            if (model === 'flux') {
+                body.steps = 4;
+            } else {
+                body.guidance = 3;
+                body.steps = 25;
+            }
+            const res = await fetch(endpointUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (!res.ok) throw new Error(`API Error: ${res.status}`);
+            const blob = await res.blob();
+            imageUrl = URL.createObjectURL(blob);
 
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
+        } else if (model === 'nano-banana-2' || model === 'gpt-image') {
+            // --- Kie.ai Image Generation (uses shared kieApiKey) ---
+            const kieKey = state.kieApiKey;
+            if (!kieKey) {
+                showToast('⚠️ กรุณาใส่ Kie.ai API Key ในหน้า Settings ก่อน', 'error');
+                return;
+            }
+            const kieModel = model === 'nano-banana-2' ? 'nano-banana-2' : 'gpt-image/1.5-text-to-image';
+            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768' };
+            const size = sizeMap[aspect] || '1024x1024';
 
-        studioState.generatedImages[index] = { url, prompt };
+            const res = await fetch('https://api.kie.ai/v1/images/generations', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${kieKey}`
+                },
+                body: JSON.stringify({
+                    model: kieModel,
+                    prompt: prompt,
+                    n: 1,
+                    size: size
+                })
+            });
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error?.message || `Kie.ai API Error: ${res.status}`);
+            }
+            const data = await res.json();
+            const imgData = data.data?.[0];
+            if (imgData?.url) {
+                imageUrl = imgData.url;
+            } else if (imgData?.b64_json) {
+                imageUrl = `data:image/png;base64,${imgData.b64_json}`;
+            } else {
+                throw new Error('ไม่พบข้อมูลรูปภาพในผลลัพธ์');
+            }
+        }
+
+        if (!imageUrl) throw new Error('ไม่สามารถสร้างรูปภาพได้');
+
+        studioState.generatedImages[index] = { url: imageUrl, prompt };
 
         // Update the scene card
         const area = document.getElementById(`studioSceneArea${index}`);
         if (area) {
             const imgEl = area.querySelector('img');
             if (imgEl) {
-                imgEl.src = url;
+                imgEl.src = imageUrl;
             } else {
                 const span = area.querySelector('span');
                 if (span) span.remove();
                 const newImg = document.createElement('img');
-                newImg.src = url;
+                newImg.src = imageUrl;
                 newImg.alt = `Scene ${index}`;
                 area.insertBefore(newImg, area.firstChild);
             }

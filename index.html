@@ -987,8 +987,7 @@
                                 <div class="input-group" style="flex: 1; min-width: 180px;">
                                     <label for="studioImageModel">ผู้ช่วยถ่ายภาพ (AI Model)</label>
                                     <select id="studioImageModel" class="form-select">
-                                        <option value="flux" selected>FLUX (เร็ว & เนียน)</option>
-                                        <option value="phoenix">Phoenix (อลังการ & Cinematic)</option>
+                                        <!-- Options are dynamically populated from updateImageModelDropdown() -->
                                     </select>
                                 </div>
                             </div>
@@ -1114,150 +1113,228 @@
 
     <!-- Settings Modal -->
     <div id="settingsModal" class="modal">
-        <div class="modal-content glass-panel">
+        <div class="modal-content glass-panel" style="max-width: 680px;">
             <div class="modal-header">
                 <h2><i class="fa-solid fa-sliders"></i> การตั้งค่า (Settings)</h2>
                 <span id="closeSettingsModal" class="close">&times;</span>
             </div>
-            <div class="modal-body">
-                <!-- AI Provider Selector -->
-                <div class="input-group">
-                    <label><i class="fa-solid fa-microchip"></i> AI Provider</label>
-                    <div class="provider-toggle" style="display: flex; gap: 10px; margin-top: 8px;">
-                        <label class="provider-radio"
-                            style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
-                            <input type="radio" name="aiProvider" value="gemini" id="providerGemini" checked
-                                style="accent-color: var(--primary);">
-                            <span style="font-weight:500;">🔷 Google Gemini</span>
-                        </label>
-                        <label class="provider-radio"
-                            style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
-                            <input type="radio" name="aiProvider" value="openai" id="providerOpenAI"
-                                style="accent-color: #10a37f;">
-                            <span style="font-weight:500;">🟢 OpenAI (ChatGPT)</span>
-                        </label>
-                    </div>
-                </div>
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto; padding: 20px;">
 
-                <!-- Gemini Settings -->
-                <div id="geminiSettingsGroup" style="margin-top: 1rem;">
-                    <div class="input-group">
-                        <label for="apiKey">Gemini API Key</label>
-                        <div class="password-wrapper">
-                            <input type="password" id="apiKey" placeholder="วาง API Key ของคุณที่นี่ (AI Studio)">
-                            <button id="toggleApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
-                        </div>
-                        <small>Key จะถูกบันทึกในเครื่องของคุณเท่านั้น (Local Storage) · <a
-                                href="https://aistudio.google.com/api-keys" target="_blank"
-                                style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ API
-                                Key</a></small>
-                    </div>
-                    <div class="input-group" style="margin-top: 1rem;">
-                        <label for="modelSelect">เลือกโมเดล (Model)</label>
-                        <select id="modelSelect">
-                            <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro</option>
-                            <option value="gemini-3.1-flash-lite-preview">Gemini 3.1 Flash Lite</option>
-                            <option value="gemini-3-flash-preview" selected>Gemini 3.0 Flash (Default)</option>
-                            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-                            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Unlimited)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- OpenAI Settings -->
-                <div id="openaiSettingsGroup" style="margin-top: 1rem; display: none;">
-                    <div class="input-group">
-                        <label for="openaiApiKey">OpenAI API Key</label>
-                        <div class="password-wrapper">
-                            <input type="password" id="openaiApiKey"
-                                placeholder="วาง API Key ของคุณที่นี่ (platform.openai.com)">
-                            <button id="toggleOpenaiApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
-                        </div>
-                        <small>Key จะถูกบันทึกในเครื่องของคุณเท่านั้น (Local Storage) · <a
-                                href="https://platform.openai.com/api-keys" target="_blank"
-                                style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ API
-                                Key</a></small>
-                    </div>
-                    <div class="input-group" style="margin-top: 1rem;">
-                        <label for="openaiModelSelect">เลือกโมเดล (Model)</label>
-                        <select id="openaiModelSelect">
-                            <option value="gpt-4o-mini" selected>GPT-4o Mini (คุ้มค่า / Default)</option>
-                            <option value="gpt-4o">GPT-4o (คุณภาพสูง)</option>
-                            <option value="gpt-4.1-mini">GPT-4.1 Mini (ใหม่ล่าสุด)</option>
-                            <option value="gpt-4.1">GPT-4.1 (ใหม่ล่าสุด / Premium)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- TTS & Media Provider Section -->
-                <div style="margin-top: 2rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
-                    <div class="input-group">
-                        <label><i class="fa-solid fa-microphone"></i> TTS Provider (Text-to-Speech)</label>
-                        <div class="provider-toggle" style="display: flex; gap: 10px; margin-top: 8px;">
+                <!-- ═══════ SECTION 1: API Provider ═══════ -->
+                <div
+                    style="background: rgba(59,130,246,0.06); border: 1px solid rgba(59,130,246,0.15); border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+                    <h3
+                        style="margin: 0 0 15px 0; font-size: 1rem; color: #93c5fd; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-key" style="color: #60a5fa;"></i> API Keys
+                    </h3>
+                    <!-- Provider Toggle -->
+                    <div class="input-group" style="margin-bottom: 12px;">
+                        <label><i class="fa-solid fa-microchip"></i> เลือก AI สำหรับสร้างข้อความ</label>
+                        <div class="provider-toggle" style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
                             <label class="provider-radio"
-                                style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
-                                <input type="radio" name="ttsProvider" value="gemini" id="ttsProviderGemini" checked
+                                style="flex:1; min-width: 120px; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="aiProvider" value="gemini" id="providerGemini" checked
                                     style="accent-color: var(--primary);">
-                                <span style="font-weight:500;">🔷 Gemini TTS</span>
+                                <span style="font-weight:500;">🔷 Gemini</span>
                             </label>
                             <label class="provider-radio"
-                                style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
-                                <input type="radio" name="ttsProvider" value="kie" id="ttsProviderKie"
-                                    style="accent-color: #c084fc;">
-                                <span style="font-weight:500;">🟣 Kie.ai (ElevenLabs V3)</span>
-                            </label>
-                            <label class="provider-radio"
-                                style="flex:1; display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
-                                <input type="radio" name="ttsProvider" value="elevenlabs" id="ttsProviderElevenLabs"
-                                    style="accent-color: #22c55e;">
-                                <span style="font-weight:500;">🟢 ElevenLabs (Direct)</span>
+                                style="flex:1; min-width: 120px; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="aiProvider" value="openai" id="providerOpenAI"
+                                    style="accent-color: #10a37f;">
+                                <span style="font-weight:500;">🟢 OpenAI</span>
                             </label>
                         </div>
                     </div>
-                    <div id="geminiTtsSettingsGroup" style="margin-top: 1rem;">
+                    <!-- Gemini Settings -->
+                    <div id="geminiSettingsGroup">
                         <div class="input-group">
-                            <label for="geminiTtsModelSelect">Gemini TTS Model</label>
-                            <select id="geminiTtsModelSelect">
-                                <option value="gemini-2.5-flash-preview-tts" selected>Gemini 2.5 Flash TTS (เร็ว /
-                                    Default)</option>
-                                <option value="gemini-2.5-pro-preview-tts">Gemini 2.5 Pro TTS (คุณภาพสูง)</option>
+                            <label for="apiKey">Gemini API Key</label>
+                            <div class="password-wrapper">
+                                <input type="password" id="apiKey" placeholder="วาง API Key ที่นี่">
+                                <button id="toggleApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
+                            </div>
+                            <small>บันทึกในเครื่องเท่านั้น · <a href="https://aistudio.google.com/api-keys"
+                                    target="_blank"
+                                    style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ
+                                    Key</a></small>
+                        </div>
+                        <div class="input-group" style="margin-top: 10px;">
+                            <label for="modelSelect">โมเดล</label>
+                            <select id="modelSelect">
+                                <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro</option>
+                                <option value="gemini-3.1-flash-lite-preview">Gemini 3.1 Flash Lite</option>
+                                <option value="gemini-3-flash-preview" selected>Gemini 3.0 Flash (Default)</option>
+                                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                                <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Unlimited)</option>
                             </select>
                         </div>
                     </div>
-                    <div id="kieSettingsGroup" style="margin-top: 1rem; display: none;">
+                    <!-- OpenAI Settings -->
+                    <div id="openaiSettingsGroup" style="display: none;">
                         <div class="input-group">
-                            <label for="kieApiKey">Kie.ai API Key</label>
+                            <label for="openaiApiKey">OpenAI API Key</label>
                             <div class="password-wrapper">
-                                <input type="password" id="kieApiKey" placeholder="วาง API Key จาก kie.ai ที่นี่">
-                                <button id="toggleKieApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
-                            </div>
-                            <small>สำหรับใช้ ElevenLabs TTS ผ่าน Kie.ai · <a href="https://kie.ai/api-key"
-                                    target="_blank"
-                                    style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ API
-                                    Key</a></small>
-                        </div>
-                    </div>
-                    <div id="elevenLabsSettingsGroup" style="margin-top: 1rem; display: none;">
-                        <div class="input-group">
-                            <label for="elevenLabsApiKey">ElevenLabs API Key</label>
-                            <div class="password-wrapper">
-                                <input type="password" id="elevenLabsApiKey"
-                                    placeholder="วาง API Key จาก ElevenLabs ที่นี่">
-                                <button id="toggleElevenLabsApiKey" title="Show/Hide"><i
+                                <input type="password" id="openaiApiKey" placeholder="วาง API Key ที่นี่">
+                                <button id="toggleOpenaiApiKey" title="Show/Hide"><i
                                         class="fa-solid fa-eye"></i></button>
                             </div>
-                            <small>เชื่อมต่อ ElevenLabs โดยตรง · เร็วกว่า Kie.ai · <a
-                                    href="https://elevenlabs.io/app/developers/api-keys" target="_blank"
-                                    style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ API
+                            <small>บันทึกในเครื่องเท่านั้น · <a href="https://platform.openai.com/api-keys"
+                                    target="_blank"
+                                    style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ
+                                    Key</a></small>
+                        </div>
+                        <div class="input-group" style="margin-top: 10px;">
+                            <label for="openaiModelSelect">โมเดล</label>
+                            <select id="openaiModelSelect">
+                                <option value="gpt-4o-mini" selected>GPT-4o Mini (Default)</option>
+                                <option value="gpt-4o">GPT-4o (คุณภาพสูง)</option>
+                                <option value="gpt-4.1-mini">GPT-4.1 Mini (ใหม่)</option>
+                                <option value="gpt-4.1">GPT-4.1 (Premium)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <!-- Kie.ai Shared Key -->
+                    <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(59,130,246,0.1);">
+                        <div class="input-group">
+                            <label for="kieApiKey"><i class="fa-solid fa-circle"
+                                    style="color: #c084fc; font-size: 0.5rem; vertical-align: middle;"></i> Kie.ai API
+                                Key <span style="font-size: 0.75rem; color: var(--text-gray); opacity: 0.7;">(ใช้ร่วม
+                                    TTS + Image)</span></label>
+                            <div class="password-wrapper">
+                                <input type="password" id="kieApiKey" placeholder="วาง API Key จาก kie.ai">
+                                <button id="toggleKieApiKey" title="Show/Hide"><i class="fa-solid fa-eye"></i></button>
+                            </div>
+                            <small>ใช้สำหรับ เสียง Kie.ai TTS และ สร้างรูปภาพ Kie.ai · <a href="https://kie.ai/api-key"
+                                    target="_blank"
+                                    style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ
                                     Key</a></small>
                         </div>
                     </div>
                 </div>
+
+                <!-- ═══════ SECTION 2: TTS Provider ═══════ -->
+                <div
+                    style="background: rgba(139,92,246,0.06); border: 1px solid rgba(139,92,246,0.15); border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+                    <h3
+                        style="margin: 0 0 15px 0; font-size: 1rem; color: #c4b5fd; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-microphone" style="color: #a78bfa;"></i> เสียงพากย์ (Text-to-Speech)
+                    </h3>
+                    <div class="input-group" style="margin-bottom: 12px;">
+                        <label>เลือก TTS Provider</label>
+                        <div class="provider-toggle" style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+                            <label class="provider-radio"
+                                style="flex:1; min-width: 140px; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="ttsProvider" value="gemini" id="ttsProviderGemini" checked
+                                    style="accent-color: var(--primary);">
+                                <span style="font-weight:500;">🔷 Gemini</span>
+                            </label>
+                            <label class="provider-radio"
+                                style="flex:1; min-width: 140px; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="ttsProvider" value="kie" id="ttsProviderKie"
+                                    style="accent-color: #c084fc;">
+                                <span style="font-weight:500;">🟣 Kie.ai</span>
+                            </label>
+                            <label class="provider-radio"
+                                style="flex:1; min-width: 140px; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="ttsProvider" value="elevenlabs" id="ttsProviderElevenLabs"
+                                    style="accent-color: #22c55e;">
+                                <span style="font-weight:500;">🟢 ElevenLabs</span>
+                            </label>
+                        </div>
+                    </div>
+                    <!-- Gemini TTS -->
+                    <div id="geminiTtsSettingsGroup">
+                        <div class="input-group">
+                            <label for="geminiTtsModelSelect">Gemini TTS Model</label>
+                            <select id="geminiTtsModelSelect">
+                                <option value="gemini-2.5-flash-preview-tts" selected>Flash TTS (เร็ว / Default)
+                                </option>
+                                <option value="gemini-2.5-pro-preview-tts">Pro TTS (คุณภาพสูง)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <!-- Kie.ai TTS (uses shared Kie key from Section 1) -->
+                    <div id="kieSettingsGroup" style="display: none;">
+                        <p style="color: var(--text-gray); font-size: 0.85rem; margin: 0; opacity: 0.8;">
+                            <i class="fa-solid fa-link" style="color: #c084fc;"></i> ใช้ Kie.ai API Key จากด้านบน
+                        </p>
+                    </div>
+                    <!-- ElevenLabs Direct -->
+                    <div id="elevenLabsSettingsGroup" style="display: none;">
+                        <div class="input-group">
+                            <label for="elevenLabsApiKey">ElevenLabs API Key</label>
+                            <div class="password-wrapper">
+                                <input type="password" id="elevenLabsApiKey" placeholder="วาง API Key จาก ElevenLabs">
+                                <button id="toggleElevenLabsApiKey" title="Show/Hide"><i
+                                        class="fa-solid fa-eye"></i></button>
+                            </div>
+                            <small>เชื่อมต่อโดยตรง · <a href="https://elevenlabs.io/app/developers/api-keys"
+                                    target="_blank"
+                                    style="color: var(--text-gray); text-decoration: underline; opacity: 0.7;">ขอ
+                                    Key</a></small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════ SECTION 3: Image Generation ═══════ -->
+                <div
+                    style="background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.15); border-radius: 12px; padding: 20px;">
+                    <h3
+                        style="margin: 0 0 15px 0; font-size: 1rem; color: #fcd34d; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-image" style="color: #f59e0b;"></i> สร้างรูปภาพ (Image Generation)
+                    </h3>
+                    <div class="input-group" style="margin-bottom: 12px;">
+                        <label>เลือก Image Provider</label>
+                        <div class="provider-toggle" style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+                            <label class="provider-radio"
+                                style="flex:1; min-width: 160px; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="imageProvider" value="flux" id="imgProviderFlux" checked
+                                    style="accent-color: #f59e0b;">
+                                <span style="font-weight:500;">⚡ Flux / Phoenix</span>
+                            </label>
+                            <label class="provider-radio"
+                                style="flex:1; min-width: 160px; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="imageProvider" value="kie" id="imgProviderKie"
+                                    style="accent-color: #c084fc;">
+                                <span style="font-weight:500;">🟣 Kie.ai Image</span>
+                            </label>
+                        </div>
+                    </div>
+                    <!-- Flux / Phoenix Settings -->
+                    <div id="fluxImageSettingsGroup">
+                        <div class="input-group">
+                            <label for="fluxBaseUrl">Base URL (Flux / Phoenix)</label>
+                            <input type="text" id="fluxBaseUrl"
+                                placeholder="https://flux-image-generator.xxxxx.workers.dev"
+                                style="font-size: 0.85rem;">
+                            <small>ระบบจะต่อ <code>/api/flux</code> หรือ <code>/api/phoenix</code>
+                                อัตโนมัติตามโมเดลที่เลือก</small>
+                        </div>
+                    </div>
+                    <!-- Kie.ai Image Settings (uses shared key) -->
+                    <div id="kieImageSettingsGroup" style="display: none;">
+                        <p style="color: var(--text-gray); font-size: 0.85rem; margin: 0; opacity: 0.8;">
+                            <i class="fa-solid fa-link" style="color: #c084fc;"></i> ใช้ Kie.ai API Key จากด้านบน
+                        </p>
+                    </div>
+                </div>
+
             </div>
-            <div class="modal-footer">
-                <button id="clearApiKeyBtn" class="btn-danger" style="margin-right: auto;" title="ลบ API Key"><i
-                        class="fa-solid fa-trash"></i> Logout</button>
-                <button id="saveSettingsBtn" class="btn-primary">บันทึกการตั้งค่า (Save)</button>
+            <!-- ═══════ FOOTER: Save & Logout ═══════ -->
+            <div class="modal-footer"
+                style="padding: 16px 20px; border-top: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                <button id="clearApiKeyBtn" class="btn-danger"
+                    style="display: flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 10px; border: 1px solid rgba(239,68,68,0.3); background: rgba(239,68,68,0.08); color: #fca5a5; font-size: 0.9rem; cursor: pointer; transition: all 0.3s;"
+                    onmouseover="this.style.background='rgba(239,68,68,0.2)'; this.style.borderColor='rgba(239,68,68,0.5)';"
+                    onmouseout="this.style.background='rgba(239,68,68,0.08)'; this.style.borderColor='rgba(239,68,68,0.3)';">
+                    <i class="fa-solid fa-right-from-bracket"></i> ล้างข้อมูลทั้งหมด (Logout)
+                </button>
+                <button id="saveSettingsBtn" class="btn-primary"
+                    style="display: flex; align-items: center; gap: 6px; padding: 10px 28px; border-radius: 10px; background: linear-gradient(135deg, #8b5cf6, #6366f1); border: none; color: white; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 15px rgba(139,92,246,0.3);"
+                    onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 6px 20px rgba(139,92,246,0.4)';"
+                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 15px rgba(139,92,246,0.3)';">
+                    <i class="fa-solid fa-floppy-disk"></i> บันทึกการตั้งค่า
+                </button>
             </div>
         </div>
     </div>
@@ -1268,7 +1345,8 @@
     <div id="pkgPersonaModal" class="modal">
         <div class="modal-content glass-panel" style="max-width: 700px;">
             <div class="modal-header">
-                <h3 id="pkgPersonaModalTitle"><i class="fa-solid fa-user-plus"></i> เพิ่มบทบาทใหม่ (Packaging Persona)
+                <h3 id="pkgPersonaModalTitle"><i class="fa-solid fa-user-plus"></i> เพิ่มบทบาทใหม่ (Packaging
+                    Persona)
                 </h3>
                 <button class="close-btn" onclick="closePkgPersonaModal()">&times;</button>
             </div>
@@ -1284,7 +1362,8 @@
                 </div>
 
                 <div class="form-group" style="margin-bottom: 20px;">
-                    <label for="pkgPersonaStrategy"><i class="fa-solid fa-chess-knight"></i> แนวทางและกลยุทธ์ (Editable
+                    <label for="pkgPersonaStrategy"><i class="fa-solid fa-chess-knight"></i> แนวทางและกลยุทธ์
+                        (Editable
                         Strategy) <span style="color:red">*</span></label>
                     <p style="font-size:0.8rem; color:var(--text-gray); margin-bottom:8px;">คำสั่งภาพรวม (System
                         Instruction) ที่บังคับทิศทางเนื้อหา การใช้ภาษา โทนเสียง กฎการคิดชื่อ/ฮุก ฯลฯ</p>
@@ -1345,7 +1424,8 @@
     <div id="astPersonaModal" class="modal">
         <div class="modal-content glass-panel" style="max-width: 700px;">
             <div class="modal-header">
-                <h3 id="astPersonaModalTitle"><i class="fa-solid fa-user-plus"></i> เพิ่มบทบาทใหม่ (AI Assistant)</h3>
+                <h3 id="astPersonaModalTitle"><i class="fa-solid fa-user-plus"></i> เพิ่มบทบาทใหม่ (AI Assistant)
+                </h3>
                 <button class="close-btn" onclick="closeAstPersonaModal()">&times;</button>
             </div>
             <div class="modal-body">
@@ -1359,7 +1439,8 @@
                 </div>
 
                 <div class="form-group" style="margin-bottom: 20px;">
-                    <label for="astPersonaInstruction"><i class="fa-solid fa-bullseye"></i> คำสั่งระบบพื้นฐาน (System
+                    <label for="astPersonaInstruction"><i class="fa-solid fa-bullseye"></i> คำสั่งระบบพื้นฐาน
+                        (System
                         Prompt) <span style="color:red">*</span></label>
                     <p style="font-size:0.8rem; color:var(--text-gray); margin-bottom:8px;">กำหนดนิสัย ความเชี่ยวชาญ
                         และรูปแบบการตอบกลับของ AI</p>
