@@ -1098,8 +1098,8 @@ function openStoryFullscreen() {
     modal.innerHTML = `
         <div class="story-fullscreen-box glass-panel">
             <div class="story-fullscreen-header">
-                <h2><i class="fa-solid fa-expand"></i> Script Full View</h2>
-                <button class="story-fullscreen-close" onclick="document.getElementById('storyFullscreenModal').remove()">
+                <h2><i class="fa-solid fa-pen-to-square"></i> แก้ไขสคริปต์</h2>
+                <button class="story-fullscreen-close" onclick="syncFullscreenAndClose()">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -1131,6 +1131,13 @@ function syncFullscreenAndClose() {
             // Write back to AI Studio's studioScriptText
             const studioTA = document.getElementById('studioScriptText');
             if (studioTA) studioTA.value = editedText;
+
+            // Auto-sync: update state + re-parse chunks + re-render
+            studioState.scriptText = editedText;
+            studioState.parsedChunks = parseScriptChunks(editedText);
+            renderVoiceChunks();
+            renderVisualScenes();
+            renderExportSummary();
         } else {
             // Write back to Story tab's resultStoryText
             els.resultStoryText.value = editedText;
@@ -1140,7 +1147,7 @@ function syncFullscreenAndClose() {
 
     // Close the modal first
     if (modal) modal.remove();
-    showToast("บันทึกการแก้ไขเรียบร้อย", "success");
+    showToast("💾 บันทึกการแก้ไขเรียบร้อย", "success");
 }
 window.syncFullscreenAndClose = syncFullscreenAndClose;
 
@@ -4386,7 +4393,10 @@ let studioState = {
     scriptText: '',
     parsedChunks: [], // Array of { label, cue, text }
     generatedImages: {}, // { sceneIndex: { url, prompt } }
-    extraImages: [] // Custom images outside the script
+    generatedPrompts: {}, // { sceneIndex: promptString }
+    disabledScenes: {},   // { sceneIndex: true } — toggled off scenes
+    extraImages: [],       // Custom images outside the script
+    extraSceneCounter: 0  // Counter for custom scene IDs
 };
 
 // --- Studio Initialization (called from init) ---
@@ -4531,7 +4541,11 @@ ${userInput}
 
 [REQUIREMENT]
 ${lengthInstruction}
-สำคัญ: โปรดคิดหัวข้อที่มีความลึกและกว้างเพียงพอที่จะนำไปขยายเขียนสคริปต์ให้ได้ความยาวระดับนี้
+⚠️ สำคัญมาก:
+- คลิปนี้ต้องมีความยาว ${len ? len.label : 'ไม่ระบุ'} เท่านั้น
+- โปรดคิดหัวข้อที่มีขอบเขตเหมาะสมกับความยาวนี้
+- ${len && len.min <= 4000 ? 'สำหรับคลิปสั้น ให้เลือกหัวข้อที่กระชับ มีประเด็นชัดเจน ไม่กว้างเกินไป เน้น 2-4 ประเด็นหลัก' : 'สำหรับคลิปยาว สามารถเลือกหัวข้อที่มีความลึกและหลากหลายมุมมองได้'}
+- หัวข้อต้องสามารถนำไปเขียนสคริปต์ให้ได้ความยาวประมาณ ${len ? len.min.toLocaleString() + '-' + len.max.toLocaleString() : '4,000-5,000'} ตัวอักษร โดยไม่ต้องยืดเนื้อหา
 
 [OUTPUT FORMAT]
 ตอบเป็น JSON array เท่านั้น ห้ามมีข้อความอื่นใดนอก JSON
@@ -4633,10 +4647,14 @@ function studioSelectIdea(index) {
     const topicInput = document.getElementById('studioTopicInput');
     if (topicInput) topicInput.value = topicText.trim();
 
-    showToast(`เลือกหัวข้อ "${idea.title}" แล้ว! กำลังไป Step 2...`, "success");
+    showToast(`เลือกหัวข้อ "${idea.title}" แล้ว! กำลังสร้างบทอัตโนมัติ...`, "success");
 
-    // Navigate to Step 2 (Script Engine) after a moment
-    setTimeout(() => studioGoToStep(2), 800);
+    // Navigate to Step 2 then auto-generate script
+    setTimeout(() => {
+        studioGoToStep(2);
+        // Auto-trigger script generation after a brief delay for UI to settle
+        setTimeout(() => studioGenerateScript(), 500);
+    }, 800);
 }
 
 // --- Script Generation (Step 2: Box 2) ---
@@ -4686,9 +4704,25 @@ async function studioGenerateScript() {
 
     try {
         const systemPrompt = persona.storytellerPrompt || '';
-        const userPrompt = `${topic}\n\n${lengthInstruction}\n\nสิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา`;
+        const userPrompt = `${topic}
 
-        const result = await callAI(systemPrompt, userPrompt);
+=== กฎเรื่องความยาว (STRICT LENGTH RULES) ===
+${lengthInstruction}
+⚠️ กฎสำคัญมาก:
+- ความยาวสคริปต์ทั้งหมดต้องอยู่ระหว่าง ${len ? len.min.toLocaleString() : '4,000'}-${len ? len.max.toLocaleString() : '5,000'} ตัวอักษรเท่านั้น
+- ห้ามเกิน ${len ? len.max.toLocaleString() : '5,000'} ตัวอักษรโดยเด็ดขาด
+- ถ้าเนื้อหายาวเกิน ให้ตัดให้สั้นลง กระชับขึ้น
+- นับจำนวนตัวอักษรก่อนส่งผลลัพธ์ ถ้าเกินให้ย่อลงทันที
+=== จบกฎเรื่องความยาว ===
+
+สิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา`;
+
+        // Combine system prompt (persona instructions) with user prompt into one
+        const fullPrompt = systemPrompt
+            ? `${systemPrompt}\n\n---\n\n${userPrompt}`
+            : userPrompt;
+
+        const result = await callAI(fullPrompt);
 
         // Store script
         studioState.scriptText = result;
@@ -4812,26 +4846,53 @@ function renderVisualScenes() {
 
     container.innerHTML = studioState.parsedChunks.map((chunk, i) => {
         const img = studioState.generatedImages[i];
+        const isDisabled = studioState.disabledScenes[i];
+        const hasPrompt = !!studioState.generatedPrompts[i];
         return `
-        <div class="studio-scene-card ${img ? '' : ''}" id="studioScene${i}">
+        <div class="studio-scene-card ${isDisabled ? 'disabled' : ''}" id="studioScene${i}">
             <div class="studio-scene-header">
                 <span class="studio-scene-title"><i class="fa-solid fa-film"></i> ฉาก ${String(i).padStart(2, '0')}: ${chunk.cue}</span>
                 <label class="studio-toggle">
-                    <input type="checkbox" checked onchange="studioToggleScene(${i}, this.checked)">
+                    <input type="checkbox" ${isDisabled ? '' : 'checked'} onchange="studioToggleScene(${i}, this.checked)">
                     <span class="studio-toggle-slider"></span>
                 </label>
             </div>
             <div class="studio-scene-image-area" id="studioSceneArea${i}">
-                ${img ? `<img src="${img.url}" alt="Scene ${i}">` : '<span style="color: var(--text-gray); font-size: 0.85rem; opacity: 0.5;">ยังไม่ได้สร้างภาพ</span>'}
+                ${img ? `<img src="${img.url}" alt="Scene ${i}" onclick="openImagePreview(this.src, 'ฉาก ${String(i).padStart(2, '0')}: ${chunk.cue}')" style="cursor: zoom-in;">` : '<span class="studio-scene-placeholder" style="color: var(--text-gray); font-size: 0.85rem; opacity: 0.5;">ยังไม่ได้สร้างภาพ</span>'}
                 <div class="studio-scene-actions">
                     <button onclick="studioGenerateSceneImage(${i})"><i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ</button>
                     <button onclick="studioRegenerateSceneImage(${i})"><i class="fa-solid fa-rotate"></i> สุ่มใหม่</button>
                     <button onclick="studioCopyScenePrompt(${i})"><i class="fa-regular fa-copy"></i> Copy Prompt</button>
+                    <button onclick="studioUploadSceneImage(${i})" class="studio-upload-btn"><i class="fa-solid fa-cloud-arrow-up"></i> อัพโหลดภาพ</button>
                 </div>
             </div>
         </div>
         `;
     }).join('');
+
+    // Render extra custom scenes
+    studioState.extraImages.forEach((extra, idx) => {
+        const extraId = `extra_${idx}`;
+        container.innerHTML += `
+        <div class="studio-scene-card" id="studioSceneExtra${idx}">
+            <div class="studio-scene-header">
+                <span class="studio-scene-title" style="color: #c084fc;"><i class="fa-solid fa-palette"></i> Custom: ${extra.label || 'รูปภาพพิเศษ'}</span>
+                <button onclick="studioRemoveExtraImage(${idx})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:1rem;" title="ลบ"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div class="studio-scene-image-area" id="studioSceneAreaExtra${idx}">
+                ${extra.url ? `<img src="${extra.url}" alt="Custom ${idx}" onclick="openImagePreview(this.src, 'Custom: ${extra.label || 'รูปภาพพิเศษ'}')" style="cursor: zoom-in;">` : '<span class="studio-scene-placeholder" style="color: var(--text-gray); font-size: 0.85rem; opacity: 0.5;">ยังไม่ได้สร้างภาพ</span>'}
+                <div class="studio-scene-actions">
+                    <button onclick="studioGenerateExtraImage(${idx})"><i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ</button>
+                    <button onclick="studioCopyExtraPrompt(${idx})"><i class="fa-regular fa-copy"></i> Copy Prompt</button>
+                    <button onclick="studioUploadExtraImage(${idx})" class="studio-upload-btn"><i class="fa-solid fa-cloud-arrow-up"></i> อัพโหลดภาพ</button>
+                </div>
+            </div>
+            <div class="input-group" style="margin-top: 10px;">
+                <textarea id="studioExtraPrompt${idx}" class="form-select" style="min-height: 60px; resize: vertical; font-size: 0.85rem; line-height: 1.4; background: rgba(0,0,0,0.3); border: 1px solid rgba(192,132,252,0.3); color: #e2e8f0; padding: 8px 10px; border-radius: 8px;" placeholder="พิมพ์ Prompt สำหรับสร้างภาพ...">${extra.prompt || ''}</textarea>
+            </div>
+        </div>
+        `;
+    });
 
     if (extraBtn) extraBtn.style.display = 'flex';
 }
@@ -4894,19 +4955,23 @@ function studioToggleScene(index, enabled) {
     if (card) {
         card.classList.toggle('disabled', !enabled);
     }
+    if (enabled) {
+        delete studioState.disabledScenes[index];
+    } else {
+        studioState.disabledScenes[index] = true;
+    }
 }
 
 function studioCopyScenePrompt(index) {
+    // Priority: AI-generated prompt > stored image prompt > fallback
+    const aiPrompt = studioState.generatedPrompts[index];
     const img = studioState.generatedImages[index];
-    if (img && img.prompt) {
-        navigator.clipboard.writeText(img.prompt).then(() => showToast("คัดลอก Prompt เรียบร้อย", "success"));
+    const promptToCopy = aiPrompt || (img && img.prompt) || null;
+
+    if (promptToCopy) {
+        navigator.clipboard.writeText(promptToCopy).then(() => showToast("คัดลอก Prompt เรียบร้อย", "success"));
     } else {
-        // Generate prompt from chunk text for copying (even if image not generated yet)
-        const chunk = studioState.parsedChunks[index];
-        if (chunk) {
-            const prompt = `Cinematic shot, ${chunk.cue}, ${chunk.text.substring(0, 100)}, professional lighting, 8k, detailed`;
-            navigator.clipboard.writeText(prompt).then(() => showToast("คัดลอก Prompt เรียบร้อย", "success"));
-        }
+        showToast("⚠️ ยังไม่มี Prompt กรุณากดสร้างภาพก่อน เพื่อให้ AI วิเคราะห์ Prompt", "error");
     }
 }
 
@@ -4929,6 +4994,51 @@ function updateImageModelDropdown(provider) {
 }
 window.updateImageModelDropdown = updateImageModelDropdown;
 
+// --- AI Scene Prompt Analysis ---
+async function studioAnalyzeScenePrompt(index) {
+    const chunk = studioState.parsedChunks[index];
+    if (!chunk) return null;
+
+    if (!getActiveApiKey()) {
+        showToast('⚠️ กรุณาตั้งค่า API Key ก่อน', 'error');
+        return null;
+    }
+
+    const aspect = document.getElementById('studioAspectRatio')?.value || '9:16';
+    const aspectDesc = { '1:1': 'square composition', '9:16': 'vertical/portrait composition', '16:9': 'horizontal/landscape cinematic composition' };
+
+    const aiPrompt = `You are a professional image prompt engineer. Analyze the following script section and create a single, detailed image generation prompt in English.
+
+[SCENE TITLE]
+${chunk.cue}
+
+[SCRIPT CONTENT]
+${chunk.text}
+
+[REQUIREMENTS]
+- Create ONE detailed image prompt in English only
+- The prompt should capture the mood, atmosphere, and visual essence of this script section
+- Use cinematic, professional photography terminology
+- Include details about: composition (${aspectDesc[aspect] || 'cinematic composition'}), lighting, mood, colors, style
+- Do NOT include any explanation, just output the raw image prompt text
+- Keep it under 200 words
+- Make it highly descriptive and vivid for AI image generation models`;
+
+    try {
+        const result = await callGemini(aiPrompt);
+        const cleanPrompt = result.replace(/^```[\w]*\n?/gm, '').replace(/```$/gm, '').replace(/^["']/, '').replace(/["']$/, '').trim();
+        studioState.generatedPrompts[index] = cleanPrompt;
+        return cleanPrompt;
+    } catch (err) {
+        console.error('AI Prompt Analysis Error:', err);
+        // Fallback to basic prompt
+        const fallback = `Cinematic shot, ${chunk.cue}, professional photography, dramatic lighting, 8k resolution`;
+        studioState.generatedPrompts[index] = fallback;
+        return fallback;
+    }
+}
+
+// --- Generate Image for a Scene ---
 async function studioGenerateSceneImage(index) {
     const chunk = studioState.parsedChunks[index];
     if (!chunk) return;
@@ -4936,112 +5046,343 @@ async function studioGenerateSceneImage(index) {
     const model = document.getElementById('studioImageModel')?.value || 'flux';
     const aspect = document.getElementById('studioAspectRatio')?.value || '9:16';
 
-    // Build prompt from chunk context
-    const prompt = `Cinematic shot, ${chunk.cue}, professional photography, dramatic lighting, 8k resolution`;
+    // Step 1: Get or generate AI prompt
+    let prompt = studioState.generatedPrompts[index];
+    if (!prompt) {
+        showToast(`🤖 AI กำลังวิเคราะห์ Prompt ฉาก ${index}...`, 'success');
+        // Update button state
+        const area = document.getElementById(`studioSceneArea${index}`);
+        const genBtn = area?.querySelector('.studio-scene-actions button:first-child');
+        if (genBtn) { genBtn.disabled = true; genBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> วิเคราะห์ Prompt...'; }
 
-    // Map aspect ratio to dimensions
+        prompt = await studioAnalyzeScenePrompt(index);
+        if (!prompt) {
+            if (genBtn) { genBtn.disabled = false; genBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ'; }
+            return;
+        }
+    }
+
+    // Step 2: Generate image using the prompt
     const dims = { '1:1': [1024, 1024], '9:16': [768, 1344], '16:9': [1344, 768] };
     const [w, h] = dims[aspect] || [1024, 1024];
 
-    showToast(`กำลังสร้างภาพฉาก ${index}...`, "success");
+    showToast(`🎨 กำลังสร้างภาพฉาก ${index}...`, 'success');
+    const area = document.getElementById(`studioSceneArea${index}`);
+    const genBtn = area?.querySelector('.studio-scene-actions button:first-child');
+    if (genBtn) { genBtn.disabled = true; genBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้างภาพ...'; }
 
     try {
         let imageUrl;
 
         if (model === 'flux' || model === 'phoenix') {
-            // --- Flux / Phoenix via Base URL ---
             const baseUrl = state.fluxBaseUrl;
-            if (!baseUrl) {
-                showToast('⚠️ กรุณาตั้งค่า Base URL ในหน้า Settings ก่อน', 'error');
-                return;
-            }
-            // Clean trailing slash and append path
+            if (!baseUrl) { showToast('⚠️ กรุณาตั้งค่า Base URL ในหน้า Settings ก่อน', 'error'); return; }
             const cleanBase = baseUrl.replace(/\/+$/, '');
             const endpointUrl = model === 'phoenix' ? `${cleanBase}/api/phoenix` : `${cleanBase}/api/flux`;
-            const body = { prompt, width: w, height: h };
-            if (model === 'flux') {
-                body.steps = 4;
-            } else {
-                body.guidance = 3;
-                body.steps = 25;
-            }
-            const res = await fetch(endpointUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
+            const body = { prompt, width: w, height: h, aspect_ratio: aspect };
+            if (model === 'flux') { body.steps = 4; } else { body.guidance = 3; body.steps = 25; }
+            console.log('[DEBUG Flux API] Endpoint:', endpointUrl, 'Body:', JSON.stringify(body, null, 2));
+            const res = await fetch(endpointUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
             if (!res.ok) throw new Error(`API Error: ${res.status}`);
             const blob = await res.blob();
             imageUrl = URL.createObjectURL(blob);
 
         } else if (model === 'nano-banana-2' || model === 'gpt-image') {
-            // --- Kie.ai Image Generation (uses shared kieApiKey) ---
             const kieKey = state.kieApiKey;
-            if (!kieKey) {
-                showToast('⚠️ กรุณาใส่ Kie.ai API Key ในหน้า Settings ก่อน', 'error');
-                return;
-            }
+            if (!kieKey) { showToast('⚠️ กรุณาใส่ Kie.ai API Key ในหน้า Settings ก่อน', 'error'); return; }
             const kieModel = model === 'nano-banana-2' ? 'nano-banana-2' : 'gpt-image/1.5-text-to-image';
             const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768' };
             const size = sizeMap[aspect] || '1024x1024';
-
             const res = await fetch('https://api.kie.ai/v1/images/generations', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${kieKey}`
-                },
-                body: JSON.stringify({
-                    model: kieModel,
-                    prompt: prompt,
-                    n: 1,
-                    size: size
-                })
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${kieKey}` },
+                body: JSON.stringify({ model: kieModel, prompt: prompt, n: 1, size: size })
             });
-            if (!res.ok) {
-                const errData = await res.json().catch(() => ({}));
-                throw new Error(errData.error?.message || `Kie.ai API Error: ${res.status}`);
-            }
+            if (!res.ok) { const errData = await res.json().catch(() => ({})); throw new Error(errData.error?.message || `Kie.ai API Error: ${res.status}`); }
             const data = await res.json();
             const imgData = data.data?.[0];
-            if (imgData?.url) {
-                imageUrl = imgData.url;
-            } else if (imgData?.b64_json) {
-                imageUrl = `data:image/png;base64,${imgData.b64_json}`;
-            } else {
-                throw new Error('ไม่พบข้อมูลรูปภาพในผลลัพธ์');
-            }
+            if (imgData?.url) { imageUrl = imgData.url; }
+            else if (imgData?.b64_json) { imageUrl = `data:image/png;base64,${imgData.b64_json}`; }
+            else { throw new Error('ไม่พบข้อมูลรูปภาพในผลลัพธ์'); }
         }
 
         if (!imageUrl) throw new Error('ไม่สามารถสร้างรูปภาพได้');
 
         studioState.generatedImages[index] = { url: imageUrl, prompt };
-
-        // Update the scene card
-        const area = document.getElementById(`studioSceneArea${index}`);
-        if (area) {
-            const imgEl = area.querySelector('img');
-            if (imgEl) {
-                imgEl.src = imageUrl;
-            } else {
-                const span = area.querySelector('span');
-                if (span) span.remove();
-                const newImg = document.createElement('img');
-                newImg.src = imageUrl;
-                newImg.alt = `Scene ${index}`;
-                area.insertBefore(newImg, area.firstChild);
-            }
-        }
-
-        showToast(`สร้างภาพฉาก ${index} สำเร็จ!`, "success");
+        studioUpdateSceneCard(index, imageUrl, chunk.cue);
+        showToast(`สร้างภาพฉาก ${index} สำเร็จ!`, 'success');
     } catch (err) {
-        showToast(`เกิดข้อผิดพลาด: ${err.message}`, "error");
+        showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+    } finally {
+        if (genBtn) { genBtn.disabled = false; genBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ'; }
+    }
+}
+
+// --- Helper: Update scene card with image ---
+function studioUpdateSceneCard(index, imageUrl, cue) {
+    const area = document.getElementById(`studioSceneArea${index}`);
+    if (!area) return;
+    const imgEl = area.querySelector('img');
+    if (imgEl) {
+        imgEl.src = imageUrl;
+    } else {
+        const span = area.querySelector('.studio-scene-placeholder');
+        if (span) span.remove();
+        const newImg = document.createElement('img');
+        newImg.src = imageUrl;
+        newImg.alt = `Scene ${index}`;
+        newImg.style.cursor = 'zoom-in';
+        newImg.onclick = function () { openImagePreview(this.src, `ฉาก ${String(index).padStart(2, '0')}: ${cue}`); };
+        area.insertBefore(newImg, area.firstChild);
     }
 }
 
 function studioRegenerateSceneImage(index) {
+    // Clear existing prompt to force re-analysis
+    delete studioState.generatedPrompts[index];
     studioGenerateSceneImage(index);
 }
+
+// --- Generate All Selected Scenes ---
+async function studioGenerateAllSelected() {
+    const enabledScenes = [];
+    for (let i = 0; i < studioState.parsedChunks.length; i++) {
+        if (!studioState.disabledScenes[i]) {
+            enabledScenes.push(i);
+        }
+    }
+
+    if (enabledScenes.length === 0) {
+        return showToast('⚠️ ไม่มีฉากที่เปิดใช้งานอยู่', 'error');
+    }
+
+    const progress = showStudioProgressPopup({
+        icon: 'fa-solid fa-images',
+        stepLabel: 'STEP 4 · สร้างภาพ',
+        title: '🖼️ กำลังสร้างภาพทั้งหมด',
+        description: `เตรียมวิเคราะห์ ${enabledScenes.length} ฉาก...`
+    });
+
+    let successCount = 0;
+    let failCount = 0;
+
+    for (let idx = 0; idx < enabledScenes.length; idx++) {
+        const sceneIndex = enabledScenes[idx];
+        const chunk = studioState.parsedChunks[sceneIndex];
+        progress.update(`ฉาก ${sceneIndex} / ${enabledScenes.length} — ${chunk?.cue || ''} (${idx + 1}/${enabledScenes.length})`);
+
+        try {
+            await studioGenerateSceneImage(sceneIndex);
+            successCount++;
+        } catch (err) {
+            failCount++;
+            console.error(`Failed scene ${sceneIndex}:`, err);
+        }
+    }
+
+    progress.dismiss();
+    showToast(`✅ สร้างภาพเสร็จ! สำเร็จ ${successCount} / ล้มเหลว ${failCount}`, successCount > 0 ? 'success' : 'error');
+}
+
+// --- Upload Image for Scene ---
+function studioUploadSceneImage(index) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const imageUrl = ev.target.result;
+            const chunk = studioState.parsedChunks[index];
+            studioState.generatedImages[index] = { url: imageUrl, prompt: studioState.generatedPrompts[index] || 'User uploaded' };
+            studioUpdateSceneCard(index, imageUrl, chunk?.cue || '');
+            showToast(`📤 อัพโหลดภาพฉาก ${index} สำเร็จ`, 'success');
+        };
+        reader.readAsDataURL(file);
+    };
+    input.click();
+}
+
+// --- Custom Image (Extra Scene) ---
+function studioAddCustomImage() {
+    const idx = studioState.extraImages.length;
+    studioState.extraImages.push({ label: `รูปภาพพิเศษ #${idx + 1}`, prompt: '', url: '' });
+    renderVisualScenes();
+    showToast('➕ เพิ่มช่องรูปภาพพิเศษแล้ว', 'success');
+}
+
+function studioRemoveExtraImage(idx) {
+    studioState.extraImages.splice(idx, 1);
+    renderVisualScenes();
+    showToast('🗑️ ลบรูปภาพพิเศษแล้ว', 'success');
+}
+
+async function studioGenerateExtraImage(idx) {
+    const extra = studioState.extraImages[idx];
+    if (!extra) return;
+    const promptEl = document.getElementById(`studioExtraPrompt${idx}`);
+    const prompt = promptEl?.value?.trim();
+    if (!prompt) return showToast('⚠️ กรุณาพิมพ์ Prompt ก่อนสร้างภาพ', 'error');
+
+    extra.prompt = prompt;
+    const model = document.getElementById('studioImageModel')?.value || 'flux';
+    const aspect = document.getElementById('studioAspectRatio')?.value || '9:16';
+    const dims = { '1:1': [1024, 1024], '9:16': [768, 1344], '16:9': [1344, 768] };
+    const [w, h] = dims[aspect] || [1024, 1024];
+
+    showToast(`🎨 กำลังสร้างภาพพิเศษ #${idx + 1}...`, 'success');
+
+    try {
+        let imageUrl;
+        if (model === 'flux' || model === 'phoenix') {
+            const baseUrl = state.fluxBaseUrl;
+            if (!baseUrl) { showToast('⚠️ กรุณาตั้งค่า Base URL ในหน้า Settings ก่อน', 'error'); return; }
+            const cleanBase = baseUrl.replace(/\/+$/, '');
+            const endpointUrl = model === 'phoenix' ? `${cleanBase}/api/phoenix` : `${cleanBase}/api/flux`;
+            const body = { prompt, width: w, height: h, aspect_ratio: aspect };
+            if (model === 'flux') { body.steps = 4; } else { body.guidance = 3; body.steps = 25; }
+            const res = await fetch(endpointUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (!res.ok) throw new Error(`API Error: ${res.status}`);
+            const blob = await res.blob();
+            imageUrl = URL.createObjectURL(blob);
+        } else if (model === 'nano-banana-2' || model === 'gpt-image') {
+            const kieKey = state.kieApiKey;
+            if (!kieKey) { showToast('⚠️ กรุณาใส่ Kie.ai API Key ในหน้า Settings ก่อน', 'error'); return; }
+            const kieModel = model === 'nano-banana-2' ? 'nano-banana-2' : 'gpt-image/1.5-text-to-image';
+            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768' };
+            const size = sizeMap[aspect] || '1024x1024';
+            const res = await fetch('https://api.kie.ai/v1/images/generations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${kieKey}` },
+                body: JSON.stringify({ model: kieModel, prompt, n: 1, size: size })
+            });
+            if (!res.ok) { const errData = await res.json().catch(() => ({})); throw new Error(errData.error?.message || `Kie.ai API Error: ${res.status}`); }
+            const data = await res.json();
+            const imgData = data.data?.[0];
+            if (imgData?.url) { imageUrl = imgData.url; }
+            else if (imgData?.b64_json) { imageUrl = `data:image/png;base64,${imgData.b64_json}`; }
+            else { throw new Error('ไม่พบข้อมูลรูปภาพในผลลัพธ์'); }
+        }
+        if (!imageUrl) throw new Error('ไม่สามารถสร้างรูปภาพได้');
+        extra.url = imageUrl;
+        // Update card
+        const area = document.getElementById(`studioSceneAreaExtra${idx}`);
+        if (area) {
+            const imgEl = area.querySelector('img');
+            const span = area.querySelector('.studio-scene-placeholder');
+            if (imgEl) { imgEl.src = imageUrl; }
+            else {
+                if (span) span.remove();
+                const newImg = document.createElement('img');
+                newImg.src = imageUrl;
+                newImg.alt = `Custom ${idx}`;
+                newImg.style.cursor = 'zoom-in';
+                newImg.onclick = function () { openImagePreview(this.src, `Custom: ${extra.label}`); };
+                area.insertBefore(newImg, area.firstChild);
+            }
+        }
+        showToast(`สร้างภาพพิเศษ #${idx + 1} สำเร็จ!`, 'success');
+    } catch (err) {
+        showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+    }
+}
+
+function studioCopyExtraPrompt(idx) {
+    const extra = studioState.extraImages[idx];
+    const promptEl = document.getElementById(`studioExtraPrompt${idx}`);
+    const prompt = promptEl?.value?.trim() || extra?.prompt || '';
+    if (prompt) {
+        navigator.clipboard.writeText(prompt).then(() => showToast('คัดลอก Prompt เรียบร้อย', 'success'));
+    } else {
+        showToast('ยังไม่มี Prompt', 'error');
+    }
+}
+
+function studioUploadExtraImage(idx) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const imageUrl = ev.target.result;
+            studioState.extraImages[idx].url = imageUrl;
+            const area = document.getElementById(`studioSceneAreaExtra${idx}`);
+            if (area) {
+                const imgEl = area.querySelector('img');
+                const span = area.querySelector('.studio-scene-placeholder');
+                if (imgEl) { imgEl.src = imageUrl; }
+                else {
+                    if (span) span.remove();
+                    const newImg = document.createElement('img');
+                    newImg.src = imageUrl;
+                    newImg.alt = `Custom ${idx}`;
+                    newImg.style.cursor = 'zoom-in';
+                    newImg.onclick = function () { openImagePreview(this.src, `Custom: ${studioState.extraImages[idx]?.label || ''}`); };
+                    area.insertBefore(newImg, area.firstChild);
+                }
+            }
+            showToast(`📤 อัพโหลดภาพพิเศษสำเร็จ`, 'success');
+        };
+        reader.readAsDataURL(file);
+    };
+    input.click();
+}
+
+// --- Image Preview / Lightbox ---
+function openImagePreview(src, caption) {
+    const modal = document.getElementById('imagePreviewModal');
+    const img = document.getElementById('imagePreviewElement');
+    const captionEl = document.getElementById('imagePreviewCaption');
+
+    if (modal && img) {
+        img.src = src;
+        captionEl.textContent = caption || 'Image Preview';
+        modal.style.display = 'flex';
+        // Force reflow for transition
+        void modal.offsetWidth;
+        modal.classList.add('show');
+    }
+}
+
+function closeImagePreview() {
+    const modal = document.getElementById('imagePreviewModal');
+    if (modal) {
+        modal.classList.remove('show');
+        setTimeout(() => {
+            modal.style.display = 'none';
+        }, 300); // Wait for transition
+    }
+}
+
+function downloadPreviewImage() {
+    const img = document.getElementById('imagePreviewElement');
+    if (img && img.src) {
+        const a = document.createElement('a');
+        a.href = img.src;
+        a.download = 'AI_Studio_Image.png'; // default filename
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+}
+
+// Close image preview when clicking on the wrapper background
+document.addEventListener('click', function (e) {
+    const modal = document.getElementById('imagePreviewModal');
+    if (modal && e.target === modal) {
+        closeImagePreview();
+    }
+});
+
+// Expose global functions
+window.openImagePreview = openImagePreview;
+window.closeImagePreview = closeImagePreview;
+window.downloadPreviewImage = downloadPreviewImage;
 
 // --- Expose global functions for inline onclick ---
 window.studioGoToStep = studioGoToStep;
@@ -5053,6 +5394,13 @@ window.studioGenerateSceneImage = studioGenerateSceneImage;
 window.studioRegenerateSceneImage = studioRegenerateSceneImage;
 window.studioSelectIdea = studioSelectIdea;
 window.studioSyncScriptEdits = studioSyncScriptEdits;
+window.studioGenerateAllSelected = studioGenerateAllSelected;
+window.studioUploadSceneImage = studioUploadSceneImage;
+window.studioAddCustomImage = studioAddCustomImage;
+window.studioRemoveExtraImage = studioRemoveExtraImage;
+window.studioGenerateExtraImage = studioGenerateExtraImage;
+window.studioCopyExtraPrompt = studioCopyExtraPrompt;
+window.studioUploadExtraImage = studioUploadExtraImage;
 
 // Initialize studio when DOM is ready
 initStudio();

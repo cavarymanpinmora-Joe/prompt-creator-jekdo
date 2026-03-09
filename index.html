@@ -820,12 +820,9 @@
                                     <h3>Script Output</h3>
                                 </div>
                                 <div style="display: flex; gap: 8px; align-items: center;">
-                                    <button class="copy-btn-large" onclick="openStoryFullscreen()">
-                                        <i class="fa-solid fa-expand"></i> ขยายเต็มจอ
-                                    </button>
-                                    <button class="copy-btn-large" onclick="studioSyncScriptEdits()"
+                                    <button class="copy-btn-large" onclick="openStoryFullscreen()"
                                         style="background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.4); color: #c4b5fd;">
-                                        <i class="fa-solid fa-floppy-disk"></i> บันทึก
+                                        <i class="fa-solid fa-pen-to-square"></i> แก้ไข
                                     </button>
                                     <button class="copy-btn-large studio-next-btn" onclick="studioGoToStep(3)"
                                         style="background: var(--primary); color: white;">ถัดไป: สร้างเสียง
@@ -834,7 +831,8 @@
                             </div>
                             <div class="story-view-content" style="display: block;">
                                 <textarea id="studioScriptText" class="story-editable-output"
-                                    placeholder="สคริปต์จะแสดงที่นี่..."></textarea>
+                                    placeholder="สคริปต์จะแสดงที่นี่..." readonly
+                                    style="cursor: default; opacity: 0.9;"></textarea>
                             </div>
                         </div>
                     </section>
@@ -979,9 +977,9 @@
                                     <label for="studioAspectRatio">สัดส่วนภาพ (Aspect Ratio)</label>
                                     <select id="studioAspectRatio" class="form-select">
                                         <option value="1:1">Square (1:1) - IG/FB</option>
-                                        <option value="9:16" selected>Vertical (9:16) - TikTok/Shorts
+                                        <option value="9:16">Vertical (9:16) - TikTok/Shorts
                                         </option>
-                                        <option value="16:9">Horizontal (16:9) - YouTube</option>
+                                        <option value="16:9" selected>Horizontal (16:9) - YouTube</option>
                                     </select>
                                 </div>
                                 <div class="input-group" style="flex: 1; min-width: 180px;">
@@ -990,6 +988,13 @@
                                         <!-- Options are dynamically populated from updateImageModelDropdown() -->
                                     </select>
                                 </div>
+                            </div>
+                            <!-- Generate All Selected Button -->
+                            <div style="margin-bottom: 15px;">
+                                <button onclick="studioGenerateAllSelected()" class="btn-generate"
+                                    style="width:100%; background: linear-gradient(135deg, rgba(245,158,11,0.2), rgba(236,72,153,0.15)); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d;">
+                                    <i class="fa-solid fa-images"></i> สร้างภาพที่เลือกทั้งหมด (Generate All Selected)
+                                </button>
                             </div>
                             <!-- Per-Scene Image Cards -->
                             <div id="studioVisualScenes" class="studio-visual-scenes">
@@ -1000,7 +1005,8 @@
                                 </div>
                             </div>
                             <!-- Extra Image Button -->
-                            <button id="studioAddExtraImage" class="studio-add-extra-btn" style="display:none;">
+                            <button id="studioAddExtraImage" class="studio-add-extra-btn" style="display:none;"
+                                onclick="studioAddCustomImage()">
                                 <i class="fa-solid fa-plus"></i> เพิ่มรูปภาพพิเศษ (Custom Image)
                             </button>
                         </div>
@@ -1334,6 +1340,22 @@
                     onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 6px 20px rgba(139,92,246,0.4)';"
                     onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 15px rgba(139,92,246,0.3)';">
                     <i class="fa-solid fa-floppy-disk"></i> บันทึกการตั้งค่า
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Preview Modal -->
+    <div id="imagePreviewModal" class="image-preview-overlay" style="display: none;">
+        <div class="image-preview-container">
+            <span class="image-preview-close" onclick="closeImagePreview()">&times;</span>
+            <img id="imagePreviewElement" class="image-preview-img" src="" alt="Preview">
+            <div id="imagePreviewCaption" class="image-preview-caption"></div>
+            <div class="image-preview-actions">
+                <button class="image-preview-btn image-preview-download" onclick="downloadPreviewImage()"
+                    title="ดาวน์โหลดภาพ"
+                    style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7;">
+                    <i class="fa-solid fa-download"></i> ดาวน์โหลด
                 </button>
             </div>
         </div>
