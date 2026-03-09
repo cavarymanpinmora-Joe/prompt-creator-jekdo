@@ -225,7 +225,7 @@ const ELEVENLABS_V3_VOICES = [
     { id: 'IjnA9kwZJHJ20Fp7Vmy6', name: 'Matthew', gender: 'ชาย', desc: 'สบาย, เป็นมิตร, เนียน', category: '🔥 Popular' },
     { id: 'KoQQbl9zjAdLgKZjm8Ol', name: 'Pro Narrator', gender: 'ชาย', desc: 'เล่าเรื่องน่าเชื่อ', category: '🔥 Popular' },
     { id: 'hpp4J3VqNfWAUOO0d1Us', name: 'Bella', gender: 'หญิง', desc: 'มืออาชีพ, สดใส, อบอุ่น', category: '🔥 Popular' },
-    { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', gender: 'ชาย', desc: 'ดุดัน, หนักแน่น', category: '🔥 Popular' },
+    { id: 'uju3wxzG5OhpWcoi3SMy', name: 'Adam', gender: 'ชาย', desc: 'ดุดัน, หนักแน่น', category: '🔥 Popular' },
     { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian', gender: 'ชาย', desc: 'ทุ้ม, อบอุ่น, ปลอบโยน', category: '🔥 Popular' },
     { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', gender: 'หญิง', desc: 'สนุก, สดใส, อบอุ่น', category: '🔥 Popular' }
 ];
@@ -249,6 +249,7 @@ let state = {
     // TTS Provider settings
     ttsProvider: localStorage.getItem("tts_provider") || "gemini",
     kieApiKey: localStorage.getItem("kie_api_key") || "",
+    elevenLabsApiKey: localStorage.getItem("elevenlabs_api_key") || "",
     geminiTtsModel: localStorage.getItem("gemini_tts_model") || "gemini-2.5-flash-preview-tts",
     productImage: null,
     modelImage: null,
@@ -416,11 +417,15 @@ const els = {
     // TTS Provider Settings
     ttsProviderGemini: document.getElementById('ttsProviderGemini'),
     ttsProviderKie: document.getElementById('ttsProviderKie'),
-    kieSettingsGroup: document.getElementById('kieSettingsGroup'),
-    kieApiKeyInput: document.getElementById('kieApiKey'),
-    toggleKieApiKeyBtn: document.getElementById('toggleKieApiKey'),
+    ttsProviderElevenLabs: document.getElementById('ttsProviderElevenLabs'),
     geminiTtsSettingsGroup: document.getElementById('geminiTtsSettingsGroup'),
+    kieSettingsGroup: document.getElementById('kieSettingsGroup'),
+    elevenLabsSettingsGroup: document.getElementById('elevenLabsSettingsGroup'),
     geminiTtsModelSelect: document.getElementById('geminiTtsModelSelect'),
+    kieApiKeyInput: document.getElementById('kieApiKey'),
+    elevenLabsApiKeyInput: document.getElementById('elevenLabsApiKey'),
+    toggleKieApiKeyBtn: document.getElementById('toggleKieApiKey'),
+    toggleElevenLabsApiKeyBtn: document.getElementById('toggleElevenLabsApiKey'),
     // Studio TTS (Step 3)
     studioVoiceSelect: document.getElementById('studioVoiceSelect'),
     studioVoiceProviderHint: document.getElementById('studioVoiceProviderHint'),
@@ -463,12 +468,21 @@ function init() {
         els.ttsProviderKie.checked = true;
         els.kieSettingsGroup.style.display = 'block';
         els.geminiTtsSettingsGroup.style.display = 'none';
+        els.elevenLabsSettingsGroup.style.display = 'none';
+    } else if (state.ttsProvider === 'elevenlabs') {
+        els.ttsProviderElevenLabs.checked = true;
+        els.kieSettingsGroup.style.display = 'none';
+        els.geminiTtsSettingsGroup.style.display = 'none';
+        els.elevenLabsSettingsGroup.style.display = 'block';
     } else {
         els.ttsProviderGemini.checked = true;
+        els.kieSettingsGroup.style.display = 'none';
         els.geminiTtsSettingsGroup.style.display = 'block';
+        els.elevenLabsSettingsGroup.style.display = 'none';
     }
-    // Restore Kie.ai API key
+    // Restore Kie.ai and ElevenLabs API keys
     if (state.kieApiKey) els.kieApiKeyInput.value = state.kieApiKey;
+    if (state.elevenLabsApiKey) els.elevenLabsApiKeyInput.value = state.elevenLabsApiKey;
     // Restore Gemini TTS model
     els.geminiTtsModelSelect.value = state.geminiTtsModel;
     // Populate voice dropdown
@@ -1239,6 +1253,9 @@ function setupSettingsEvents() {
         const kieKey = els.kieApiKeyInput.value.trim();
         state.kieApiKey = kieKey;
         localStorage.setItem("kie_api_key", kieKey);
+        const elevenLabsKey = els.elevenLabsApiKeyInput.value.trim();
+        state.elevenLabsApiKey = elevenLabsKey;
+        localStorage.setItem("elevenlabs_api_key", elevenLabsKey);
         // Save Gemini TTS model
         state.geminiTtsModel = els.geminiTtsModelSelect.value;
         localStorage.setItem("gemini_tts_model", state.geminiTtsModel);
@@ -1255,12 +1272,15 @@ function setupSettingsEvents() {
             localStorage.removeItem("gemini_api_key");
             localStorage.removeItem("openai_api_key");
             localStorage.removeItem("kie_api_key");
+            localStorage.removeItem("elevenlabs_api_key");
             state.apiKey = "";
             state.openaiApiKey = "";
             state.kieApiKey = "";
+            state.elevenLabsApiKey = "";
             els.apiKeyInput.value = "";
             els.openaiApiKeyInput.value = "";
             els.kieApiKeyInput.value = "";
+            els.elevenLabsApiKeyInput.value = "";
             updateApiStatus(false);
             showToast("ถอด Key เรียบร้อย", "info");
             els.settingsModal.style.display = "none";
@@ -1271,8 +1291,11 @@ function setupSettingsEvents() {
     document.querySelectorAll('input[name="ttsProvider"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
             const isKie = e.target.value === 'kie';
+            const isElevenLabs = e.target.value === 'elevenlabs';
+
             els.kieSettingsGroup.style.display = isKie ? 'block' : 'none';
-            els.geminiTtsSettingsGroup.style.display = isKie ? 'none' : 'block';
+            els.elevenLabsSettingsGroup.style.display = isElevenLabs ? 'block' : 'none';
+            els.geminiTtsSettingsGroup.style.display = (!isKie && !isElevenLabs) ? 'block' : 'none';
         });
     });
 
@@ -1281,6 +1304,13 @@ function setupSettingsEvents() {
         const type = els.kieApiKeyInput.getAttribute('type') === 'password' ? 'text' : 'password';
         els.kieApiKeyInput.setAttribute('type', type);
         els.toggleKieApiKeyBtn.innerHTML = type === 'password' ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
+    });
+
+    // ElevenLabs toggle key visibility
+    els.toggleElevenLabsApiKeyBtn.addEventListener('click', () => {
+        const type = els.elevenLabsApiKeyInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        els.elevenLabsApiKeyInput.setAttribute('type', type);
+        els.toggleElevenLabsApiKeyBtn.innerHTML = type === 'password' ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
     });
 }
 
@@ -1300,7 +1330,7 @@ function studioPopulateVoiceDropdown() {
     const select = els.studioVoiceSelect;
     select.innerHTML = '';
 
-    if (state.ttsProvider === 'kie') {
+    if (state.ttsProvider === 'kie' || state.ttsProvider === 'elevenlabs') {
         // ElevenLabs V3 voices with category groups
         const categories = {};
         ELEVENLABS_V3_VOICES.forEach(v => {
@@ -1319,10 +1349,19 @@ function studioPopulateVoiceDropdown() {
             });
             select.appendChild(group);
         }
-        els.studioVoiceProviderHint.textContent = '🟣 Kie.ai (ElevenLabs V3) · เปลี่ยนได้ใน Settings';
-        // Check if Kie API key is set
-        if (!state.kieApiKey) {
-            els.studioVoiceProviderHint.innerHTML = '⚠️ กรุณาตั้งค่า Kie.ai API Key ใน <a href="#" onclick="els.settingsModal.style.display=\'block\'; return false;" style="color:#c4b5fd; text-decoration:underline;">Settings</a>';
+
+        if (state.ttsProvider === 'kie') {
+            els.studioVoiceProviderHint.textContent = '🟣 Kie.ai (ElevenLabs V3) · เปลี่ยนได้ใน Settings';
+            // Check if Kie API key is set
+            if (!state.kieApiKey) {
+                els.studioVoiceProviderHint.innerHTML = '⚠️ กรุณาตั้งค่า Kie.ai API Key ใน <a href="#" onclick="els.settingsModal.style.display=\'block\'; return false;" style="color:#c4b5fd; text-decoration:underline;">Settings</a>';
+            }
+        } else {
+            els.studioVoiceProviderHint.textContent = '🟢 ElevenLabs (Direct) · เปลี่ยนได้ใน Settings';
+            // Check if ElevenLabs API key is set
+            if (!state.elevenLabsApiKey) {
+                els.studioVoiceProviderHint.innerHTML = '⚠️ กรุณาตั้งค่า ElevenLabs API Key ใน <a href="#" onclick="els.settingsModal.style.display=\'block\'; return false;" style="color:#22c55e; text-decoration:underline;">Settings</a>';
+            }
         }
 
         // Hide Tone UI for non-Gemini providers
@@ -1401,7 +1440,8 @@ async function studioSuggestTone() {
     if (!apiKey) return showToast('กรุณาตั้งค่า API Key ก่อน', 'error');
 
     // Build the voice list for AI to pick from
-    const voiceList = (state.ttsProvider === 'kie' ? ELEVENLABS_V3_VOICES : GEMINI_TTS_VOICES);
+    const isElevenLabsFamily = state.ttsProvider === 'kie' || state.ttsProvider === 'elevenlabs';
+    const voiceList = (isElevenLabsFamily ? ELEVENLABS_V3_VOICES : GEMINI_TTS_VOICES);
     const maleVoices = voiceList.filter(v => v.gender === 'ชาย').map(v => `${v.id} (${v.desc})`).join(', ');
     const femaleVoices = voiceList.filter(v => v.gender === 'หญิง').map(v => `${v.id} (${v.desc})`).join(', ');
 
@@ -1636,36 +1676,140 @@ async function generateKieTTS(text, voiceId) {
     }
 
     const createData = await createResponse.json();
-    const taskId = createData?.data?.taskId;
-    if (!taskId) throw new Error('ไม่ได้รับ taskId จาก Kie.ai');
+    console.log('[Kie.ai] Create Task Response:', JSON.stringify(createData, null, 2));
+
+    // The create response usually has the task ID in data.id or data.taskId or id
+    const taskId = createData?.data?.id || createData?.data?.taskId || createData?.id || createData?.taskId;
+    if (!taskId) {
+        console.error("[Kie.ai] Cannot find taskId in response:", createData);
+        throw new Error('ไม่ได้รับ taskId จาก Kie.ai');
+    }
+    console.log('[Kie.ai] Task ID:', taskId);
+
+    // Helper: deep search for any URL in a nested object
+    const findAudioUrl = (obj, depth = 0) => {
+        if (!obj || typeof obj !== 'object' || depth > 5) return null;
+        // Check common URL fields
+        for (const key of ['url', 'audio_url', 'download_url', 'file_url', 'media_url', 'output_url']) {
+            if (typeof obj[key] === 'string' && obj[key].startsWith('http')) return obj[key];
+        }
+        // Check results/output
+        for (const key of ['results', 'output', 'result', 'data']) {
+            if (typeof obj[key] === 'string' && obj[key].startsWith('http')) return obj[key];
+            if (Array.isArray(obj[key]) && obj[key].length > 0) {
+                if (typeof obj[key][0] === 'string' && obj[key][0].startsWith('http')) return obj[key][0];
+                const nested = findAudioUrl(obj[key][0], depth + 1);
+                if (nested) return nested;
+            }
+            if (typeof obj[key] === 'object' && obj[key] !== null && !Array.isArray(obj[key])) {
+                const nested = findAudioUrl(obj[key], depth + 1);
+                if (nested) return nested;
+            }
+        }
+        return null;
+    };
 
     // Poll for result (max ~5 minutes for longer audio)
     const maxAttempts = 100;
     for (let i = 0; i < maxAttempts; i++) {
         await new Promise(resolve => setTimeout(resolve, 3000));
 
-        const statusResponse = await fetch(`https://api.kie.ai/api/v1/jobs/getTask?taskId=${taskId}`, {
+        const statusResponse = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
             headers: { 'Authorization': `Bearer ${apiKey}` }
         });
 
-        if (!statusResponse.ok) continue;
+        if (!statusResponse.ok) {
+            console.warn(`[Kie.ai] Poll ${i + 1}: HTTP ${statusResponse.status}`);
+            continue;
+        }
 
         const statusData = await statusResponse.json();
-        const taskStatus = statusData?.data?.status;
+        console.log(`[Kie.ai] Poll ${i + 1}:`, JSON.stringify(statusData, null, 2));
 
-        if (taskStatus === 'completed' || taskStatus === 'success') {
-            const outputUrl = statusData?.data?.output?.url || statusData?.data?.output;
-            if (!outputUrl) throw new Error('ไม่พบ URL ไฟล์เสียงจาก Kie.ai');
+        // Find the actual task object - try multiple paths
+        const taskObj = statusData?.data || statusData;
+        // Kie.ai uses "state" not "status"
+        const rawStatus = taskObj?.state || taskObj?.status || '';
+        const taskStatus = rawStatus.toString().toLowerCase().trim();
+
+        console.log(`[Kie.ai] Poll ${i + 1} Status: "${rawStatus}" → normalized: "${taskStatus}"`);
+
+        if (taskStatus === 'success') {
+            // Kie.ai stores audio URL inside "resultJson" as a JSON string
+            // Format: {"resultUrls":["https://tempfile.aiquickdraw.com/voice/xxx.mp3"]}
+            let outputUrl = null;
+            try {
+                if (taskObj?.resultJson) {
+                    const parsed = typeof taskObj.resultJson === 'string'
+                        ? JSON.parse(taskObj.resultJson)
+                        : taskObj.resultJson;
+                    if (parsed?.resultUrls?.length > 0) {
+                        outputUrl = parsed.resultUrls[0];
+                    }
+                }
+            } catch (e) {
+                console.warn('[Kie.ai] Failed to parse resultJson:', e);
+            }
+
+            // Fallback: deep search
+            if (!outputUrl) outputUrl = findAudioUrl(statusData);
+            console.log('[Kie.ai] Found audio URL:', outputUrl);
+
+            if (!outputUrl) {
+                console.error("[Kie.ai] SUCCESS but no URL found. Full response:", JSON.stringify(statusData, null, 2));
+                throw new Error('ไม่พบ URL ไฟล์เสียงจาก Kie.ai — เปิด Console (F12) แล้วส่ง log มาให้ดูครับ');
+            }
 
             // Download the audio file
             const audioResponse = await fetch(outputUrl);
             if (!audioResponse.ok) throw new Error('ดาวน์โหลดเสียงจาก Kie.ai ล้มเหลว');
             return await audioResponse.blob();
-        } else if (taskStatus === 'failed' || taskStatus === 'error') {
-            throw new Error(statusData?.data?.error || 'Kie.ai task failed');
+        } else if (taskStatus === 'fail' || taskStatus === 'failed' || taskStatus === 'error') {
+            throw new Error(taskObj?.failMsg || taskObj?.error || taskObj?.message || 'Kie.ai task failed');
         }
+        // else: waiting/queuing/generating, continue polling
     }
     throw new Error('Kie.ai: หมดเวลาสร้างเสียง (timeout)');
+}
+
+// Generate TTS via ElevenLabs Direct API
+async function generateElevenLabsDirectTTS(text, voiceId) {
+    const apiKey = state.elevenLabsApiKey;
+    if (!apiKey) throw new Error('กรุณาตั้งค่า ElevenLabs API Key ใน Settings');
+
+    const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+        method: 'POST',
+        headers: {
+            'Accept': 'audio/mpeg',
+            'xi-api-key': apiKey,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            text: text,
+            model_id: "eleven_v3",
+            voice_settings: {
+                stability: 0.5,
+                similarity_boost: 0.75
+            }
+        })
+    });
+
+    if (!response.ok) {
+        let errMsg = `ElevenLabs Error: ${response.status}`;
+        try {
+            const errData = await response.json();
+            if (errData.detail && errData.detail.message) {
+                errMsg = errData.detail.message;
+            } else if (errData.detail) {
+                errMsg = typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail);
+            }
+        } catch (e) {
+            // Not JSON
+        }
+        throw new Error(errMsg);
+    }
+
+    return await response.blob();
 }
 
 // Generate TTS for a single chunk
@@ -1698,6 +1842,8 @@ async function studioGenerateChunkVoice(chunkIndex) {
         let audioBlob;
         if (state.ttsProvider === 'kie') {
             audioBlob = await generateKieTTS(ttsText, voiceId);
+        } else if (state.ttsProvider === 'elevenlabs') {
+            audioBlob = await generateElevenLabsDirectTTS(ttsText, voiceId);
         } else {
             audioBlob = await generateGeminiTTS(ttsText, voiceId);
         }
@@ -1824,6 +1970,9 @@ async function studioGenerateAllVoices() {
     // Check API key
     if (state.ttsProvider === 'kie' && !state.kieApiKey) {
         return showToast('กรุณาตั้งค่า Kie.ai API Key ใน Settings', 'error');
+    }
+    if (state.ttsProvider === 'elevenlabs' && !state.elevenLabsApiKey) {
+        return showToast('กรุณาตั้งค่า ElevenLabs API Key ใน Settings', 'error');
     }
     if (state.ttsProvider === 'gemini' && !state.apiKey) {
         return showToast('กรุณาตั้งค่า Gemini API Key ใน Settings', 'error');
