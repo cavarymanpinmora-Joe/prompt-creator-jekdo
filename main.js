@@ -5091,19 +5091,74 @@ async function studioGenerateSceneImage(index) {
             const kieKey = state.kieApiKey;
             if (!kieKey) { showToast('⚠️ กรุณาใส่ Kie.ai API Key ในหน้า Settings ก่อน', 'error'); return; }
             const kieModel = model === 'nano-banana-2' ? 'nano-banana-2' : 'gpt-image/1.5-text-to-image';
-            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768' };
-            const size = sizeMap[aspect] || '1024x1024';
-            const res = await fetch('https://api.kie.ai/v1/images/generations', {
+
+            // Handle GPT Image specific aspect ratios mapping
+            let finalAspect = aspect;
+            if (model === 'gpt-image') {
+                if (aspect === '9:16') finalAspect = '2:3';
+                if (aspect === '16:9') finalAspect = '3:2';
+            }
+
+            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768', '2:3': '1024x1536', '3:2': '1536x1024' };
+            const size = sizeMap[finalAspect] || '1024x1024';
+            const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${kieKey}` },
-                body: JSON.stringify({ model: kieModel, prompt: prompt, n: 1, size: size })
+                body: JSON.stringify({
+                    model: kieModel,
+                    input: { prompt: prompt, aspect_ratio: finalAspect, quality: "medium" }
+                })
             });
-            if (!res.ok) { const errData = await res.json().catch(() => ({})); throw new Error(errData.error?.message || `Kie.ai API Error: ${res.status}`); }
-            const data = await res.json();
-            const imgData = data.data?.[0];
-            if (imgData?.url) { imageUrl = imgData.url; }
-            else if (imgData?.b64_json) { imageUrl = `data:image/png;base64,${imgData.b64_json}`; }
-            else { throw new Error('ไม่พบข้อมูลรูปภาพในผลลัพธ์'); }
+            const createText = await res.text();
+            let createData = {};
+            try { createData = JSON.parse(createText); } catch (e) { }
+            console.log(`[DEBUG Kie.ai CreateTask Scene ${index}]`, { status: res.status, ok: res.ok, rawText: createText, sentAspect: finalAspect });
+
+            if (!res.ok) throw new Error(createData.error?.message || createData.message || createData.msg || `Kie.ai API Error: ${res.status}`);
+            const taskId = createData.data?.taskId || createData.taskId || createData.id;
+            if (!taskId) throw new Error("ไม่สามารถรับ Task ID จาก Kie.ai ได้: " + (createText.length > 100 ? createText.substring(0, 100) + '...' : createText));
+
+            // Polling
+            let taskStatus = "IN_PROGRESS";
+            let pollAttempts = 0;
+            while (taskStatus !== "SUCCESS" && taskStatus !== "FAIL" && taskStatus !== "FAILED" && pollAttempts < 30) {
+                await new Promise(r => setTimeout(r, 3000));
+                pollAttempts++;
+                const pollRes = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
+                    headers: { 'Authorization': `Bearer ${kieKey}` }
+                });
+                if (!pollRes.ok) continue;
+                const pollData = await pollRes.json();
+                console.log('[DEBUG Kie.ai Poll]', pollData);
+
+                // Parse lower/uppercase and 'state' vs 'status'
+                const rawState = pollData.data?.state || pollData.data?.status || pollData.state || pollData.status || "IN_PROGRESS";
+                taskStatus = rawState.toString().toUpperCase();
+
+                if (taskStatus === 'SUCCESS') {
+                    // Try parsing resultJson string if provided (from callback docs)
+                    try {
+                        if (pollData.data?.resultJson) {
+                            const rj = typeof pollData.data.resultJson === 'string' ? JSON.parse(pollData.data.resultJson) : pollData.data.resultJson;
+                            if (rj.resultUrls && rj.resultUrls.length > 0) imageUrl = rj.resultUrls[0];
+                            else if (rj.images?.[0]?.url) imageUrl = rj.images[0].url;
+                            else if (rj.url) imageUrl = rj.url;
+                        }
+                    } catch (e) { console.error("Error parsing Kie resultJson:", e); }
+
+                    // Fallbacks
+                    if (!imageUrl) {
+                        const resData = pollData.data?.response?.data?.[0] || pollData.data?.result || pollData.data;
+                        if (resData?.url) { imageUrl = resData.url; }
+                        else if (resData?.images?.[0]?.url) { imageUrl = resData.images[0].url; }
+                        else if (pollData.data?.imageUrl) { imageUrl = pollData.data.imageUrl; }
+                        else if (pollData.data?.resultUrls?.[0]) { imageUrl = pollData.data.resultUrls[0]; }
+                    }
+                } else if (taskStatus === 'FAILED' || taskStatus === 'FAIL') {
+                    throw new Error("Kie.ai ประมวลผลภาพล้มเหลว");
+                }
+            }
+            if (!imageUrl) throw new Error("หมดเวลารอภาพจาก Kie.ai (Timeout)");
         }
 
         if (!imageUrl) throw new Error('ไม่สามารถสร้างรูปภาพได้');
@@ -5251,19 +5306,74 @@ async function studioGenerateExtraImage(idx) {
             const kieKey = state.kieApiKey;
             if (!kieKey) { showToast('⚠️ กรุณาใส่ Kie.ai API Key ในหน้า Settings ก่อน', 'error'); return; }
             const kieModel = model === 'nano-banana-2' ? 'nano-banana-2' : 'gpt-image/1.5-text-to-image';
-            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768' };
-            const size = sizeMap[aspect] || '1024x1024';
-            const res = await fetch('https://api.kie.ai/v1/images/generations', {
+
+            // Handle GPT Image specific aspect ratios mapping
+            let finalAspect = aspect;
+            if (model === 'gpt-image') {
+                if (aspect === '9:16') finalAspect = '2:3';
+                if (aspect === '16:9') finalAspect = '3:2';
+            }
+
+            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768', '2:3': '1024x1536', '3:2': '1536x1024' };
+            const size = sizeMap[finalAspect] || '1024x1024';
+            const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${kieKey}` },
-                body: JSON.stringify({ model: kieModel, prompt, n: 1, size: size })
+                body: JSON.stringify({
+                    model: kieModel,
+                    input: { prompt: prompt, aspect_ratio: finalAspect, quality: "medium" }
+                })
             });
-            if (!res.ok) { const errData = await res.json().catch(() => ({})); throw new Error(errData.error?.message || `Kie.ai API Error: ${res.status}`); }
-            const data = await res.json();
-            const imgData = data.data?.[0];
-            if (imgData?.url) { imageUrl = imgData.url; }
-            else if (imgData?.b64_json) { imageUrl = `data:image/png;base64,${imgData.b64_json}`; }
-            else { throw new Error('ไม่พบข้อมูลรูปภาพในผลลัพธ์'); }
+            const createText = await res.text();
+            let createData = {};
+            try { createData = JSON.parse(createText); } catch (e) { }
+            console.log(`[DEBUG Kie.ai CreateTask Extra ${idx}]`, { status: res.status, ok: res.ok, rawText: createText, sentAspect: finalAspect });
+
+            if (!res.ok) throw new Error(createData.error?.message || createData.message || createData.msg || `Kie.ai API Error: ${res.status}`);
+            const taskId = createData.data?.taskId || createData.taskId || createData.id;
+            if (!taskId) throw new Error("ไม่สามารถรับ Task ID จาก Kie.ai ได้: " + (createText.length > 100 ? createText.substring(0, 100) + '...' : createText));
+
+            // Polling
+            let taskStatus = "IN_PROGRESS";
+            let pollAttempts = 0;
+            while (taskStatus !== "SUCCESS" && taskStatus !== "FAIL" && taskStatus !== "FAILED" && pollAttempts < 30) {
+                await new Promise(r => setTimeout(r, 3000));
+                pollAttempts++;
+                const pollRes = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
+                    headers: { 'Authorization': `Bearer ${kieKey}` }
+                });
+                if (!pollRes.ok) continue;
+                const pollData = await pollRes.json();
+                console.log('[DEBUG Kie.ai Poll Extra]', pollData);
+
+                // Parse lower/uppercase and 'state' vs 'status'
+                const rawState = pollData.data?.state || pollData.data?.status || pollData.state || pollData.status || "IN_PROGRESS";
+                taskStatus = rawState.toString().toUpperCase();
+
+                if (taskStatus === 'SUCCESS') {
+                    // Try parsing resultJson string if provided (from callback docs)
+                    try {
+                        if (pollData.data?.resultJson) {
+                            const rj = typeof pollData.data.resultJson === 'string' ? JSON.parse(pollData.data.resultJson) : pollData.data.resultJson;
+                            if (rj.resultUrls && rj.resultUrls.length > 0) imageUrl = rj.resultUrls[0];
+                            else if (rj.images?.[0]?.url) imageUrl = rj.images[0].url;
+                            else if (rj.url) imageUrl = rj.url;
+                        }
+                    } catch (e) { console.error("Error parsing Kie resultJson:", e); }
+
+                    // Fallbacks
+                    if (!imageUrl) {
+                        const resData = pollData.data?.response?.data?.[0] || pollData.data?.result || pollData.data;
+                        if (resData?.url) { imageUrl = resData.url; }
+                        else if (resData?.images?.[0]?.url) { imageUrl = resData.images[0].url; }
+                        else if (pollData.data?.imageUrl) { imageUrl = pollData.data.imageUrl; }
+                        else if (pollData.data?.resultUrls?.[0]) { imageUrl = pollData.data.resultUrls[0]; }
+                    }
+                } else if (taskStatus === 'FAILED' || taskStatus === 'FAIL') {
+                    throw new Error("Kie.ai ประมวลผลภาพล้มเหลว");
+                }
+            }
+            if (!imageUrl) throw new Error("หมดเวลารอภาพจาก Kie.ai (Timeout)");
         }
         if (!imageUrl) throw new Error('ไม่สามารถสร้างรูปภาพได้');
         extra.url = imageUrl;
