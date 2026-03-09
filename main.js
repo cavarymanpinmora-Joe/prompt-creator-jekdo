@@ -230,12 +230,20 @@ const ELEVENLABS_V3_VOICES = [
     { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', gender: 'หญิง', desc: 'สนุก, สดใส, อบอุ่น', category: '🔥 Popular' }
 ];
 
+// --- TTS Tone Presets ---
+const TTS_TONE_PRESETS = {
+    storytelling: `Speak in a captivating storytelling tone. Use dramatic pauses for suspense, vary your pace — slow down at emotional moments and speed up during action. Your voice should feel like a narrator drawing the listener into an immersive story. Add subtle warmth and mystery to your delivery.`,
+    motivational: `Speak with powerful, confident energy. Your voice should be bold and commanding, emphasizing key phrases with extra conviction. Vary between intense, punchy delivery and brief pauses to let powerful statements land. Sound like a leader inspiring their audience to take action NOW.`,
+    horror: `Speak in a low, eerie, unsettling tone. Use long dramatic pauses before shocking moments. Whisper at tense moments and slightly raise your voice at jump-scare points. Your delivery should create a creeping sense of dread, like telling a ghost story around a campfire at midnight.`,
+    educational: `Speak clearly and articulately with a friendly, approachable teacher's voice. Maintain a steady, moderate pace. Emphasize key terms and concepts naturally. Your tone should convey expertise while remaining warm and easy to follow, like a favorite professor explaining a fascinating topic.`,
+    business: `Speak with authority, confidence, and precision. Your tone should be professional yet engaging — not monotone. Emphasize data points and key insights with conviction. Sound like a seasoned business advisor sharing insider knowledge with a trusted mentee.`
+};
 // --- State Management ---
 let state = {
     // Provider settings
     aiProvider: localStorage.getItem("ai_provider") || "gemini",
     apiKey: localStorage.getItem("gemini_api_key") || "",
-    modelName: localStorage.getItem("gemini_model") === "gemini-3.0-flash" ? "gemini-2.5-flash" : (localStorage.getItem("gemini_model") || "gemini-2.5-flash"),
+    modelName: localStorage.getItem("gemini_model") || "gemini-3-flash-preview",
     openaiApiKey: localStorage.getItem("openai_api_key") || "",
     openaiModel: localStorage.getItem("openai_model") || "gpt-4o-mini",
     // TTS Provider settings
@@ -417,7 +425,18 @@ const els = {
     studioVoiceSelect: document.getElementById('studioVoiceSelect'),
     studioVoiceProviderHint: document.getElementById('studioVoiceProviderHint'),
     studioGenerateAllVoicesBtn: document.getElementById('studioGenerateAllVoicesBtn'),
-    studioVoiceChunks: document.getElementById('studioVoiceChunks')
+    studioVoiceChunks: document.getElementById('studioVoiceChunks'),
+    // Studio Tone Control
+    studioTonePresetGroup: document.getElementById('studioTonePresetGroup'),
+    studioTonePreset: document.getElementById('studioTonePreset'),
+    studioTonePromptGroup: document.getElementById('studioTonePromptGroup'),
+    studioTonePrompt: document.getElementById('studioTonePrompt'),
+    studioSuggestToneBtn: document.getElementById('studioSuggestToneBtn'),
+    studioVoiceRecommendation: document.getElementById('studioVoiceRecommendation'),
+    studioRecMaleName: document.getElementById('studioRecMaleName'),
+    studioRecMaleDesc: document.getElementById('studioRecMaleDesc'),
+    studioRecFemaleName: document.getElementById('studioRecFemaleName'),
+    studioRecFemaleDesc: document.getElementById('studioRecFemaleDesc')
 };
 
 // --- Initialization ---
@@ -492,6 +511,16 @@ function init() {
     // TTS Generate All button
     if (els.studioGenerateAllVoicesBtn) {
         els.studioGenerateAllVoicesBtn.addEventListener('click', () => studioGenerateAllVoices());
+    }
+
+    // Tone Preset change
+    if (els.studioTonePreset) {
+        els.studioTonePreset.addEventListener('change', studioOnTonePresetChange);
+    }
+
+    // AI Suggest Tone button
+    if (els.studioSuggestToneBtn) {
+        els.studioSuggestToneBtn.addEventListener('click', studioSuggestTone);
     }
 }
 
@@ -1295,6 +1324,12 @@ function studioPopulateVoiceDropdown() {
         if (!state.kieApiKey) {
             els.studioVoiceProviderHint.innerHTML = '⚠️ กรุณาตั้งค่า Kie.ai API Key ใน <a href="#" onclick="els.settingsModal.style.display=\'block\'; return false;" style="color:#c4b5fd; text-decoration:underline;">Settings</a>';
         }
+
+        // Hide Tone UI for non-Gemini providers
+        if (els.studioTonePresetGroup) els.studioTonePresetGroup.style.display = 'none';
+        if (els.studioTonePromptGroup) els.studioTonePromptGroup.style.display = 'none';
+        if (els.studioVoiceRecommendation) els.studioVoiceRecommendation.style.display = 'none';
+
     } else {
         // Gemini TTS voices
         GEMINI_TTS_VOICES.forEach(v => {
@@ -1308,7 +1343,192 @@ function studioPopulateVoiceDropdown() {
         if (!state.apiKey) {
             els.studioVoiceProviderHint.innerHTML = '⚠️ กรุณาตั้งค่า Gemini API Key ใน <a href="#" onclick="els.settingsModal.style.display=\'block\'; return false;" style="color:#c4b5fd; text-decoration:underline;">Settings</a>';
         }
+
+        // Show Tone UI for Gemini (default to current preset state)
+        if (els.studioTonePresetGroup) els.studioTonePresetGroup.style.display = 'block';
+        if (els.studioTonePreset) studioOnTonePresetChange(); // This will handle prompt group visibility
     }
+}
+
+// --- Tone Control Functions ---
+
+// State for recommended voices
+let _recommendedVoices = { male: null, female: null };
+
+// Called when user selects a tone preset from dropdown
+function studioOnTonePresetChange() {
+    const preset = els.studioTonePreset.value;
+
+    if (preset === 'none') {
+        els.studioTonePromptGroup.style.display = 'none';
+        els.studioTonePrompt.value = '';
+        els.studioVoiceRecommendation.style.display = 'none';
+        return;
+    }
+
+    if (preset === 'ai_suggest') {
+        // Show textarea but don't auto-generate — user clicks ✨ button
+        els.studioTonePromptGroup.style.display = 'block';
+        els.studioTonePrompt.value = '';
+        els.studioTonePrompt.placeholder = 'กดปุ่ม ✨ ด้านบนเพื่อให้ AI วิเคราะห์สคริปต์และแนะนำ Tone + Voice';
+        return;
+    }
+
+    if (preset === 'custom') {
+        els.studioTonePromptGroup.style.display = 'block';
+        els.studioTonePrompt.value = '';
+        els.studioTonePrompt.focus();
+        return;
+    }
+
+    // Built-in preset
+    if (TTS_TONE_PRESETS[preset]) {
+        els.studioTonePromptGroup.style.display = 'block';
+        els.studioTonePrompt.value = TTS_TONE_PRESETS[preset];
+    }
+}
+
+// AI analyze script → suggest tone prompt + recommend voice (male/female)
+async function studioSuggestTone() {
+    // Get script text from Step 2
+    const scriptText = document.getElementById('studioScriptText')?.value?.trim();
+    if (!scriptText) {
+        return showToast('กรุณาสร้างบทที่ กล่อง 2 ก่อน เพื่อให้ AI วิเคราะห์', 'error');
+    }
+
+    // Check API key
+    const apiKey = getActiveApiKey();
+    if (!apiKey) return showToast('กรุณาตั้งค่า API Key ก่อน', 'error');
+
+    // Build the voice list for AI to pick from
+    const voiceList = (state.ttsProvider === 'kie' ? ELEVENLABS_V3_VOICES : GEMINI_TTS_VOICES);
+    const maleVoices = voiceList.filter(v => v.gender === 'ชาย').map(v => `${v.id} (${v.desc})`).join(', ');
+    const femaleVoices = voiceList.filter(v => v.gender === 'หญิง').map(v => `${v.id} (${v.desc})`).join(', ');
+
+    // UI: Loading
+    const btn = els.studioSuggestToneBtn;
+    const originalBtnHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    btn.disabled = true;
+    els.studioTonePreset.value = 'ai_suggest';
+
+    try {
+        // Get active Story Persona DNA (if available)
+        const selectedName = els.storyPersonaSelect?.value;
+        const persona = state.storyPersonas?.[selectedName];
+        const personaContext = persona ? `\nCHANNEL BRAND IDENTITY / PERSONA:\nName: ${persona.name}\nBackground/Style: ${persona.system}\n\n` : '';
+
+        const prompt = `You are a TTS voice director. Analyze the following podcast/story script and the Channel Brand Identity (Persona) to provide:
+
+1. A "tone_prompt" — A detailed English instruction (2-3 sentences) describing exactly how the TTS voice should speak this script. Include pace, emotion, energy level, pauses, and delivery style. This instruction will be prepended to the text sent to Gemini TTS. It MUST align with the Channel Brand Identity.
+
+2. A "recommended_male_voice" — Pick the BEST matching male voice ID from this list: [${maleVoices}]. Also provide a short reason in Thai why this voice fits the script and brand identity.
+
+3. A "recommended_female_voice" — Pick the BEST matching female voice ID from this list: [${femaleVoices}]. Also provide a short reason in Thai why this voice fits the script and brand identity.
+${personaContext}SCRIPT:
+"""
+${scriptText.substring(0, 2000)}
+"""
+
+Respond in this exact JSON format only, no extra text:
+{"tone_prompt":"...","recommended_male_voice":{"id":"...","reason":"..."},"recommended_female_voice":{"id":"...","reason":"..."}}`;
+
+        const resultText = await callAI(prompt);
+
+        // Parse JSON from response
+        const jsonMatch = resultText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) throw new Error('AI ตอบกลับไม่ถูกรูปแบบ');
+
+        const result = JSON.parse(jsonMatch[0]);
+
+        // Fill tone prompt
+        els.studioTonePromptGroup.style.display = 'block';
+        els.studioTonePrompt.value = result.tone_prompt || '';
+
+        // Fill voice recommendations
+        if (result.recommended_male_voice && result.recommended_female_voice) {
+            _recommendedVoices.male = result.recommended_male_voice.id;
+            _recommendedVoices.female = result.recommended_female_voice.id;
+
+            const maleVoice = voiceList.find(v => v.id === result.recommended_male_voice.id);
+            const femaleVoice = voiceList.find(v => v.id === result.recommended_female_voice.id);
+
+            els.studioRecMaleName.textContent = maleVoice ? `${maleVoice.name} — ${maleVoice.desc} (${maleVoice.gender})` : result.recommended_male_voice.id;
+            els.studioRecMaleDesc.textContent = result.recommended_male_voice.reason || 'แนะนำโดย AI';
+
+            els.studioRecFemaleName.textContent = femaleVoice ? `${femaleVoice.name} — ${femaleVoice.desc} (${femaleVoice.gender})` : result.recommended_female_voice.id;
+            els.studioRecFemaleDesc.textContent = result.recommended_female_voice.reason || 'แนะนำโดย AI';
+
+            els.studioVoiceRecommendation.style.display = 'block';
+        }
+
+        showToast('✨ AI แนะนำ Tone + Voice สำเร็จ', 'success');
+    } catch (err) {
+        showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+        // Fall back to showing empty custom textarea
+        els.studioTonePromptGroup.style.display = 'block';
+    } finally {
+        btn.innerHTML = originalBtnHtml;
+        btn.disabled = false;
+    }
+}
+
+// Apply recommended voice to the voice dropdown
+function studioApplyRecommendedVoice(gender) {
+    const voiceId = gender === 'male' ? _recommendedVoices.male : _recommendedVoices.female;
+    if (!voiceId) return showToast('ไม่มีเสียงที่แนะนำ', 'error');
+
+    // Set the voice dropdown
+    const select = els.studioVoiceSelect;
+    const option = Array.from(select.options).find(o => o.value === voiceId);
+    if (option) {
+        select.value = voiceId;
+        // Highlight selected card
+        document.querySelectorAll('.voice-rec-card').forEach(c => c.style.outline = 'none');
+        const card = document.getElementById(gender === 'male' ? 'studioRecVoiceMale' : 'studioRecVoiceFemale');
+        if (card) card.style.outline = '2px solid #a78bfa';
+        showToast(`เลือกเสียง ${option.textContent.split('—')[0].trim()} แล้ว`, 'success');
+    } else {
+        showToast(`ไม่พบเสียง ${voiceId} ใน Dropdown`, 'error');
+    }
+}
+window.studioApplyRecommendedVoice = studioApplyRecommendedVoice;
+
+// Helper: Get the current tone prompt to prepend to TTS text
+function getStudioTonePrompt() {
+    if (!els.studioTonePrompt || !els.studioTonePromptGroup) return '';
+    if (els.studioTonePromptGroup.style.display === 'none') return '';
+    return els.studioTonePrompt.value.trim();
+}
+
+// Helper: Convert raw PCM (L16) data to WAV format with proper headers
+function pcmToWav(pcmData, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
+    const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+    const blockAlign = numChannels * (bitsPerSample / 8);
+    const dataSize = pcmData.length;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+
+    // WAV Header
+    const writeString = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
+    writeString(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeString(8, 'WAVE');
+    writeString(12, 'fmt ');
+    view.setUint32(16, 16, true);           // PCM format chunk size
+    view.setUint16(20, 1, true);            // Audio format: PCM
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeString(36, 'data');
+    view.setUint32(40, dataSize, true);
+
+    // Copy PCM data
+    const wavBytes = new Uint8Array(buffer);
+    wavBytes.set(pcmData, 44);
+    return new Blob([wavBytes], { type: 'audio/wav' });
 }
 
 // Generate TTS via Gemini API
@@ -1339,16 +1559,26 @@ async function generateGeminiTTS(text, voiceName) {
 
     const data = await response.json();
     const audioData = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-    const mimeType = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType || 'audio/mp3';
+    const mimeType = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType || 'audio/wav';
     if (!audioData) throw new Error('ไม่ได้รับข้อมูลเสียงจาก Gemini');
 
-    // Convert base64 to blob
+    // Convert base64 to raw bytes
     const byteCharacters = atob(audioData);
     const byteNumbers = new Array(byteCharacters.length);
     for (let i = 0; i < byteCharacters.length; i++) {
         byteNumbers[i] = byteCharacters.charCodeAt(i);
     }
     const byteArray = new Uint8Array(byteNumbers);
+
+    // If the response is raw PCM (L16), convert to WAV with proper headers
+    if (mimeType.includes('L16') || mimeType.includes('pcm') || mimeType.includes('raw')) {
+        // Extract sample rate from mimeType (e.g. "audio/L16;rate=24000")
+        const rateMatch = mimeType.match(/rate=(\d+)/);
+        const sampleRate = rateMatch ? parseInt(rateMatch[1]) : 24000;
+        return pcmToWav(byteArray, sampleRate);
+    }
+
+    // For other formats (mp3, wav, etc.) return directly
     return new Blob([byteArray], { type: mimeType });
 }
 
@@ -1452,6 +1682,10 @@ async function studioGenerateChunkVoice(chunkIndex) {
     const voiceId = els.studioVoiceSelect.value;
     if (!voiceId) return showToast('กรุณาเลือกเสียงก่อน', 'error');
 
+    // Prepend tone prompt if configured
+    const tonePrompt = getStudioTonePrompt();
+    const ttsText = tonePrompt ? `${tonePrompt}\n\n${text}` : text;
+
     // UI: Loading state
     const genBtn = card.querySelector('.voice-chunk-gen-btn');
     const playBtn = card.querySelector('.voice-chunk-play-btn');
@@ -1463,9 +1697,9 @@ async function studioGenerateChunkVoice(chunkIndex) {
     try {
         let audioBlob;
         if (state.ttsProvider === 'kie') {
-            audioBlob = await generateKieTTS(text, voiceId);
+            audioBlob = await generateKieTTS(ttsText, voiceId);
         } else {
-            audioBlob = await generateGeminiTTS(text, voiceId);
+            audioBlob = await generateGeminiTTS(ttsText, voiceId);
         }
 
         // Store blob on the card
@@ -1506,16 +1740,39 @@ function studioPlayChunkVoice(chunkIndex) {
     const audioUrl = card.dataset.audioUrl;
     if (!audioUrl) return showToast('กรุณาสร้างเสียงก่อน', 'error');
 
-    // Stop any currently playing audio
+    const playBtn = card.querySelector('.voice-chunk-play-btn');
+
+    // If clicking the same chunk that is currently playing or paused
+    if (window._currentTTSAudio && window._currentPlayingChunkIndex === chunkIndex) {
+        if (window._currentTTSAudio.paused) {
+            window._currentTTSAudio.play().catch(err => showToast('เล่นเสียงไม่สำเร็จ', 'error'));
+            playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+            card.classList.add('voice-chunk-playing');
+        } else {
+            window._currentTTSAudio.pause();
+            playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+            card.classList.remove('voice-chunk-playing');
+        }
+        return;
+    }
+
+    // Stop any currently playing audio from a different chunk
     if (window._currentTTSAudio) {
         window._currentTTSAudio.pause();
+        const oldCard = chunkCards[window._currentPlayingChunkIndex];
+        if (oldCard) {
+            const oldBtn = oldCard.querySelector('.voice-chunk-play-btn');
+            if (oldBtn) oldBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+            oldCard.classList.remove('voice-chunk-playing');
+        }
         window._currentTTSAudio = null;
     }
 
+    // Start playing the new chunk
     const audio = new Audio(audioUrl);
     window._currentTTSAudio = audio;
+    window._currentPlayingChunkIndex = chunkIndex;
 
-    const playBtn = card.querySelector('.voice-chunk-play-btn');
     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
     card.classList.add('voice-chunk-playing');
 
@@ -1523,6 +1780,7 @@ function studioPlayChunkVoice(chunkIndex) {
         playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
         card.classList.remove('voice-chunk-playing');
         window._currentTTSAudio = null;
+        window._currentPlayingChunkIndex = null;
     });
 
     audio.play().catch(err => showToast('เล่นเสียงไม่สำเร็จ', 'error'));
@@ -4336,11 +4594,17 @@ function renderVoiceChunks() {
             </div>
             <div class="studio-chunk-text">${chunk.text.substring(0, 200)}${chunk.text.length > 200 ? '...' : ''}</div>
             <div class="voice-chunk-text" style="display:none;">${chunk.text}</div>
-            <div class="studio-chunk-actions voice-chunk-actions">
-                <button onclick="studioCopyChunk(${i})" title="คัดลอกข้อความ"><i class="fa-regular fa-copy"></i> Copy</button>
-                <button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง"><i class="fa-solid fa-volume-up"></i> สร้างเสียง</button>
-                <button class="voice-chunk-play-btn" onclick="studioPlayChunkVoice(${i})" title="ฟังเสียง" disabled style="opacity:0.4;"><i class="fa-solid fa-play"></i></button>
-                <button class="voice-chunk-dl-btn" onclick="studioDownloadChunkVoice(${i})" title="ดาวน์โหลด" disabled style="opacity:0.4;"><i class="fa-solid fa-download"></i></button>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+                <div style="font-size: 0.75rem; color: var(--text-gray); opacity: 0.8;">
+                    <i class="fa-solid fa-align-left"></i> ${chunk.text.length.toLocaleString()} ตัวอักษร
+                </div>
+                <div class="studio-chunk-actions voice-chunk-actions" style="margin-top: 0;">
+                    <button onclick="studioCopyChunk(${i})" title="คัดลอกข้อความ"><i class="fa-regular fa-copy"></i> Copy</button>
+                    <button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง"><i class="fa-solid fa-volume-up"></i> สร้างเสียง</button>
+                    <button class="voice-chunk-play-btn" onclick="studioPlayChunkVoice(${i})" title="ฟังเสียง" disabled style="opacity:0.4;"><i class="fa-solid fa-play"></i></button>
+                    <button class="voice-chunk-dl-btn" onclick="studioDownloadChunkVoice(${i})" title="ดาวน์โหลด" disabled style="opacity:0.4;"><i class="fa-solid fa-download"></i></button>
+                </div>
             </div>
         </div>
     `).join('');
