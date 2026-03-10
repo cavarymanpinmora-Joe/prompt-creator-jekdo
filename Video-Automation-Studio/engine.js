@@ -1,0 +1,260 @@
+const ffmpeg = require('fluent-ffmpeg');
+const ffmpegInstaller = require('@ffmpeg-installer/ffmpeg');
+const path = require('path');
+const fs = require('fs');
+
+// Set the path to the statically linked ffmpeg binary
+ffmpeg.setFfmpegPath(ffmpegInstaller.path);
+
+class VideoEngine {
+    constructor(workDir) {
+        this.workDir = workDir;
+        this.script = null;
+    }
+
+    loadScript(scriptData) {
+        this.script = scriptData;
+    }
+
+    /**
+     * Build the complex FFmpeg command based on the loaded JSON script.
+     * @param {string} outputPath Where to save the final MP4.
+     * @param {function} onProgress Callback for rendering progress.
+     */
+    async render(outputPath, onProgressCallback, config = {}) {
+        return new Promise((resolve, reject) => {
+            if (!this.script) {
+                return reject(new Error('No script data loaded'));
+            }
+
+            // Apply defaults for config
+            const renderConfig = {
+                resolutionHeight: config.resolutionHeight ? parseInt(config.resolutionHeight) : 1920,
+                enableZoom: config.enableZoom !== undefined ? config.enableZoom : true,
+                enableFade: config.enableFade !== undefined ? config.enableFade : true,
+                enableBgm: config.enableBgm !== undefined ? config.enableBgm : true,
+                customBgmPath: config.customBgmPath || null,
+                customOverlayPath: config.customOverlayPath || null,
+                bgmIntroDelay: config.bgmIntroDelay || 0,
+                bgmOutroDelay: config.bgmOutroDelay || 0,
+                bgmDuckingVolume: config.bgmDuckingVolume !== undefined ? config.bgmDuckingVolume : 0.15
+            };
+
+            // Calculate width based on 9:16 aspect ratio
+            const width = Math.round((renderConfig.resolutionHeight * 9) / 16);
+            // Ensure width is even number for FFmpeg mp4 encoder
+            const finalWidth = width % 2 === 0 ? width : width + 1;
+            const resString = `${finalWidth}:${renderConfig.resolutionHeight}`;
+            const resStringFx = `${finalWidth}x${renderConfig.resolutionHeight}`;
+
+            const command = ffmpeg();
+            const inputs = [];
+            const complexFilters = [];
+
+            let totalDuration = 0;
+            let originalVideoDuration = 0;
+            let currentInputIndex = 0;
+
+            // 1. Process Scenes (Images)
+            this.script.scenes.forEach((scene, index) => {
+                const imgPath = path.join(this.workDir, scene.imageFile);
+                if (!fs.existsSync(imgPath)) {
+                    console.error(`Missing image: ${imgPath}`);
+                }
+
+                let duration = scene.duration || 5;
+                originalVideoDuration += duration;
+
+                // --- Padding Logic ---
+                if (index === 0 && renderConfig.bgmIntroDelay) {
+                    duration += renderConfig.bgmIntroDelay;
+                }
+                if (index === this.script.scenes.length - 1 && renderConfig.bgmOutroDelay) {
+                    duration += renderConfig.bgmOutroDelay;
+                }
+
+                totalDuration += duration;
+
+                // Input config for image
+                command.input(imgPath);
+
+                const fps = 30; // standard fps
+
+                let filterStr = `[${currentInputIndex}:v]`;
+
+                if (renderConfig.enableZoom) {
+                    // Zoompan takes a SINGLE image and creates d frames from it.
+                    // Do NOT use -loop 1 -t here, as that creates a video stream
+                    // and zoompan would process every frame, inflating the output.
+                    const zoomFactor = "min(zoom+0.0015,1.5)"; // Slowly zoom in
+                    const totalFrames = duration * fps;
+                    filterStr += `scale=8000:-1,zoompan=z='${zoomFactor}':d=${totalFrames}:s=${resStringFx}:fps=${fps}`;
+                } else {
+                    // Without zoompan, we need -loop to hold the image for the duration
+                    command.inputOptions([`-loop 1`, `-t ${duration}`]);
+                    filterStr += `scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,fps=${fps}`;
+                }
+
+                if (renderConfig.enableFade) {
+                    const fadeDurationSec = 0.5;
+                    const fadeOutStart = duration - fadeDurationSec;
+                    filterStr += `,fade=t=in:st=0:d=${fadeDurationSec},fade=t=out:st=${fadeOutStart}:d=${fadeDurationSec}`;
+                }
+
+                filterStr += `[v${index}]`;
+                complexFilters.push(filterStr);
+
+                currentInputIndex++;
+            });
+
+            // Concat video streams
+            const videoStreamsNameList = this.script.scenes.map((_, i) => `[v${i}]`).join('');
+            complexFilters.push(`${videoStreamsNameList}concat=n=${this.script.scenes.length}:v=1:a=0[baseVideo]`);
+
+            // 2. Add Audio
+            let hasAudio = false;
+            let audioInputsCount = 0;
+
+            this.script.scenes.forEach((scene, index) => {
+                if (scene.audioFile) {
+                    const audioPath = path.join(this.workDir, scene.audioFile);
+                    if (fs.existsSync(audioPath)) {
+                        command.input(audioPath);
+                        hasAudio = true;
+                        audioInputsCount++;
+                        currentInputIndex++;
+                    }
+                }
+            });
+
+            if (hasAudio) {
+                // If there are multiple audios, concat them sequentially
+                if (audioInputsCount > 1) {
+                    const audioStartIdx = this.script.scenes.length;
+                    const audioStreams = [];
+                    for (let i = 0; i < audioInputsCount; i++) {
+                        audioStreams.push(`[${audioStartIdx + i}:a]`);
+                    }
+                    complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
+                } else {
+                    // Only one audio track, format to a generic name
+                    complexFilters.push(`[${this.script.scenes.length}:a]anull[baseAudioRaw]`);
+                }
+
+                // Apply intro delay padding to the voiceover track if requested
+                if (renderConfig.bgmIntroDelay > 0) {
+                    const delayMs = renderConfig.bgmIntroDelay * 1000;
+                    complexFilters.push(`[baseAudioRaw]adelay=${delayMs}|${delayMs}[baseAudio]`);
+                } else {
+                    complexFilters.push(`[baseAudioRaw]anull[baseAudio]`);
+                }
+            }
+
+            // 3. Add Background Music & Ducking
+            let bgmPath = renderConfig.customBgmPath || null;
+            if (!bgmPath && this.script.projectInfo && this.script.projectInfo.bgMusic) {
+                bgmPath = path.join(this.workDir, this.script.projectInfo.bgMusic);
+            }
+
+            let finalAudioMap = '';
+
+            console.log("DEBUG: enableBgm:", renderConfig.enableBgm, "bgmPath:", bgmPath, "totalDuration:", totalDuration);
+
+            if (renderConfig.enableBgm && bgmPath) {
+                if (fs.existsSync(bgmPath)) {
+                    console.log("BGM file exists, adding to ffmpeg inputs...");
+                    // fluent-ffmpeg: inputOptions apply to the most recently added input
+                    command.input(bgmPath)
+                        .inputOptions(['-stream_loop', '-1']);
+
+                    const bgmIndex = currentInputIndex;
+                    currentInputIndex++;
+
+                    // User-controlled BGM volume during speech (0.0 to 1.0)
+                    const duckVol = renderConfig.bgmDuckingVolume !== undefined ? renderConfig.bgmDuckingVolume : 0.15;
+
+                    if (hasAudio) {
+                        const voiceStart = renderConfig.bgmIntroDelay || 0;
+                        const voiceEnd = voiceStart + originalVideoDuration;
+
+                        // Step 1: Pad the voice track with silence to fill the entire video duration
+                        // apad adds infinite silence, then atrim clips to exact duration
+                        complexFilters.push(`[baseAudio]apad,atrim=0:${totalDuration}[paddedVoice]`);
+
+                        // Step 2: Trim BGM to exact video duration and apply smooth ducking + start/end fades
+                        // Mathematical expression for smooth ducking transition (1.5 seconds)
+                        const fd = 1.5;
+                        const duckExpr =
+                            `if(lt(t,${voiceStart - fd}),1,` +
+                            `if(lt(t,${voiceStart}),1-(${1 - duckVol})*(t-(${voiceStart - fd}))/${fd},` +
+                            `if(lt(t,${voiceEnd}),${duckVol},` +
+                            `if(lt(t,${voiceEnd + fd}),${duckVol}+(${1 - duckVol})*(t-${voiceEnd})/${fd},1))))`;
+
+                        complexFilters.push(`[${bgmIndex}:a]atrim=0:${totalDuration},volume=eval=frame:volume='${duckExpr}',afade=t=in:st=0:d=2,afade=t=out:st=${Math.max(0, totalDuration - 2)}:d=2[duckedBgm]`);
+
+                        // Step 3: Mix padded voice + ducked BGM together (duration=first = padded voice length)
+                        complexFilters.push(`[paddedVoice][duckedBgm]amix=inputs=2:duration=first:dropout_transition=2[finalAudio]`);
+                        finalAudioMap = '[finalAudio]';
+                    } else {
+                        // No voice: use BGM as the only audio, trimmed to video length
+                        complexFilters.push(`[${bgmIndex}:a]atrim=0:${totalDuration}[bgmTrimmed]`);
+                        finalAudioMap = '[bgmTrimmed]';
+                    }
+                } else {
+                    console.error(`Missing BGM file: ${bgmPath}`);
+                    finalAudioMap = hasAudio ? '[baseAudio]' : '';
+                }
+            } else {
+                finalAudioMap = hasAudio ? '[baseAudio]' : '';
+            }
+
+            if (finalAudioMap) {
+                command.outputOptions(['-map [baseVideo]', `-map ${finalAudioMap}`]);
+            } else {
+                command.outputOptions(['-map [baseVideo]']);
+            }
+
+            command.complexFilter(complexFilters);
+
+
+            // Setup Encoding Options
+            command
+                .videoCodec('libx264')
+                .outputOptions('-pix_fmt yuv420p')
+                .fps(30)
+                .on('start', (commandLine) => {
+                    console.log('Spawned FFmpeg with command: ' + commandLine);
+                })
+                .on('progress', (progress) => {
+                    if (onProgressCallback && progress.timemark) {
+                        try {
+                            const timeParts = progress.timemark.split(':');
+                            if (timeParts.length === 3) {
+                                const hours = parseFloat(timeParts[0]);
+                                const mins = parseFloat(timeParts[1]);
+                                const secs = parseFloat(timeParts[2]);
+                                const currentSecs = (hours * 3600) + (mins * 60) + secs;
+
+                                let calculatedPercent = (currentSecs / totalDuration) * 100;
+                                const clamped = Math.min(Math.max(calculatedPercent, 0), 100);
+                                onProgressCallback(clamped);
+                            }
+                        } catch (e) {
+                            // Suppress parse errors
+                        }
+                    }
+                })
+                .on('error', (err, stdout, stderr) => {
+                    console.error('FFmpeg Error:', err.message);
+                    console.error('FFmpeg Stderr:', stderr);
+                    reject(err);
+                })
+                .on('end', () => {
+                    resolve(outputPath);
+                })
+                .save(outputPath);
+        });
+    }
+}
+
+module.exports = VideoEngine;
