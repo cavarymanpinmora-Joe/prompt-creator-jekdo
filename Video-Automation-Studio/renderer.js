@@ -148,18 +148,56 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function clearCurrentProject() {
+        window.currentProject = null;
+        document.getElementById('upload-prompt').classList.remove('hidden');
+        document.getElementById('action-prompt').classList.add('hidden');
+        document.getElementById('global-assets-panel').classList.add('hidden');
+        document.getElementById('render-config-panel').classList.add('hidden');
+        
+        // Reset Director Mode Editor view and return to Process Pipeline
+        document.getElementById('director-editor').classList.add('hidden');
+        document.getElementById('director-empty-state').classList.remove('hidden');
+        document.getElementById('director-editor').innerHTML = ''; // Clear scenes
+        document.getElementById('btn-save-director').disabled = true;
+        
+        // Switch back to "view-process" tab if currently in Director Mode
+        document.querySelectorAll('.nav-links li').forEach(li => li.classList.remove('active'));
+        document.querySelector('.nav-links li[data-target="view-process"]').classList.add('active');
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById('view-process').classList.add('active');
+
+        resetGlobalAssets();
+        appendLog('Project cleared. Ready for new ZIP.', 'system');
+    }
+
     function showRenderControls() {
-        // Find or create 'Start Render' button inside the dropzone
+        // Toggle UI prompts
+        document.getElementById('upload-prompt').classList.add('hidden');
+        const actionPrompt = document.getElementById('action-prompt');
+        actionPrompt.classList.remove('hidden');
+
+        // Set loaded filename label
+        const title = window.currentProject?.script?.projectInfo?.title || 'Loaded Project';
+        document.getElementById('loaded-zip-name').textContent = `📁 ${title}`;
+
+        // Find or create 'Start Render' button
         let renderBtn = document.getElementById('btn-start-render');
         if (!renderBtn) {
             renderBtn = document.createElement('button');
             renderBtn.id = 'btn-start-render';
             renderBtn.className = 'btn btn-primary';
-            renderBtn.style.marginTop = '15px';
             renderBtn.style.backgroundColor = '#34C759'; // Green implies action ready
             renderBtn.textContent = 'Start Render & Export';
+            actionPrompt.appendChild(renderBtn);
 
-            document.querySelector('.drop-content').appendChild(renderBtn);
+            // Find or create 'Clear Project' button
+            let clearBtn = document.createElement('button');
+            clearBtn.id = 'btn-clear-project';
+            clearBtn.className = 'btn btn-danger';
+            clearBtn.textContent = 'Clear Project';
+            clearBtn.addEventListener('click', clearCurrentProject);
+            actionPrompt.appendChild(clearBtn);
 
             // Set up Global Assets Listeners (only once)
             setupGlobalAssetsHandlers();

@@ -33,15 +33,23 @@
                 <div class="top-row">
                     <div class="drop-zone" id="zip-drop-zone">
                         <div class="drop-content">
-                            <svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                <polyline points="17 8 12 3 7 8"></polyline>
-                                <line x1="12" y1="3" x2="12" y2="15"></line>
-                            </svg>
-                            <p>Drag & Drop ZIP file here</p>
-                            <span class="or-divider">or</span>
-                            <button class="btn btn-primary" id="btn-browse-zip">Browse Files</button>
+                            <!-- Show this initially -->
+                            <div id="upload-prompt" style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+                                <svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                                <p>Drag & Drop ZIP file here</p>
+                                <span class="or-divider">or</span>
+                                <button class="btn btn-primary" id="btn-browse-zip">Browse Files</button>
+                            </div>
+                            <!-- Show this after ZIP is loaded -->
+                            <div id="action-prompt" class="hidden" style="display: flex; flex-direction: column; align-items: center; gap: 15px; width: 100%;">
+                                <p id="loaded-zip-name" style="color: var(--accent-color); font-weight: 500; margin-bottom: 5px; word-break: break-all;"></p>
+                                <!-- The Start Render and Clear buttons will go here via JS -->
+                            </div>
                         </div>
                     </div>
 
@@ -50,6 +58,46 @@
                         <h3>Processing Log</h3>
                         <div class="log-output" id="log-output">
                             <p class="log-entry system">[System] Ready to accept files.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Render Configuration Panel (Hidden by default) -->
+                <div class="render-config hidden" id="render-config-panel">
+                    <h3>Render Options</h3>
+                    <div class="config-grid">
+                        <div class="form-group">
+                            <label for="render-resolution">Resolution (Vertical/Horizontal)</label>
+                            <select id="render-resolution" class="form-select">
+                                <option value="480">480p (Fast Test)</option>
+                                <option value="720">720p (Good)</option>
+                                <option value="1080" selected>1080p (Best)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="render-orientation">Video Orientation</label>
+                            <select id="render-orientation" class="form-select">
+                                <option value="vertical">Vertical (9:16 - TikTok/Shorts)</option>
+                                <option value="horizontal" selected>Horizontal (16:9 - YouTube)</option>
+                            </select>
+                        </div>
+                        <div class="form-group config-toggle">
+                            <label for="toggle-zoom">
+                                <input type="checkbox" id="toggle-zoom">
+                                Enable Zoom/Pan Effect (Ken Burns)
+                            </label>
+                        </div>
+                        <div class="form-group config-toggle">
+                            <label for="toggle-fade">
+                                <input type="checkbox" id="toggle-fade" checked>
+                                Crossfade Transition (Black screen between chapters)
+                            </label>
+                        </div>
+                        <div class="form-group config-toggle">
+                            <label for="toggle-bgm">
+                                <input type="checkbox" id="toggle-bgm" checked>
+                                Enable Background Music & Video Overlay
+                            </label>
                         </div>
                     </div>
                 </div>
@@ -101,46 +149,6 @@
                                     <span id="overlay-opacity-label">50%</span>
                                 </label>
                             </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Render Configuration Panel (Hidden by default) -->
-                <div class="render-config hidden" id="render-config-panel">
-                    <h3>Render Options</h3>
-                    <div class="config-grid">
-                        <div class="form-group">
-                            <label for="render-resolution">Resolution (Vertical)</label>
-                            <select id="render-resolution" class="form-select">
-                                <option value="480">480p (Fast Test - 854px)</option>
-                                <option value="720">720p (Good - 1280px)</option>
-                                <option value="1080" selected>1080p (Best - 1920px)</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="render-orientation">Video Orientation</label>
-                            <select id="render-orientation" class="form-select">
-                                <option value="vertical" selected>Vertical (9:16 - TikTok/Shorts)</option>
-                                <option value="horizontal">Horizontal (16:9 - YouTube)</option>
-                            </select>
-                        </div>
-                        <div class="form-group config-toggle">
-                            <label for="toggle-zoom">
-                                <input type="checkbox" id="toggle-zoom" checked>
-                                Enable Zoom/Pan Effect (Ken Burns)
-                            </label>
-                        </div>
-                        <div class="form-group config-toggle">
-                            <label for="toggle-fade">
-                                <input type="checkbox" id="toggle-fade" checked>
-                                Crossfade Transition (Black screen between chapters)
-                            </label>
-                        </div>
-                        <div class="form-group config-toggle">
-                            <label for="toggle-bgm">
-                                <input type="checkbox" id="toggle-bgm" checked>
-                                Enable Background Music & Audio Ducking (if available in script)
-                            </label>
                         </div>
                     </div>
                 </div>
