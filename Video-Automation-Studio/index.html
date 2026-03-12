@@ -150,11 +150,23 @@
             <!-- Director Mode View -->
             <section id="view-director" class="view hidden">
                 <header>
-                    <h2>Director Mode</h2>
-                    <p>Review and DNA Template exporter</p>
+                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                        <div>
+                            <h2>Director Mode</h2>
+                            <p>Review and edit the script before rendering</p>
+                        </div>
+                        <button class="btn btn-primary" id="btn-save-director" disabled>Save & Go to Render</button>
+                    </div>
                 </header>
-                <div class="director-placeholder">
-                    <p>Waiting for data. Drop a ZIP file first to view timeline.</p>
+                
+                <div class="director-container">
+                    <div id="director-empty-state" class="director-placeholder">
+                        <p>Waiting for data. Drop a ZIP file in the Process Pipeline first.</p>
+                    </div>
+                    
+                    <div id="director-editor" class="director-editor hidden">
+                        <!-- Scene cards will be injected here via JS -->
+                    </div>
                 </div>
             </section>
 

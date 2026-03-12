@@ -131,6 +131,9 @@ document.addEventListener('DOMContentLoaded', () => {
             // Keep script globally for next steps
             window.currentProject = result;
 
+            // Populate Director Mode
+            populateDirectorMode(result);
+
             // Reset custom assets whenever a new project is loaded
             resetGlobalAssets();
 
@@ -318,4 +321,85 @@ document.addEventListener('DOMContentLoaded', () => {
 
         window._globalAssetsHandlersAdded = true;
     }
+
+    // --- Director Mode Logic ---
+    function populateDirectorMode(projectResult) {
+        const script = projectResult.script;
+        const extractPath = projectResult.extractPath;
+        const editorContainer = document.getElementById('director-editor');
+        const emptyState = document.getElementById('director-empty-state');
+        const saveBtn = document.getElementById('btn-save-director');
+
+        editorContainer.innerHTML = ''; // Clear previous scenes
+
+        if (!script || !script.scenes || script.scenes.length === 0) {
+            emptyState.classList.remove('hidden');
+            editorContainer.classList.add('hidden');
+            saveBtn.disabled = true;
+            return;
+        }
+
+        emptyState.classList.add('hidden');
+        editorContainer.classList.remove('hidden');
+        saveBtn.disabled = false;
+
+        script.scenes.forEach((scene, index) => {
+            const sceneCard = document.createElement('div');
+            sceneCard.className = 'scene-card';
+
+            // Convert local file path to URL for img tag display
+            // In Electron, we might need a custom protocol or file:// for absolute paths
+            // Wait, we can use file:// + absolute path (extractPath + filename)
+            const absoluteImgPath = window.electronAPI ?
+                `file:///${extractPath}/${scene.imageFile}`.replace(/\\/g, '/') :
+                ''; // Fallback if no window.electronAPI
+
+            const hasAudio = !!scene.audioFile;
+
+            sceneCard.innerHTML = `
+                <img src="${absoluteImgPath}" alt="Scene ${index + 1}" class="scene-thumbnail" onerror="this.src=''; this.style.backgroundColor='#333';">
+                <div class="scene-details">
+                    <div class="scene-header">
+                        <span>Scene ${index + 1}</span>
+                    </div>
+                    <textarea class="scene-text-input" data-index="${index}">${scene.text || ''}</textarea>
+                    <div class="scene-meta">
+                        <span>Duration: <input type="number" class="duration-input" data-index="${index}" value="${scene.duration || 5}" step="0.5" min="0.5"> s</span>
+                        <span>${hasAudio ? '🔊 Has Voiceover' : '🔇 No Audio'}</span>
+                    </div>
+                </div>
+            `;
+            editorContainer.appendChild(sceneCard);
+        });
+
+        // Add event listeners for direct edits
+        const textInputs = editorContainer.querySelectorAll('.scene-text-input');
+        textInputs.forEach(input => {
+            input.addEventListener('input', (e) => {
+                const idx = parseInt(e.target.dataset.index);
+                window.currentProject.script.scenes[idx].text = e.target.value;
+            });
+        });
+
+        const durationInputs = editorContainer.querySelectorAll('.duration-input');
+        durationInputs.forEach(input => {
+            input.addEventListener('input', (e) => {
+                const idx = parseInt(e.target.dataset.index);
+                window.currentProject.script.scenes[idx].duration = parseFloat(e.target.value) || 5;
+            });
+        });
+    }
+
+    // Save Director changes and switch back to Render View
+    document.getElementById('btn-save-director').addEventListener('click', () => {
+        // Find Process Pipeline Tab and trigger it
+        const processTab = document.querySelector('.nav-links li[data-target="view-process"]');
+        if (processTab) {
+            processTab.click();
+            appendLog('Saved Director Mode changes.', 'success');
+        }
+    });
+
+    // Fix CSS so active tab looks right on start
+    document.querySelector('.nav-links li[data-target="view-process"]').click();
 });
