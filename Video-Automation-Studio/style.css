@@ -108,8 +108,15 @@ header p {
 }
 
 /* Drop Zone */
+.top-row {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 20px;
+    height: 250px;
+}
+
 .drop-zone {
-    flex: 1;
+    flex: 0 0 35%;
     border: 2px dashed var(--border-color);
     border-radius: 12px;
     display: flex;
@@ -262,7 +269,8 @@ header p {
 
 /* Console Box */
 .console-box {
-    height: 200px;
+    flex: 1;
+    height: 100%;
     background-color: #000;
     border-radius: 8px;
     border: 1px solid var(--border-color);

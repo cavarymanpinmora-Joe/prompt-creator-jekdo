@@ -163,13 +163,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Add progress listener once
             if (window.electronAPI && !window._progressListenerAdded) {
+                window._lastLoggedPct = -1;
                 window.electronAPI.onRenderProgress((progress) => {
                     const pct = Math.round(progress);
                     renderBtn.textContent = `Rendering... ${pct}%`;
 
-                    // Throttle logs so we don't spam 100 lines
-                    if (pct % 25 === 0) {
-                        appendLog(`FFmpeg Progress: ${pct}%`, 'process');
+                    // Throttle logs so we don't spam lines for every frame
+                    if ((pct % 25 === 0 || pct === 0) && pct !== window._lastLoggedPct) {
+                        if (pct === 100) {
+                            appendLog(`FFmpeg Progress: 100% (Finalizing file, please wait...)`, 'process');
+                        } else {
+                            appendLog(`FFmpeg Progress: ${pct}%`, 'process');
+                        }
+                        window._lastLoggedPct = pct;
                     }
                 });
                 window._progressListenerAdded = true;
@@ -180,6 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 renderBtn.disabled = true;
                 renderBtn.textContent = 'Rendering... 0%';
+                window._lastLoggedPct = -1;
 
                 try {
                     // Optional: Run transcription if user has Groq/Gemini keys
@@ -206,6 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     const renderConfig = {
                         resolutionHeight: document.getElementById('render-resolution').value,
+                        orientation: document.getElementById('render-orientation').value,
                         enableZoom: document.getElementById('toggle-zoom').checked,
                         enableFade: document.getElementById('toggle-fade').checked,
                         enableBgm: document.getElementById('toggle-bgm').checked,
@@ -213,7 +221,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         customOverlayPath: currentCustomOverlay,
                         bgmIntroDelay: parseInt(document.getElementById('bgm-intro-delay').value) || 0,
                         bgmOutroDelay: parseInt(document.getElementById('bgm-outro-delay').value) || 0,
-                        bgmDuckingVolume: parseInt(document.getElementById('bgm-ducking-volume').value) / 100
+                        bgmDuckingVolume: parseInt(document.getElementById('bgm-ducking-volume').value) / 100,
+                        overlayOpacity: parseInt(document.getElementById('overlay-opacity').value) / 100
                     }
 
                     const res = await window.electronAPI.generateVideo({
@@ -249,6 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('label-overlay-file').textContent = 'None selected';
         document.getElementById('btn-clear-bgm').classList.add('hidden');
         document.getElementById('btn-clear-overlay').classList.add('hidden');
+        document.getElementById('overlay-opacity-container').classList.add('hidden');
     }
 
     function setupGlobalAssetsHandlers() {
@@ -257,6 +267,11 @@ document.addEventListener('DOMContentLoaded', () => {
         // BGM Volume Slider live label update
         document.getElementById('bgm-ducking-volume').addEventListener('input', (e) => {
             document.getElementById('bgm-ducking-label').textContent = e.target.value + '%';
+        });
+
+        // Overlay Opacity Slider live label update
+        document.getElementById('overlay-opacity').addEventListener('input', (e) => {
+            document.getElementById('overlay-opacity-label').textContent = e.target.value + '%';
         });
 
         // BGM Browse
@@ -287,6 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const fileName = filePath.split('\\').pop().split('/').pop();
                 document.getElementById('label-overlay-file').textContent = fileName;
                 document.getElementById('btn-clear-overlay').classList.remove('hidden');
+                document.getElementById('overlay-opacity-container').classList.remove('hidden');
                 appendLog(`Selected custom Overlay: ${fileName}`);
             }
         });
@@ -296,6 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentCustomOverlay = null;
             document.getElementById('label-overlay-file').textContent = 'None selected';
             document.getElementById('btn-clear-overlay').classList.add('hidden');
+            document.getElementById('overlay-opacity-container').classList.add('hidden');
             appendLog(`Cleared custom Overlay.`);
         });
 

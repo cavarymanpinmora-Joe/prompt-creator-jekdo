@@ -30,17 +30,27 @@
                     <h2>Process Pipeline</h2>
                     <p>Drop your generated ZIP file here to start the automation process.</p>
                 </header>
-                <div class="drop-zone" id="zip-drop-zone">
-                    <div class="drop-content">
-                        <svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="17 8 12 3 7 8"></polyline>
-                            <line x1="12" y1="3" x2="12" y2="15"></line>
-                        </svg>
-                        <p>Drag & Drop ZIP file here</p>
-                        <span class="or-divider">or</span>
-                        <button class="btn btn-primary" id="btn-browse-zip">Browse Files</button>
+                <div class="top-row">
+                    <div class="drop-zone" id="zip-drop-zone">
+                        <div class="drop-content">
+                            <svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <p>Drag & Drop ZIP file here</p>
+                            <span class="or-divider">or</span>
+                            <button class="btn btn-primary" id="btn-browse-zip">Browse Files</button>
+                        </div>
+                    </div>
+
+                    <!-- Status Console -->
+                    <div class="console-box">
+                        <h3>Processing Log</h3>
+                        <div class="log-output" id="log-output">
+                            <p class="log-entry system">[System] Ready to accept files.</p>
+                        </div>
                     </div>
                 </div>
 
@@ -82,6 +92,15 @@
                                 <button class="btn btn-secondary btn-sm" id="btn-browse-overlay">Browse Video</button>
                                 <button class="btn btn-danger btn-sm hidden" id="btn-clear-overlay">Clear</button>
                             </div>
+                            <div class="overlay-opacity-controls hidden" id="overlay-opacity-container"
+                                style="margin-top: 10px;">
+                                <label style="display: flex; align-items: center; gap: 8px;">
+                                    🌫️ Overlay Opacity:
+                                    <input type="range" id="overlay-opacity" min="0" max="100" value="50"
+                                        style="width: 120px;">
+                                    <span id="overlay-opacity-label">50%</span>
+                                </label>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -93,9 +112,16 @@
                         <div class="form-group">
                             <label for="render-resolution">Resolution (Vertical)</label>
                             <select id="render-resolution" class="form-select">
-                                <option value="480">480p (Fast Test - 480x854)</option>
-                                <option value="720">720p (Good - 720x1280)</option>
-                                <option value="1080" selected>1080p (Best - 1080x1920)</option>
+                                <option value="480">480p (Fast Test - 854px)</option>
+                                <option value="720">720p (Good - 1280px)</option>
+                                <option value="1080" selected>1080p (Best - 1920px)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="render-orientation">Video Orientation</label>
+                            <select id="render-orientation" class="form-select">
+                                <option value="vertical" selected>Vertical (9:16 - TikTok/Shorts)</option>
+                                <option value="horizontal">Horizontal (16:9 - YouTube)</option>
                             </select>
                         </div>
                         <div class="form-group config-toggle">
@@ -119,13 +145,6 @@
                     </div>
                 </div>
 
-                <!-- Status Console -->
-                <div class="console-box">
-                    <h3>Processing Log</h3>
-                    <div class="log-output" id="log-output">
-                        <p class="log-entry system">[System] Ready to accept files.</p>
-                    </div>
-                </div>
             </section>
 
             <!-- Director Mode View -->

@@ -30,6 +30,7 @@ class VideoEngine {
             // Apply defaults for config
             const renderConfig = {
                 resolutionHeight: config.resolutionHeight ? parseInt(config.resolutionHeight) : 1920,
+                orientation: config.orientation || 'vertical',
                 enableZoom: config.enableZoom !== undefined ? config.enableZoom : true,
                 enableFade: config.enableFade !== undefined ? config.enableFade : true,
                 enableBgm: config.enableBgm !== undefined ? config.enableBgm : true,
@@ -40,8 +41,12 @@ class VideoEngine {
                 bgmDuckingVolume: config.bgmDuckingVolume !== undefined ? config.bgmDuckingVolume : 0.15
             };
 
-            // Calculate width based on 9:16 aspect ratio
-            const width = Math.round((renderConfig.resolutionHeight * 9) / 16);
+            // Calculate width based on orientation aspect ratio
+            const isHorizontal = renderConfig.orientation === 'horizontal';
+            const width = isHorizontal
+                ? Math.round((renderConfig.resolutionHeight * 16) / 9)
+                : Math.round((renderConfig.resolutionHeight * 9) / 16);
+
             // Ensure width is even number for FFmpeg mp4 encoder
             const finalWidth = width % 2 === 0 ? width : width + 1;
             const resString = `${finalWidth}:${renderConfig.resolutionHeight}`;
@@ -111,9 +116,36 @@ class VideoEngine {
             const videoStreamsNameList = this.script.scenes.map((_, i) => `[v${i}]`).join('');
             complexFilters.push(`${videoStreamsNameList}concat=n=${this.script.scenes.length}:v=1:a=0[baseVideo]`);
 
+            let finalVideoMap = '[baseVideo]';
+
+            // 1.5 Add Custom Video Overlay (e.g. Smoke/Dust)
+            const overlayPath = renderConfig.customOverlayPath;
+            if (overlayPath && fs.existsSync(overlayPath)) {
+                console.log("Overlay video exists, adding to ffmpeg inputs...");
+                command.input(overlayPath).inputOptions(['-stream_loop', '-1']);
+                const overlayIndex = currentInputIndex;
+                currentInputIndex++;
+
+                // default to 50% opacity
+                const opacity = renderConfig.overlayOpacity !== undefined ? renderConfig.overlayOpacity : 0.5;
+
+                // 1. Scale overlay to match output resolution
+                // 2. Use 'colorkey' to key out the black background (0x000000) with a tolerance of 0.1 and blend of 0.2
+                // 3. Format to rgba to preserve the new alpha channel
+                complexFilters.push(`[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},colorkey=black:0.1:0.2,format=rgba[scaledOverlay]`);
+
+                // Composite the new alpha-overlay on top of the base video using the 'overlay' filter
+                // We also adjust the overlay opacity using the colorchannelmixer
+                complexFilters.push(`[scaledOverlay]colorchannelmixer=aa=${opacity}[fadedOverlay]`);
+                complexFilters.push(`[baseVideo][fadedOverlay]overlay=shortest=1[finalVideo]`);
+
+                finalVideoMap = '[finalVideo]';
+            }
+
             // 2. Add Audio
             let hasAudio = false;
             let audioInputsCount = 0;
+            let audioStartIdx = currentInputIndex; // Correctly track where audio inputs begin
 
             this.script.scenes.forEach((scene, index) => {
                 if (scene.audioFile) {
@@ -130,7 +162,6 @@ class VideoEngine {
             if (hasAudio) {
                 // If there are multiple audios, concat them sequentially
                 if (audioInputsCount > 1) {
-                    const audioStartIdx = this.script.scenes.length;
                     const audioStreams = [];
                     for (let i = 0; i < audioInputsCount; i++) {
                         audioStreams.push(`[${audioStartIdx + i}:a]`);
@@ -138,7 +169,7 @@ class VideoEngine {
                     complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
                 } else {
                     // Only one audio track, format to a generic name
-                    complexFilters.push(`[${this.script.scenes.length}:a]anull[baseAudioRaw]`);
+                    complexFilters.push(`[${audioStartIdx}:a]anull[baseAudioRaw]`);
                 }
 
                 // Apply intro delay padding to the voiceover track if requested
@@ -209,9 +240,9 @@ class VideoEngine {
             }
 
             if (finalAudioMap) {
-                command.outputOptions(['-map [baseVideo]', `-map ${finalAudioMap}`]);
+                command.outputOptions([`-map ${finalVideoMap}`, `-map ${finalAudioMap}`]);
             } else {
-                command.outputOptions(['-map [baseVideo]']);
+                command.outputOptions([`-map ${finalVideoMap}`]);
             }
 
             command.complexFilter(complexFilters);
