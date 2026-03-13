@@ -394,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Initialize onScreenText if not present
             if (!scene.onScreenText) {
-                scene.onScreenText = { text: '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit' };
+                scene.onScreenText = { text: '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false };
             }
             const ost = scene.onScreenText;
 
@@ -425,6 +425,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                 Size: <input type="range" class="ost-size-slider" data-index="${index}" 
                                        min="24" max="96" value="${ost.fontSize}">
                                 <span class="ost-size-value">${ost.fontSize}px</span>
+                            </label>
+                            <label class="ost-glow-label">
+                                <input type="checkbox" class="ost-glow-toggle" data-index="${index}" ${ost.glowEffect ? 'checked' : ''}>
+                                ✨ Breathing Glow
                             </label>
                         </div>
                     </div>
@@ -477,6 +481,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
+        // Auto-resize preview text when window is resized or goes fullscreen
+        window.addEventListener('resize', () => {
+            const scenes = window.currentProject?.script?.scenes || [];
+            scenes.forEach((_, idx) => updatePreviewScale(idx));
+        });
+
         // --- Event Listeners ---
 
         // Subtitle text edits
@@ -527,6 +537,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.target.parentElement.querySelector('.ost-size-value').textContent = size + 'px';
                 updatePreviewScale(idx);
             });
+        });
+
+        // Glow effect toggle
+        editorContainer.querySelectorAll('.ost-glow-toggle').forEach(toggle => {
+            toggle.addEventListener('change', (e) => {
+                const idx = parseInt(e.target.dataset.index);
+                const scene = window.currentProject.script.scenes[idx];
+                scene.onScreenText.glowEffect = e.target.checked;
+                const preview = editorContainer.querySelector(`.ost-draggable[data-index="${idx}"]`);
+                if (preview) {
+                    preview.classList.toggle('ost-breathing', e.target.checked);
+                }
+            });
+            // Apply initial state
+            const idx = parseInt(toggle.dataset.index);
+            const scene = window.currentProject.script.scenes[idx];
+            if (scene.onScreenText?.glowEffect) {
+                const preview = editorContainer.querySelector(`.ost-draggable[data-index="${idx}"]`);
+                if (preview) preview.classList.add('ost-breathing');
+            }
         });
 
         // --- Drag-to-Position Logic ---

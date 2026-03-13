@@ -29,6 +29,12 @@ class VideoEngine {
             ? Math.round((resHeight * 16) / 9)
             : Math.round((resHeight * 9) / 16);
 
+        // Scale font sizes relative to 1080p baseline
+        // At 480p: scale = 0.44, at 720p: scale = 0.67, at 1080p: scale = 1.0
+        const resScale = resHeight / 1080;
+        const defaultFontSize = Math.round(36 * resScale);
+        const titleFontSize = Math.round(48 * resScale);
+
         let assContent = `[Script Info]
 Title: Video Automation Studio Subtitles
 ScriptType: v4.00+
@@ -38,8 +44,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Inter,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,2,20,20,40,1
-Style: Title,Kanit,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,7,20,20,30,1
+Style: Default,Inter,${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,2,20,20,40,1
+Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,7,20,20,30,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -62,10 +68,35 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 const ost = scene.onScreenText;
                 const posX = Math.round((ost.x / 100) * resWidth);
                 const posY = Math.round((ost.y / 100) * resHeight);
-                const fontSize = ost.fontSize || 48;
+                const fontSize = Math.round((ost.fontSize || 48) * resScale);
                 const fontFamily = ost.fontFamily || 'Kanit';
                 const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
-                assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}}${cleanTitle}\n`;
+                const baseStyle = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}}`;
+
+                if (ost.glowEffect) {
+                    // Breathing Glow using dual-layer fad approach:
+                    // Layer A: Base text always visible (thin border)
+                    // Layer B: Glow text fades in/out with \fad (thick border)
+                    const cycleDuration = 3; // seconds per glow cycle
+                    const fadeMs = Math.round((cycleDuration / 2) * 1000); // fade duration in ms
+
+                    // Base layer - always visible, thin border
+                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord2\\shad1}${cleanTitle}\n`;
+
+                    // Glow layers - staggered fade-in/fade-out cycles
+                    let t = currentTime;
+                    while (t < currentTime + duration) {
+                        const segEnd = Math.min(t + cycleDuration, currentTime + duration);
+                        const segStartStr = this.formatAssTime(t);
+                        const segEndStr = this.formatAssTime(segEnd);
+                        // Thick glowing border that fades in then fades out
+                        assContent += `Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord6\\shad3\\3c&HFFFFFF&\\fad(${fadeMs},${fadeMs})}${cleanTitle}\n`;
+                        t += cycleDuration;
+                    }
+                } else {
+                    // Static title (no animation)
+                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseStyle}${cleanTitle}\n`;
+                }
             }
 
             // Layer 0: Narration Subtitle (bottom-center, default style)
