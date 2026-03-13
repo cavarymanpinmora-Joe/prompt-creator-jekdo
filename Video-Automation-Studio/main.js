@@ -124,14 +124,44 @@ ipcMain.handle('updateApiKeys', async (event, keys) => {
 });
 
 // Test Transcription (For integration testing)
-ipcMain.handle('runTranscription', async (event, audioPath) => {
+ipcMain.handle('runTranscription', async (event, payload) => {
     try {
-        const segments = await api.transcribeAudio(audioPath);
-        // Combine segments to send to Gemini
-        const textContext = segments.map(s => s.text).join('\n');
-        const refined = await api.refineSubtitles(textContext);
+        const { audioPath, originalScript } = payload;
 
-        return { success: true, segments, refined };
+        // 1. Get raw word-level timestamps from Whisper
+        const whisperSegments = await api.transcribeAudio(audioPath);
+
+        // 2. Refine and align with Ground-Truth Script using Gemini
+        const refinedSubtitles = await api.refineSubtitles(originalScript, whisperSegments);
+
+        return { success: true, segments: whisperSegments, refined: refinedSubtitles };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+});
+
+// Require dialog from electron at the top (destructuring into app, BrowserWindow, ipcMain, dialog)
+// Assuming app, BrowserWindow, ipcMain are already destructured.
+
+// Export DNA Template
+ipcMain.handle('exportDnaTemplate', async (event, scriptData) => {
+    try {
+        const safeTitle = (scriptData.projectInfo?.title || 'DNA_Template').replace(/\s+/g, '_');
+
+        const { canceled, filePath } = await dialog.showSaveDialog({
+            title: 'Export DNA Template',
+            defaultPath: safeTitle + '_dna.json',
+            filters: [
+                { name: 'JSON Template', extensions: ['json'] }
+            ]
+        });
+
+        if (canceled || !filePath) {
+            return { success: false, error: 'User canceled the export dialog.' };
+        }
+
+        fs.writeFileSync(filePath, JSON.stringify(scriptData, null, 2), 'utf8');
+        return { success: true, filePath };
     } catch (error) {
         return { success: false, error: error.message };
     }
@@ -142,24 +172,34 @@ ipcMain.handle('generateVideo', async (event, projectData) => {
     try {
         const { script, extractPath, config } = projectData;
 
-        // Create output path in Desktop for easy access
-        const UserDesktopPath = path.join(os.homedir(), 'Desktop');
-        const safeTitle = (script.projectInfo?.title || 'Video').replace(/\s+/g, '_');
-        const outputPath = path.join(UserDesktopPath, `${safeTitle}_output.mp4`);
+        // Open Save Dialog instead of forcing Desktop path
+        const safeTitle = (script.projectInfo?.title || 'Video').replace(/\\s+/g, '_');
+
+        const { canceled, filePath } = await dialog.showSaveDialog({
+            title: 'Save Rendered Video',
+            defaultPath: safeTitle + '_output.mp4',
+            filters: [
+                { name: 'MP4 Video', extensions: ['mp4'] }
+            ]
+        });
+
+        if (canceled || !filePath) {
+            return { success: false, error: 'User canceled the save dialog.' };
+        }
 
         const engine = new VideoEngine(extractPath);
         engine.loadScript(script);
         activeEngine = engine; // Track for cleanup
 
         // Run the engine with config from UI
-        await engine.render(outputPath, (progress) => {
+        await engine.render(filePath, (progress) => {
             // Send progress back to frontend
             event.sender.send('render-progress', progress);
         }, config || {});
 
         activeEngine = null; // Clear after completion
 
-        return { success: true, outputPath };
+        return { success: true, outputPath: filePath };
     } catch (error) {
         return { success: false, error: error.message };
     }

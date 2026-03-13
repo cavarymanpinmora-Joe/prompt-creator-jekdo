@@ -171,12 +171,13 @@
             <!-- Director Mode View -->
             <section id="view-director" class="view hidden">
                 <header>
-                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                        <div>
-                            <h2>Director Mode</h2>
-                            <p>Review and edit the script before rendering</p>
+                    <div class="view-header"
+                        style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                        <h2>Director Mode</h2>
+                        <div style="display: flex; gap: 10px;">
+                            <button id="btn-export-dna" class="btn btn-secondary">💾 Export DNA Template</button>
+                            <button id="btn-save-director" class="btn btn-primary" disabled>Save & Go to Render</button>
                         </div>
-                        <button class="btn btn-primary" id="btn-save-director" disabled>Save & Go to Render</button>
                     </div>
                 </header>
 

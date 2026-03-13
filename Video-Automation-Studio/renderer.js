@@ -231,23 +231,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 try {
                     // Optional: Run transcription if user has Groq/Gemini keys
-                    // Note: For Phase 1 we will auto-detect but in production we might want a checkbox
-                    let subtitles = null;
+                    let subtitles = {}; // Map scene index to subtitle array
                     const hasAudio = window.currentProject.script.scenes.some(s => s.audioFile);
-                    if (hasAudio && localStorage.getItem('api_groq')) {
-                        appendLog(`Transcribing Audio via Groq/Gemini...`, 'system');
-                        const firstAudio = window.currentProject.script.scenes.find(s => s.audioFile).audioFile;
 
-                        // we need absolute path
-                        /*
-                        const resT = await window.electronAPI.runTranscription(firstAudio);
-                        if(resT.success) {
-                             appendLog(`Transcription Complete. Found ${resT.segments.length} segments.`, 'success');
-                             subtitles = resT.refined;
-                        } else {
-                             appendLog(`Transcription Error: ${resT.error}`, 'error');
+                    if (hasAudio && localStorage.getItem('api_groq') && localStorage.getItem('api_gemini')) {
+                        appendLog(`Preparing Whisper + Gemini Transcription...`, 'system');
+
+                        for (let i = 0; i < window.currentProject.script.scenes.length; i++) {
+                            const scene = window.currentProject.script.scenes[i];
+                            if (scene.audioFile && scene.text) {
+                                appendLog(`Transcribing Scene ${i + 1}...`, 'process');
+
+                                // Resolve absolute path for the audio file inside the temp extracted folder
+                                const absoluteAudioPath = `${window.currentProject.extractPath}/${scene.audioFile}`.replace(/\\/g, '/');
+
+                                const resT = await window.electronAPI.runTranscription({
+                                    audioPath: absoluteAudioPath,
+                                    originalScript: scene.text
+                                });
+
+                                if (resT.success) {
+                                    appendLog(`Scene ${i + 1} Transcription Complete.`, 'success');
+                                    subtitles[i] = resT.refined; // Store the array of objects {text, start, end}
+                                } else {
+                                    appendLog(`Transcription Error Scene ${i + 1}: ${resT.error}`, 'error');
+                                    // Fallback to null (engine.js will handle null by using standard full-duration subtitle)
+                                    subtitles[i] = null;
+                                }
+                            }
                         }
-                        */
+                    } else if (hasAudio) {
+                        appendLog(`Skipping Whisper Transcription (API keys not found). Using standard subtitles.`, 'system');
                     }
 
                     appendLog(`Starting Video Render Pipeline (FFmpeg)...`, 'system');
@@ -275,7 +289,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
 
                     if (res.success) {
-                        appendLog(`Render Complete! Saved to Desktop.`, 'success');
+                        appendLog(`Render Complete! Saved to: ${res.outputPath}`, 'success');
+                    } else if (res.error === 'User canceled the save dialog.') {
+                        appendLog(`Render canceled by user.`, 'system');
                     } else {
                         appendLog(`Render failed: ${res.error}`, 'error');
                     }
@@ -614,6 +630,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (processTab) {
             processTab.click();
             appendLog('Saved Director Mode changes.', 'success');
+        }
+    });
+
+    // Export DNA Template
+    document.getElementById('btn-export-dna').addEventListener('click', async () => {
+        if (!window.currentProject || !window.currentProject.script) return;
+        const res = await window.electronAPI.exportDnaTemplate(window.currentProject.script);
+        if (res.success) {
+            appendLog(`DNA Template exported to: ${res.filePath}`, 'success');
+        } else if (res.error === 'User canceled the export dialog.') {
+            appendLog(`DNA Template export canceled.`, 'system');
+        } else {
+            appendLog(`DNA Template export failed: ${res.error}`, 'error');
         }
     });
 

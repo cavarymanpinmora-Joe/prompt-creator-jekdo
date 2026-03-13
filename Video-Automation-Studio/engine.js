@@ -101,8 +101,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
             // Layer 0: Narration Subtitle (bottom-center, default style)
             if (scene.text) {
-                const cleanText = scene.text.replace(/\r?\n/g, '\\N');
-                assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
+                // If we have precise Whisper+Gemini subtitles for this scene
+                if (subtitles && subtitles[index] && Array.isArray(subtitles[index])) {
+                    subtitles[index].forEach(phrase => {
+                        // Offset by the scene's current time start
+                        const pStart = this.formatAssTime(currentTime + phrase.start);
+                        const pEnd = this.formatAssTime(currentTime + phrase.end);
+                        const cleanText = phrase.text.replace(/\r?\n/g, '\\N');
+                        assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
+                    });
+                } else {
+                    // Fallback to static text block for the entire scene duration
+                    const cleanText = scene.text.replace(/\r?\n/g, '\\N');
+                    assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
+                }
             }
 
             currentTime += duration;

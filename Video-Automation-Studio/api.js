@@ -1,4 +1,5 @@
 const fs = require('fs');
+const FormData = require('form-data');
 
 class APIClient {
     constructor() {
@@ -17,21 +18,21 @@ class APIClient {
     async transcribeAudio(audioFilePath) {
         if (!this.groqKey) throw new Error('Groq API Key is missing.');
 
-        // This simulates the actual Groq API call logic (since node's fetch requires FormData wrapper, using raw HTTP could be simpler or relying on openai sdk)
-        // For actual implementation, we would use the 'openai' npm package pointed at groq url, or raw fetch with FormData
-        // Here's the raw fetch approach for whisper:
-        const formData = new FormData();
-        const blob = new Blob([fs.readFileSync(audioFilePath)]);
-        formData.append('file', blob, 'audio.mp3');
-        formData.append('model', 'whisper-large-v3');
-        formData.append('response_format', 'verbose_json'); // Gets segments/timestamps
+        const form = new FormData();
+        form.append('file', fs.createReadStream(audioFilePath));
+        form.append('model', 'whisper-large-v3');
+        form.append('response_format', 'verbose_json'); // Gets segments/timestamps
+
+        // Use native fetch (Node 18+) or handle appropriately if older
+        const fetch = global.fetch || require('node-fetch');
 
         const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${this.groqKey}`
+                'Authorization': `Bearer ${this.groqKey}`,
+                ...form.getHeaders()
             },
-            body: formData
+            body: form
         });
 
         if (!res.ok) {
@@ -45,14 +46,30 @@ class APIClient {
 
     /**
      * Correct Thai Subtitles using Gemini API
+     * Merges ground-truth script with Whisper timestamps
      */
-    async refineSubtitles(segmentsContext) {
+    async refineSubtitles(originalScript, whisperSegments) {
         if (!this.geminiKey) throw new Error('Gemini API Key is missing.');
 
         const prompt = `
-            Please refine the following Thai subtitle draft for spelling, natural phrasing, and accuracy. 
-            Keep the exact same number of lines separated by newline. Do not add any conversational text.
-            Draft:\n${segmentsContext}
+            You are a helpful subtitle alignment tool. Your task is to align a perfectly correct ground-truth script 
+            with a rough whisper transcript that contains timestamps.
+            
+            Ground-Truth Script (The exact words to use):
+            "${originalScript}"
+
+            Whisper Transcript Data (For timestamps):
+            ${JSON.stringify(whisperSegments.map(s => ({ start: s.start, end: s.end, text: s.text })))}
+
+            Instructions:
+            1. Break the Ground-Truth Script into short, natural phrases for on-screen subtitles (e.g., 3-7 words per line).
+            2. Match these short phrases to the closest corresponding times in the Whisper Transcript Data.
+            3. Return ONLY a valid JSON array of objects.
+            4. Each object must have: 
+               - "text": the phrase (exact words from Ground-Truth Script)
+               - "start": start time in seconds (float)
+               - "end": end time in seconds (float)
+            5. Do NOT output any markdown, code blocks, or explanations. ONLY the raw JSON array.
         `;
 
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${this.geminiKey}`, {
@@ -62,6 +79,7 @@ class APIClient {
                 contents: [{ parts: [{ text: prompt }] }],
                 generationConfig: {
                     temperature: 0.1, // keep it strict
+                    responseMimeType: "application/json"
                 }
             })
         });
@@ -72,7 +90,13 @@ class APIClient {
         }
 
         const data = await res.json();
-        return data.candidates[0].content.parts[0].text.trim().split('\n');
+        const rawJsonText = data.candidates[0].content.parts[0].text.trim();
+
+        try {
+            return JSON.parse(rawJsonText);
+        } catch (e) {
+            throw new Error("Failed to parse Gemini JSON response: " + rawJsonText);
+        }
     }
 }
 
