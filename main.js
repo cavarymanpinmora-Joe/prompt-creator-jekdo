@@ -1910,10 +1910,11 @@ async function studioGenerateChunkVoice(chunkIndex) {
             audioBlob = await generateGeminiTTS(ttsText, voiceId);
         }
 
-        // Store blob on the card
+        // Store blob on the card and in state
         const audioUrl = URL.createObjectURL(audioBlob);
         card.dataset.audioUrl = audioUrl;
         card.dataset.audioBlob = 'ready';
+        studioState.generatedAudio[chunkIndex] = audioUrl;
 
         // Enable play & download buttons
         playBtn.disabled = false;
@@ -1932,6 +1933,7 @@ async function studioGenerateChunkVoice(chunkIndex) {
         }, 2000);
 
         showToast(`สร้างเสียงท่อน ${chunkIndex + 1} สำเร็จ`, 'success');
+        renderExportSummary();
     } catch (err) {
         genBtn.innerHTML = originalText;
         genBtn.disabled = false;
@@ -4396,7 +4398,8 @@ let studioState = {
     generatedPrompts: {}, // { sceneIndex: promptString }
     disabledScenes: {},   // { sceneIndex: true } — toggled off scenes
     extraImages: [],       // Custom images outside the script
-    extraSceneCounter: 0  // Counter for custom scene IDs
+    extraSceneCounter: 0,  // Counter for custom scene IDs
+    generatedAudio: {}    // { chunkIndex: audioUrl }
 };
 
 // --- Studio Initialization (called from init) ---
@@ -4814,8 +4817,15 @@ function renderVoiceChunks() {
     const container = document.getElementById('studioVoiceChunks');
     if (!container || studioState.parsedChunks.length === 0) return;
 
-    container.innerHTML = studioState.parsedChunks.map((chunk, i) => `
-        <div class="studio-voice-chunk voice-chunk-card">
+    container.innerHTML = studioState.parsedChunks.map((chunk, i) => {
+        const audioUrl = studioState.generatedAudio[i];
+        const isReady = !!audioUrl;
+        const genBtnHtml = isReady ? 
+            `<button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง" style="background: rgba(34,197,94,0.2); color: #4ade80;"><i class="fa-solid fa-rotate"></i> สร้างใหม่</button>` :
+            `<button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง"><i class="fa-solid fa-volume-up"></i> สร้างเสียง</button>`;
+
+        return `
+        <div class="studio-voice-chunk voice-chunk-card" ${isReady ? `data-audio-url="${audioUrl}" data-audio-blob="ready"` : ''}>
             <div class="studio-chunk-header">
                 <span class="studio-chunk-label voice-chunk-title"><i class="fa-solid fa-music"></i> ${chunk.label}</span>
                 <span class="studio-chunk-cue">${chunk.cue}</span>
@@ -4829,13 +4839,14 @@ function renderVoiceChunks() {
                 </div>
                 <div class="studio-chunk-actions voice-chunk-actions" style="margin-top: 0;">
                     <button onclick="studioCopyChunk(${i})" title="คัดลอกข้อความ"><i class="fa-regular fa-copy"></i> Copy</button>
-                    <button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง"><i class="fa-solid fa-volume-up"></i> สร้างเสียง</button>
-                    <button class="voice-chunk-play-btn" onclick="studioPlayChunkVoice(${i})" title="ฟังเสียง" disabled style="opacity:0.4;"><i class="fa-solid fa-play"></i></button>
-                    <button class="voice-chunk-dl-btn" onclick="studioDownloadChunkVoice(${i})" title="ดาวน์โหลด" disabled style="opacity:0.4;"><i class="fa-solid fa-download"></i></button>
+                    ${genBtnHtml}
+                    <button class="voice-chunk-play-btn" onclick="studioPlayChunkVoice(${i})" title="ฟังเสียง" ${isReady ? '' : 'disabled style="opacity:0.4;"'}><i class="fa-solid fa-play"></i></button>
+                    <button class="voice-chunk-dl-btn" onclick="studioDownloadChunkVoice(${i})" title="ดาวน์โหลด" ${isReady ? '' : 'disabled style="opacity:0.4;"'}><i class="fa-solid fa-download"></i></button>
                 </div>
             </div>
         </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 // --- Render Visual Scenes (Step 3) ---
@@ -4908,11 +4919,21 @@ function renderExportSummary() {
     const imageCount = Object.keys(studioState.generatedImages).length + studioState.extraImages.length;
     const chunkCount = studioState.parsedChunks.length;
 
+    // Count how many audio chunks have been generated
+    let audioReady = 0;
+    const voiceCards = document.querySelectorAll('#studioVoiceChunks .voice-chunk-card');
+    voiceCards.forEach(card => {
+        if (card.dataset.audioUrl) audioReady++;
+    });
+
     if (hasScript || imageCount > 0) {
         summary.style.display = 'block';
+        const audioStatus = audioReady > 0
+            ? `${audioReady} / ${chunkCount} ท่อน (พร้อมส่งออก ✅)`
+            : `${chunkCount} ท่อน (ยังไม่ได้สร้างเสียง)`;
         list.innerHTML = `
             <div>📝 <strong>Script:</strong> ${hasScript ? 'script.txt (1 ไฟล์)' : 'ยังไม่มี'}</div>
-            <div>🎵 <strong>Audio:</strong> ${chunkCount} ท่อน (ยังไม่ได้สร้างเสียง - Coming Soon)</div>
+            <div>🎵 <strong>Audio:</strong> ${audioStatus}</div>
             <div>🖼️ <strong>Images:</strong> ${imageCount} รูป</div>
         `;
         if (downloadBtn) downloadBtn.disabled = false;
@@ -4934,10 +4955,27 @@ async function studioDownloadZip() {
 
         const zip = new JSZip();
 
-        // 1. Add Script File
+        // 1. Add Script text file
         if (studioState.scriptText) {
             zip.file("script.txt", studioState.scriptText);
         }
+
+        // Build projectData for script.json (Video Automation Studio format)
+        const topicInput = document.getElementById('studioTopicInput');
+        const projectTitle = topicInput?.value?.trim()?.substring(0, 80) || 'AI Studio Project';
+        const projectData = {
+            projectInfo: { title: projectTitle },
+            scenes: studioState.parsedChunks.map((chunk, i) => ({
+                imageFile: null,
+                audioFile: null,
+                text: chunk.text || '',
+                duration: 5,
+                onScreenText: {
+                    text: chunk.onScreenText || chunk.cue || '',
+                    x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false
+                }
+            }))
+        };
 
         // Helper function to fetch image as blob
         const fetchImageAsBlob = async (url) => {
@@ -4946,18 +4984,22 @@ async function studioDownloadZip() {
             return await response.blob();
         };
 
-        let imagePromises = [];
+        let filePromises = [];
 
         // 2. Add Scene Images
         for (const [indexStr, imageData] of Object.entries(studioState.generatedImages)) {
             if (imageData && imageData.url) {
                 const index = parseInt(indexStr);
                 const chunk = studioState.parsedChunks[index] || { label: `Scene_${index}` };
-                // Make a safe filename
                 const safeName = chunk.label.replace(/[^a-z0-9]/gi, '_').toLowerCase();
                 const filename = `image_${index.toString().padStart(2, '0')}_${safeName}.png`;
 
-                imagePromises.push(
+                // Assign filename to projectData scene
+                if (projectData.scenes[index]) {
+                    projectData.scenes[index].imageFile = filename;
+                }
+
+                filePromises.push(
                     fetchImageAsBlob(imageData.url).then(blob => {
                         zip.file(filename, blob);
                     }).catch(err => {
@@ -4974,7 +5016,7 @@ async function studioDownloadZip() {
                 const label = extra.label ? extra.label.replace(/[^a-z0-9]/gi, '_').toLowerCase() : `extra_${idx}`;
                 const filename = `image_extra_${idx.toString().padStart(2, '0')}_${label}.png`;
 
-                imagePromises.push(
+                filePromises.push(
                     fetchImageAsBlob(extra.url).then(blob => {
                         zip.file(filename, blob);
                     }).catch(err => {
@@ -4985,10 +5027,42 @@ async function studioDownloadZip() {
             }
         });
 
-        // Wait for all image fetches to complete
-        if (imagePromises.length > 0) {
-            await Promise.all(imagePromises);
+        // 4. Add Audio Files
+        const voiceCards = document.querySelectorAll('#studioVoiceChunks .voice-chunk-card');
+        voiceCards.forEach((card, idx) => {
+            const audioUrl = card.dataset.audioUrl;
+            if (audioUrl) {
+                const title = card.querySelector('.voice-chunk-title')?.textContent || `chunk_${idx}`;
+                const safeName = title.replace(/[^a-z0-9ก-๛]/gi, '_');
+
+                filePromises.push(
+                    fetch(audioUrl).then(async resp => {
+                        const blob = await resp.blob();
+                        let ext = 'mp3';
+                        if (blob.type.includes('wav') || blob.type.includes('L16') || blob.type.includes('pcm')) ext = 'wav';
+                        else if (blob.type.includes('mp4') || blob.type.includes('aac')) ext = 'mp4';
+                        const filename = `audio_${idx.toString().padStart(2, '0')}_${safeName}.${ext}`;
+                        zip.file(filename, blob);
+
+                        // Assign audio filename to projectData scene
+                        if (projectData.scenes[idx]) {
+                            projectData.scenes[idx].audioFile = filename;
+                        }
+                    }).catch(err => {
+                        console.error(`Failed to add audio ${idx} to zip:`, err);
+                        showToast(`⚠️ ไม่สามารถโหลดเสียงท่อน ${idx + 1} ได้`, "error");
+                    })
+                );
+            }
+        });
+
+        // Wait for all file fetches to complete
+        if (filePromises.length > 0) {
+            await Promise.all(filePromises);
         }
+
+        // 5. Add script.json with all filenames resolved
+        zip.file("script.json", JSON.stringify(projectData, null, 2));
 
         // Generate and Download ZIP
         downloadBtn.innerHTML = '<i class="fa-solid fa-file-zipper"></i> กำลังสร้าง ZIP (Generating)...';

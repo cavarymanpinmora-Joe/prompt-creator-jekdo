@@ -1,5 +1,5 @@
 const fs = require('fs');
-const FormData = require('form-data');
+const LegacyFormData = require('form-data'); // kept for backward compat, not used by transcribeAudio
 
 class APIClient {
     constructor() {
@@ -18,19 +18,28 @@ class APIClient {
     async transcribeAudio(audioFilePath) {
         if (!this.groqKey) throw new Error('Groq API Key is missing.');
 
-        const form = new FormData();
-        form.append('file', fs.createReadStream(audioFilePath));
-        form.append('model', 'whisper-large-v3');
-        form.append('response_format', 'verbose_json'); // Gets segments/timestamps
+        const path = require('path');
 
-        // Use native fetch (Node 18+) or handle appropriately if older
-        const fetch = global.fetch || require('node-fetch');
+        // Read audio file as buffer (avoids stream compatibility issues)
+        const fileBuffer = fs.readFileSync(audioFilePath);
+        const fileName = path.basename(audioFilePath);
+
+        // Determine MIME type from extension
+        const ext = path.extname(audioFilePath).toLowerCase();
+        const mimeMap = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.mp4': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac' };
+        const mimeType = mimeMap[ext] || 'audio/mpeg';
+
+        // Use native FormData and Blob (Node 18+)
+        const form = new FormData();
+        const blob = new Blob([fileBuffer], { type: mimeType });
+        form.append('file', blob, fileName);
+        form.append('model', 'whisper-large-v3');
+        form.append('response_format', 'verbose_json');
 
         const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${this.groqKey}`,
-                ...form.getHeaders()
+                'Authorization': `Bearer ${this.groqKey}`
             },
             body: form
         });

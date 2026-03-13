@@ -146,7 +146,7 @@ ipcMain.handle('runTranscription', async (event, payload) => {
 // Export DNA Template
 ipcMain.handle('exportDnaTemplate', async (event, scriptData) => {
     try {
-        const safeTitle = (scriptData.projectInfo?.title || 'DNA_Template').replace(/\s+/g, '_');
+        const safeTitle = (scriptData.projectInfo?.title || 'DNA_Template').replace(/[\\/:*?"<>|']/g, '').replace(/\s+/g, '_').substring(0, 80) || 'DNA_Template';
 
         const { canceled, filePath } = await dialog.showSaveDialog({
             title: 'Export DNA Template',
@@ -173,7 +173,8 @@ ipcMain.handle('generateVideo', async (event, projectData) => {
         const { script, extractPath, config } = projectData;
 
         // Open Save Dialog instead of forcing Desktop path
-        const safeTitle = (script.projectInfo?.title || 'Video').replace(/\\s+/g, '_');
+        // Remove Windows-invalid chars: \ / : * ? " < > | ' and replace whitespace
+        const safeTitle = (script.projectInfo?.title || 'Video').replace(/[\\/:*?"<>|']/g, '').replace(/\s+/g, '_').substring(0, 80) || 'Video';
 
         const { canceled, filePath } = await dialog.showSaveDialog({
             title: 'Save Rendered Video',
