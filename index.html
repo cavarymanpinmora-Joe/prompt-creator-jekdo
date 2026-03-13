@@ -22,6 +22,7 @@
         }
       }
     </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 
 <body>
@@ -1046,7 +1047,7 @@
                             </div>
                             <button id="studioDownloadZipBtn" class="btn-generate"
                                 style="background: linear-gradient(135deg, #10b981, #059669); max-width: 400px; margin: 0 auto;"
-                                disabled>
+                                onclick="studioDownloadZip()" disabled>
                                 <i class="fa-solid fa-download"></i> Download All Assets (.zip)
                             </button>
                         </div>

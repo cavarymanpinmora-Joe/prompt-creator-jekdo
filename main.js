@@ -4919,6 +4919,108 @@ function renderExportSummary() {
     }
 }
 
+// --- JSZip Download Implementation ---
+async function studioDownloadZip() {
+    const downloadBtn = document.getElementById('studioDownloadZipBtn');
+    const originalText = downloadBtn.innerHTML;
+
+    if (Object.keys(studioState.generatedImages).length === 0 && studioState.extraImages.length === 0 && !studioState.scriptText) {
+        return showToast("⚠️ ไม่มีไฟล์ให้ดาวน์โหลด", "error");
+    }
+
+    try {
+        downloadBtn.disabled = true;
+        downloadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังเตรียมไฟล์ ZIP...';
+
+        const zip = new JSZip();
+
+        // 1. Add Script File
+        if (studioState.scriptText) {
+            zip.file("script.txt", studioState.scriptText);
+        }
+
+        // Helper function to fetch image as blob
+        const fetchImageAsBlob = async (url) => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`Failed to fetch ${url}`);
+            return await response.blob();
+        };
+
+        let imagePromises = [];
+
+        // 2. Add Scene Images
+        for (const [indexStr, imageData] of Object.entries(studioState.generatedImages)) {
+            if (imageData && imageData.url) {
+                const index = parseInt(indexStr);
+                const chunk = studioState.parsedChunks[index] || { label: `Scene_${index}` };
+                // Make a safe filename
+                const safeName = chunk.label.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+                const filename = `image_${index.toString().padStart(2, '0')}_${safeName}.png`;
+
+                imagePromises.push(
+                    fetchImageAsBlob(imageData.url).then(blob => {
+                        zip.file(filename, blob);
+                    }).catch(err => {
+                        console.error(`Failed to add ${filename} to zip:`, err);
+                        showToast(`⚠️ ไม่สามารถโหลดภาพ ${filename} ได้`, "error");
+                    })
+                );
+            }
+        }
+
+        // 3. Add Extra Images
+        studioState.extraImages.forEach((extra, idx) => {
+            if (extra && extra.url) {
+                const label = extra.label ? extra.label.replace(/[^a-z0-9]/gi, '_').toLowerCase() : `extra_${idx}`;
+                const filename = `image_extra_${idx.toString().padStart(2, '0')}_${label}.png`;
+
+                imagePromises.push(
+                    fetchImageAsBlob(extra.url).then(blob => {
+                        zip.file(filename, blob);
+                    }).catch(err => {
+                        console.error(`Failed to add ${filename} to zip:`, err);
+                        showToast(`⚠️ ไม่สามารถโหลดภาพ ${filename} ได้`, "error");
+                    })
+                );
+            }
+        });
+
+        // Wait for all image fetches to complete
+        if (imagePromises.length > 0) {
+            await Promise.all(imagePromises);
+        }
+
+        // Generate and Download ZIP
+        downloadBtn.innerHTML = '<i class="fa-solid fa-file-zipper"></i> กำลังสร้าง ZIP (Generating)...';
+        const content = await zip.generateAsync({ type: "blob" });
+
+        // Use standard browser download
+        const url = URL.createObjectURL(content);
+        const a = document.createElement("a");
+        a.href = url;
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
+        a.download = `Project_Assets_${timestamp}.zip`;
+        document.body.appendChild(a);
+        a.click();
+
+        // Cleanup
+        setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }, 100);
+
+        showToast("✅ ดาวน์โหลดไฟล์สำเร็จ!", "success");
+
+    } catch (error) {
+        console.error("ZIP Generation Error:", error);
+        showToast("❌ เกิดข้อผิดพลาดในการสร้างไฟล์ ZIP", "error");
+    } finally {
+        downloadBtn.disabled = false;
+        downloadBtn.innerHTML = originalText;
+    }
+}
+
+
 // --- Studio Utility Functions ---
 function studioSyncScriptEdits() {
     const text = document.getElementById('studioScriptText')?.value;
