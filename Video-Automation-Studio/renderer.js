@@ -154,13 +154,13 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('action-prompt').classList.add('hidden');
         document.getElementById('global-assets-panel').classList.add('hidden');
         document.getElementById('render-config-panel').classList.add('hidden');
-        
+
         // Reset Director Mode Editor view and return to Process Pipeline
         document.getElementById('director-editor').classList.add('hidden');
         document.getElementById('director-empty-state').classList.remove('hidden');
         document.getElementById('director-editor').innerHTML = ''; // Clear scenes
         document.getElementById('btn-save-director').disabled = true;
-        
+
         // Switch back to "view-process" tab if currently in Director Mode
         document.querySelectorAll('.nav-links li').forEach(li => li.classList.remove('active'));
         document.querySelector('.nav-links li[data-target="view-process"]').classList.add('active');
@@ -263,7 +263,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         bgmIntroDelay: parseInt(document.getElementById('bgm-intro-delay').value) || 0,
                         bgmOutroDelay: parseInt(document.getElementById('bgm-outro-delay').value) || 0,
                         bgmDuckingVolume: parseInt(document.getElementById('bgm-ducking-volume').value) / 100,
-                        overlayOpacity: parseInt(document.getElementById('overlay-opacity').value) / 100
+                        overlayOpacity: parseInt(document.getElementById('overlay-opacity').value) / 100,
+                        enableSubs: document.getElementById('toggle-subs').checked
                     }
 
                     const res = await window.electronAPI.generateVideo({
@@ -385,21 +386,49 @@ document.addEventListener('DOMContentLoaded', () => {
             const sceneCard = document.createElement('div');
             sceneCard.className = 'scene-card';
 
-            // Convert local file path to URL for img tag display
-            // In Electron, we might need a custom protocol or file:// for absolute paths
-            // Wait, we can use file:// + absolute path (extractPath + filename)
             const absoluteImgPath = window.electronAPI ?
                 `file:///${extractPath}/${scene.imageFile}`.replace(/\\/g, '/') :
-                ''; // Fallback if no window.electronAPI
+                '';
 
             const hasAudio = !!scene.audioFile;
 
+            // Initialize onScreenText if not present
+            if (!scene.onScreenText) {
+                scene.onScreenText = { text: '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit' };
+            }
+            const ost = scene.onScreenText;
+
             sceneCard.innerHTML = `
-                <img src="${absoluteImgPath}" alt="Scene ${index + 1}" class="scene-thumbnail" onerror="this.src=''; this.style.backgroundColor='#333';">
+                <div class="scene-preview-wrapper" data-index="${index}">
+                    <img src="${absoluteImgPath}" alt="Scene ${index + 1}" class="scene-thumbnail" onerror="this.src=''; this.style.backgroundColor='#333';">
+                    <div class="ost-draggable" data-index="${index}"
+                         style="left:${ost.x}%; top:${ost.y}%; font-family:'${ost.fontFamily}',sans-serif;">
+                        ${ost.text || 'On-Screen Title'}
+                    </div>
+                </div>
                 <div class="scene-details">
                     <div class="scene-header">
                         <span>Scene ${index + 1}</span>
                     </div>
+                    <div class="ost-controls">
+                        <label>📌 On-Screen Title</label>
+                        <input type="text" class="ost-text-input form-control" data-index="${index}" 
+                               placeholder="ข้อความหัวข้อ (เช่น ยินดีต้อนรับ)" value="${ost.text || ''}">
+                        <div class="ost-options">
+                            <select class="ost-font-select form-select" data-index="${index}">
+                                <option value="Kanit" ${ost.fontFamily === 'Kanit' ? 'selected' : ''}>Kanit</option>
+                                <option value="Sarabun" ${ost.fontFamily === 'Sarabun' ? 'selected' : ''}>Sarabun</option>
+                                <option value="Prompt" ${ost.fontFamily === 'Prompt' ? 'selected' : ''}>Prompt</option>
+                                <option value="Inter" ${ost.fontFamily === 'Inter' ? 'selected' : ''}>Inter</option>
+                            </select>
+                            <label class="ost-size-label">
+                                Size: <input type="range" class="ost-size-slider" data-index="${index}" 
+                                       min="24" max="96" value="${ost.fontSize}">
+                                <span class="ost-size-value">${ost.fontSize}px</span>
+                            </label>
+                        </div>
+                    </div>
+                    <label>📝 Subtitle / Narration</label>
                     <textarea class="scene-text-input" data-index="${index}">${scene.text || ''}</textarea>
                     <div class="scene-meta">
                         <span>Duration: <input type="number" class="duration-input" data-index="${index}" value="${scene.duration || 5}" step="0.5" min="0.5"> s</span>
@@ -410,20 +439,140 @@ document.addEventListener('DOMContentLoaded', () => {
             editorContainer.appendChild(sceneCard);
         });
 
-        // Add event listeners for direct edits
-        const textInputs = editorContainer.querySelectorAll('.scene-text-input');
-        textInputs.forEach(input => {
+        // --- Helper: Calculate preview scale ---
+        // The video is rendered at a specific resolution (e.g. 1920x1080).
+        // The preview thumbnail is much smaller. We need to scale the font size
+        // so that the text LOOKS the same proportion in both.
+        function getPreviewScale(wrapper) {
+            const orientation = document.getElementById('video-orientation')?.value || 'horizontal';
+            const resHeight = parseInt(document.getElementById('resolution-select')?.value) || 1080;
+            const isHorizontal = orientation === 'horizontal';
+            const videoWidth = isHorizontal
+                ? Math.round((resHeight * 16) / 9)
+                : Math.round((resHeight * 9) / 16);
+            const thumbWidth = wrapper.offsetWidth || 700;
+            return thumbWidth / videoWidth;
+        }
+
+        // Apply correct scale to all existing previews after images load
+        function updatePreviewScale(idx) {
+            const wrapper = editorContainer.querySelector(`.scene-preview-wrapper[data-index="${idx}"]`);
+            if (!wrapper) return;
+            const scale = getPreviewScale(wrapper);
+            const scene = window.currentProject.script.scenes[idx];
+            const preview = wrapper.querySelector('.ost-draggable');
+            if (preview && scene.onScreenText) {
+                preview.style.fontSize = Math.max(8, Math.round(scene.onScreenText.fontSize * scale)) + 'px';
+            }
+        }
+
+        // Trigger scale update after each thumbnail image loads
+        editorContainer.querySelectorAll('.scene-thumbnail').forEach(img => {
+            const wrapper = img.closest('.scene-preview-wrapper');
+            const idx = parseInt(wrapper.dataset.index);
+            if (img.complete) {
+                updatePreviewScale(idx);
+            } else {
+                img.addEventListener('load', () => updatePreviewScale(idx));
+            }
+        });
+
+        // --- Event Listeners ---
+
+        // Subtitle text edits
+        editorContainer.querySelectorAll('.scene-text-input').forEach(input => {
             input.addEventListener('input', (e) => {
                 const idx = parseInt(e.target.dataset.index);
                 window.currentProject.script.scenes[idx].text = e.target.value;
             });
         });
 
-        const durationInputs = editorContainer.querySelectorAll('.duration-input');
-        durationInputs.forEach(input => {
+        // Duration edits
+        editorContainer.querySelectorAll('.duration-input').forEach(input => {
             input.addEventListener('input', (e) => {
                 const idx = parseInt(e.target.dataset.index);
                 window.currentProject.script.scenes[idx].duration = parseFloat(e.target.value) || 5;
+            });
+        });
+
+        // On-Screen Title text edits
+        editorContainer.querySelectorAll('.ost-text-input').forEach(input => {
+            input.addEventListener('input', (e) => {
+                const idx = parseInt(e.target.dataset.index);
+                const scene = window.currentProject.script.scenes[idx];
+                scene.onScreenText.text = e.target.value;
+                const preview = editorContainer.querySelector(`.ost-draggable[data-index="${idx}"]`);
+                if (preview) preview.textContent = e.target.value || 'On-Screen Title';
+            });
+        });
+
+        // Font selection
+        editorContainer.querySelectorAll('.ost-font-select').forEach(select => {
+            select.addEventListener('change', (e) => {
+                const idx = parseInt(e.target.dataset.index);
+                const scene = window.currentProject.script.scenes[idx];
+                scene.onScreenText.fontFamily = e.target.value;
+                const preview = editorContainer.querySelector(`.ost-draggable[data-index="${idx}"]`);
+                if (preview) preview.style.fontFamily = `'${e.target.value}', sans-serif`;
+            });
+        });
+
+        // Font size slider — uses dynamic scale
+        editorContainer.querySelectorAll('.ost-size-slider').forEach(slider => {
+            slider.addEventListener('input', (e) => {
+                const idx = parseInt(e.target.dataset.index);
+                const size = parseInt(e.target.value);
+                const scene = window.currentProject.script.scenes[idx];
+                scene.onScreenText.fontSize = size;
+                e.target.parentElement.querySelector('.ost-size-value').textContent = size + 'px';
+                updatePreviewScale(idx);
+            });
+        });
+
+        // --- Drag-to-Position Logic ---
+        editorContainer.querySelectorAll('.ost-draggable').forEach(draggable => {
+            let isDragging = false;
+            let offsetX, offsetY;
+
+            draggable.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                const rect = draggable.getBoundingClientRect();
+                offsetX = e.clientX - rect.left;
+                offsetY = e.clientY - rect.top;
+                draggable.style.cursor = 'grabbing';
+                e.preventDefault();
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const wrapper = draggable.closest('.scene-preview-wrapper');
+                const wrapperRect = wrapper.getBoundingClientRect();
+
+                let newX = e.clientX - wrapperRect.left - offsetX;
+                let newY = e.clientY - wrapperRect.top - offsetY;
+
+                // Clamp within wrapper bounds
+                newX = Math.max(0, Math.min(newX, wrapperRect.width - draggable.offsetWidth));
+                newY = Math.max(0, Math.min(newY, wrapperRect.height - draggable.offsetHeight));
+
+                // Convert to percentage
+                const pctX = (newX / wrapperRect.width) * 100;
+                const pctY = (newY / wrapperRect.height) * 100;
+
+                draggable.style.left = pctX + '%';
+                draggable.style.top = pctY + '%';
+
+                // Save to scene data
+                const idx = parseInt(draggable.dataset.index);
+                window.currentProject.script.scenes[idx].onScreenText.x = parseFloat(pctX.toFixed(1));
+                window.currentProject.script.scenes[idx].onScreenText.y = parseFloat(pctY.toFixed(1));
+            });
+
+            document.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    draggable.style.cursor = 'grab';
+                }
             });
         });
     }

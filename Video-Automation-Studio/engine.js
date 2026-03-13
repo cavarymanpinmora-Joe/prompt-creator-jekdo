@@ -10,10 +10,83 @@ class VideoEngine {
     constructor(workDir) {
         this.workDir = workDir;
         this.script = null;
+        this.currentProcess = null; // Track FFmpeg process for cleanup
     }
 
     loadScript(scriptData) {
         this.script = scriptData;
+    }
+
+    /**
+     * Generate an .ass subtitle file from the script scenes.
+     * Supports dual-layer: Title (on-screen text) + Default (narration subtitle)
+     */
+    generateAssFile(outputPath, renderConfig) {
+        // Get video resolution for positioning calculations
+        const isHorizontal = renderConfig.orientation === 'horizontal';
+        const resHeight = renderConfig.resolutionHeight || 1080;
+        const resWidth = isHorizontal
+            ? Math.round((resHeight * 16) / 9)
+            : Math.round((resHeight * 9) / 16);
+
+        let assContent = `[Script Info]
+Title: Video Automation Studio Subtitles
+ScriptType: v4.00+
+PlayResX: ${resWidth}
+PlayResY: ${resHeight}
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Inter,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,2,20,20,40,1
+Style: Title,Kanit,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,7,20,20,30,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`;
+
+        let currentTime = 0;
+        this.script.scenes.forEach((scene, index) => {
+            let duration = scene.duration || 5;
+
+            // Apply padding logic to match render timeline
+            if (index === 0 && renderConfig.bgmIntroDelay) {
+                currentTime += renderConfig.bgmIntroDelay;
+            }
+
+            const startStr = this.formatAssTime(currentTime);
+            const endStr = this.formatAssTime(currentTime + duration);
+
+            // Layer 1: On-Screen Title (if present and has text)
+            if (scene.onScreenText && scene.onScreenText.text) {
+                const ost = scene.onScreenText;
+                const posX = Math.round((ost.x / 100) * resWidth);
+                const posY = Math.round((ost.y / 100) * resHeight);
+                const fontSize = ost.fontSize || 48;
+                const fontFamily = ost.fontFamily || 'Kanit';
+                const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
+                assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}}${cleanTitle}\n`;
+            }
+
+            // Layer 0: Narration Subtitle (bottom-center, default style)
+            if (scene.text) {
+                const cleanText = scene.text.replace(/\r?\n/g, '\\N');
+                assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
+            }
+
+            currentTime += duration;
+        });
+
+        fs.writeFileSync(outputPath, assContent, 'utf8');
+        return outputPath;
+    }
+
+    formatAssTime(seconds) {
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = Math.floor(seconds % 60);
+        const cs = Math.floor((seconds % 1) * 100);
+        return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}.${cs.toString().padStart(2, '0')}`;
     }
 
     /**
@@ -38,7 +111,8 @@ class VideoEngine {
                 customOverlayPath: config.customOverlayPath || null,
                 bgmIntroDelay: config.bgmIntroDelay || 0,
                 bgmOutroDelay: config.bgmOutroDelay || 0,
-                bgmDuckingVolume: config.bgmDuckingVolume !== undefined ? config.bgmDuckingVolume : 0.15
+                bgmDuckingVolume: config.bgmDuckingVolume !== undefined ? config.bgmDuckingVolume : 0.15,
+                enableSubs: config.enableSubs !== undefined ? config.enableSubs : true
             };
 
             // Calculate width based on orientation aspect ratio
@@ -140,6 +214,23 @@ class VideoEngine {
                 complexFilters.push(`[baseVideo][fadedOverlay]overlay=shortest=1[finalVideo]`);
 
                 finalVideoMap = '[finalVideo]';
+            }
+
+            // 1.6 Add Subtitles if requested
+            if (renderConfig.enableSubs) {
+                const tempAssPath = path.join(this.workDir, 'temp_subs.ass');
+                try {
+                    this.generateAssFile(tempAssPath, renderConfig);
+
+                    // Add subtitles filter to the current final video stream
+                    // Note: On Windows, FFmpeg subtitles filter needs escaped paths with backslashes
+                    // e.g. subtitles='C\\:\\path\\to\\subs.ass'
+                    const escapedPath = tempAssPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                    complexFilters.push(`${finalVideoMap}subtitles='${escapedPath}'[videoWithSubs]`);
+                    finalVideoMap = '[videoWithSubs]';
+                } catch (err) {
+                    console.error("Subtitle generation failed:", err);
+                }
             }
 
             // 2. Add Audio
@@ -278,13 +369,33 @@ class VideoEngine {
                 .on('error', (err, stdout, stderr) => {
                     console.error('FFmpeg Error:', err.message);
                     console.error('FFmpeg Stderr:', stderr);
+                    this.currentProcess = null;
                     reject(err);
                 })
                 .on('end', () => {
+                    this.currentProcess = null;
                     resolve(outputPath);
                 })
                 .save(outputPath);
+
+            // Store process reference for cleanup
+            this.currentProcess = command;
         });
+    }
+
+    /**
+     * Kill the current FFmpeg process if running.
+     */
+    kill() {
+        if (this.currentProcess) {
+            try {
+                this.currentProcess.kill('SIGKILL');
+                console.log('FFmpeg process killed.');
+            } catch (e) {
+                console.error('Error killing FFmpeg:', e.message);
+            }
+            this.currentProcess = null;
+        }
     }
 }
 

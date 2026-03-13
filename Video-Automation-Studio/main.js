@@ -3,9 +3,13 @@ const path = require('node:path');
 
 const fs = require('fs');
 const os = require('os');
+const { exec } = require('child_process');
 const AdmZip = require('adm-zip');
 const api = require('./api');
 const VideoEngine = require('./engine');
+
+// Track active engine for cleanup
+let activeEngine = null;
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 // if (require('electron-squirrel-startup')) {
@@ -49,6 +53,17 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
         app.quit();
+    }
+});
+
+// Cleanup FFmpeg processes before quitting
+app.on('before-quit', () => {
+    if (activeEngine) {
+        activeEngine.kill();
+    }
+    // Safety net: force kill any lingering ffmpeg.exe on Windows
+    if (process.platform === 'win32') {
+        exec('taskkill /F /IM ffmpeg.exe', () => { });
     }
 });
 
@@ -134,12 +149,15 @@ ipcMain.handle('generateVideo', async (event, projectData) => {
 
         const engine = new VideoEngine(extractPath);
         engine.loadScript(script);
+        activeEngine = engine; // Track for cleanup
 
         // Run the engine with config from UI
         await engine.render(outputPath, (progress) => {
             // Send progress back to frontend
             event.sender.send('render-progress', progress);
         }, config || {});
+
+        activeEngine = null; // Clear after completion
 
         return { success: true, outputPath };
     } catch (error) {

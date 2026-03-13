@@ -6,8 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Video Automation Studio</title>
     <!-- Use a modern font -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;700&family=Kanit:wght@400;700&family=Prompt:wght@400;700&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="ost-styles.css">
 </head>
 
 <body>
@@ -34,7 +37,8 @@
                     <div class="drop-zone" id="zip-drop-zone">
                         <div class="drop-content">
                             <!-- Show this initially -->
-                            <div id="upload-prompt" style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+                            <div id="upload-prompt"
+                                style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
                                 <svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -46,8 +50,11 @@
                                 <button class="btn btn-primary" id="btn-browse-zip">Browse Files</button>
                             </div>
                             <!-- Show this after ZIP is loaded -->
-                            <div id="action-prompt" class="hidden" style="display: flex; flex-direction: column; align-items: center; gap: 15px; width: 100%;">
-                                <p id="loaded-zip-name" style="color: var(--accent-color); font-weight: 500; margin-bottom: 5px; word-break: break-all;"></p>
+                            <div id="action-prompt" class="hidden"
+                                style="display: flex; flex-direction: column; align-items: center; gap: 15px; width: 100%;">
+                                <p id="loaded-zip-name"
+                                    style="color: var(--accent-color); font-weight: 500; margin-bottom: 5px; word-break: break-all;">
+                                </p>
                                 <!-- The Start Render and Clear buttons will go here via JS -->
                             </div>
                         </div>
@@ -97,6 +104,12 @@
                             <label for="toggle-bgm">
                                 <input type="checkbox" id="toggle-bgm" checked>
                                 Enable Background Music & Video Overlay
+                            </label>
+                        </div>
+                        <div class="form-group config-toggle">
+                            <label for="toggle-subs">
+                                <input type="checkbox" id="toggle-subs" checked>
+                                Enable Subtitles (Captions from Script)
                             </label>
                         </div>
                     </div>
@@ -166,12 +179,12 @@
                         <button class="btn btn-primary" id="btn-save-director" disabled>Save & Go to Render</button>
                     </div>
                 </header>
-                
+
                 <div class="director-container">
                     <div id="director-empty-state" class="director-placeholder">
                         <p>Waiting for data. Drop a ZIP file in the Process Pipeline first.</p>
                     </div>
-                    
+
                     <div id="director-editor" class="director-editor hidden">
                         <!-- Scene cards will be injected here via JS -->
                     </div>
