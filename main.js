@@ -5019,7 +5019,7 @@ async function studioDownloadZip() {
         downloadBtn.innerHTML = originalText;
     }
 }
-
+window.studioDownloadZip = studioDownloadZip;
 
 // --- Studio Utility Functions ---
 function studioSyncScriptEdits() {
@@ -5613,6 +5613,15 @@ window.studioRemoveExtraImage = studioRemoveExtraImage;
 window.studioGenerateExtraImage = studioGenerateExtraImage;
 window.studioCopyExtraPrompt = studioCopyExtraPrompt;
 window.studioUploadExtraImage = studioUploadExtraImage;
+
+// Voice / TTS
+window.studioOnTonePresetChange = studioOnTonePresetChange;
+window.studioSuggestTone = studioSuggestTone;
+window.studioApplyRecommendedVoice = studioApplyRecommendedVoice;
+window.studioGenerateChunkVoice = studioGenerateChunkVoice;
+window.studioPlayChunkVoice = studioPlayChunkVoice;
+window.studioDownloadChunkVoice = studioDownloadChunkVoice;
+window.studioGenerateAllVoices = studioGenerateAllVoices;
 
 // Initialize studio when DOM is ready
 initStudio();
