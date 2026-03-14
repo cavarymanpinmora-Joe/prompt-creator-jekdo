@@ -21,7 +21,7 @@ class VideoEngine {
      * Generate an .ass subtitle file from the script scenes.
      * Supports dual-layer: Title (on-screen text) + Default (narration subtitle)
      */
-    generateAssFile(outputPath, renderConfig) {
+    generateAssFile(outputPath, renderConfig, subtitles = null) {
         // Get video resolution for positioning calculations
         const isHorizontal = renderConfig.orientation === 'horizontal';
         const resHeight = renderConfig.resolutionHeight || 1080;
@@ -137,7 +137,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
      * @param {string} outputPath Where to save the final MP4.
      * @param {function} onProgress Callback for rendering progress.
      */
-    async render(outputPath, onProgressCallback, config = {}) {
+    async render(outputPath, onProgressCallback, config = {}, subtitles = null) {
         return new Promise((resolve, reject) => {
             if (!this.script) {
                 return reject(new Error('No script data loaded'));
@@ -177,17 +177,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             let originalVideoDuration = 0;
             let currentInputIndex = 0;
 
-            // 1. Process Scenes (Images)
-            this.script.scenes.forEach((scene, index) => {
-                const imgPath = path.join(this.workDir, scene.imageFile);
-                if (!fs.existsSync(imgPath)) {
-                    console.error(`Missing image: ${imgPath}`);
-                }
+            const fps = 30;
+            const bRollDuration = renderConfig.bRollDuration !== undefined ? parseInt(renderConfig.bRollDuration) : 30;
 
+            // 1. Calculate durations
+            this.script.scenes.forEach((scene, index) => {
                 let duration = scene.duration || 5;
                 originalVideoDuration += duration;
 
-                // --- Padding Logic ---
                 if (index === 0 && renderConfig.bgmIntroDelay) {
                     duration += renderConfig.bgmIntroDelay;
                 }
@@ -196,46 +193,99 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 }
 
                 totalDuration += duration;
-
-                // Input config for image
-                command.input(imgPath);
-
-                const fps = 30; // standard fps
-
-                let filterStr = `[${currentInputIndex}:v]`;
-
-                if (renderConfig.enableZoom) {
-                    // Zoompan takes a SINGLE image and creates d frames from it.
-                    // Do NOT use -loop 1 -t here, as that creates a video stream
-                    // and zoompan would process every frame, inflating the output.
-                    const zoomFactor = "min(zoom+0.0015,1.5)"; // Slowly zoom in
-                    const totalFrames = duration * fps;
-                    filterStr += `scale=8000:-1,zoompan=z='${zoomFactor}':d=${totalFrames}:s=${resStringFx}:fps=${fps}`;
-                } else {
-                    // Without zoompan, we need -loop to hold the image for the duration
-                    command.inputOptions([`-loop 1`, `-t ${duration}`]);
-                    filterStr += `scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,fps=${fps}`;
-                }
-
-                if (renderConfig.enableFade) {
-                    const fadeDurationSec = 0.5;
-                    const fadeOutStart = duration - fadeDurationSec;
-                    filterStr += `,fade=t=in:st=0:d=${fadeDurationSec},fade=t=out:st=${fadeOutStart}:d=${fadeDurationSec}`;
-                }
-
-                filterStr += `[v${index}]`;
-                complexFilters.push(filterStr);
-
-                currentInputIndex++;
             });
 
-            // Concat video streams
-            const videoStreamsNameList = this.script.scenes.map((_, i) => `[v${i}]`).join('');
-            complexFilters.push(`${videoStreamsNameList}concat=n=${this.script.scenes.length}:v=1:a=0[baseVideo]`);
+            // 2. Base DNA Image Stream
+            let dnaPath = path.join(this.workDir, 'cover_dna.png');
+            if (!fs.existsSync(dnaPath)) {
+                dnaPath = path.join(this.workDir, 'cover_dna.jpg');
+            }
+            if (!fs.existsSync(dnaPath)) {
+                // Fallback to first scene image if no cover_dna is found
+                if (this.script.scenes.length > 0 && this.script.scenes[0].imageFile) {
+                    dnaPath = path.join(this.workDir, this.script.scenes[0].imageFile);
+                }
+            }
 
+            if (fs.existsSync(dnaPath)) {
+                command.input(dnaPath);
+                command.inputOptions([`-loop 1`, `-t ${totalDuration}`]);
+            } else {
+                // Fallback to absolute black screen if literally no images exist
+                command.input('color=c=black:s=' + resStringFx + ':d=' + totalDuration).inputFormat('lavfi');
+            }
+
+            complexFilters.push(`[${currentInputIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,format=rgba,fps=${fps}[baseVideo]`);
             let finalVideoMap = '[baseVideo]';
+            currentInputIndex++;
 
-            // 1.5 Add Custom Video Overlay (e.g. Smoke/Dust)
+            // 2.5 Add Subtitles BEFORE B-Rolls (so B-Rolls cover them)
+            if (renderConfig.enableSubs) {
+                const tempAssPath = path.join(this.workDir, 'temp_subs.ass');
+                try {
+                    this.generateAssFile(tempAssPath, renderConfig, subtitles);
+                    const escapedPath = tempAssPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                    complexFilters.push(`${finalVideoMap}subtitles='${escapedPath}'[videoWithSubs]`);
+                    finalVideoMap = '[videoWithSubs]';
+                } catch (err) {
+                    console.error("Subtitle generation failed:", err);
+                }
+            }
+
+            // 3. Process Scenes (B-Roll Overlays)
+            let videoTime = 0;
+            this.script.scenes.forEach((scene, index) => {
+                let actualDuration = scene.duration || 5;
+                if (index === 0 && renderConfig.bgmIntroDelay) {
+                    actualDuration += renderConfig.bgmIntroDelay;
+                }
+                if (index === this.script.scenes.length - 1 && renderConfig.bgmOutroDelay) {
+                    actualDuration += renderConfig.bgmOutroDelay;
+                }
+
+                const imgPath = path.join(this.workDir, scene.imageFile);
+                if (fs.existsSync(imgPath)) {
+                    // Check if the image is the DNA cover - skip overlaying if it's the exact same file
+                    // But usually scene.imageFile will be the B-roll generated by AI.
+                    command.input(imgPath);
+
+                    const displayDuration = Math.min(actualDuration, bRollDuration);
+                    const fadeDurationSec = 0.5;
+
+                    let bRollFilter = `[${currentInputIndex}:v]`;
+
+                    if (renderConfig.enableZoom) {
+                        const zoomFactor = "min(zoom+0.0015,1.5)";
+                        const totalFrames = displayDuration * fps;
+                        bRollFilter += `scale=8000:-1,zoompan=z='${zoomFactor}':d=${totalFrames}:s=${resStringFx}:fps=${fps},format=rgba`;
+                    } else {
+                        command.inputOptions([`-loop 1`, `-t ${displayDuration}`]);
+                        bRollFilter += `scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,fps=${fps},format=rgba`;
+                    }
+
+                    if (renderConfig.enableFade) {
+                        const fadeOutStart = displayDuration - fadeDurationSec;
+                        bRollFilter += `,fade=t=in:st=0:d=${fadeDurationSec}:alpha=1,fade=t=out:st=${fadeOutStart}:d=${fadeDurationSec}:alpha=1`;
+                    } else {
+                        bRollFilter += `,colorchannelmixer=aa=1`;
+                    }
+
+                    bRollFilter += `[bRoll_${index}]`;
+                    complexFilters.push(bRollFilter);
+
+                    // Offset the PTS of the B-roll and overlay it
+                    // overlay=eval=init is much faster, but requires streams to properly start at 0
+                    complexFilters.push(`[bRoll_${index}]setpts=PTS+${videoTime}/TB[bRollPts_${index}]`);
+                    complexFilters.push(`${finalVideoMap}[bRollPts_${index}]overlay=shortest=0:eval=init:enable='between(t,${videoTime},${videoTime + displayDuration})'[vid_${index}]`);
+
+                    finalVideoMap = `[vid_${index}]`;
+                    currentInputIndex++;
+                }
+
+                videoTime += actualDuration;
+            });
+
+            // 3.5 Add Custom Video Overlay (e.g. Smoke/Dust)
             const overlayPath = renderConfig.customOverlayPath;
             if (overlayPath && fs.existsSync(overlayPath)) {
                 console.log("Overlay video exists, adding to ffmpeg inputs...");
@@ -243,37 +293,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 const overlayIndex = currentInputIndex;
                 currentInputIndex++;
 
-                // default to 50% opacity
                 const opacity = renderConfig.overlayOpacity !== undefined ? renderConfig.overlayOpacity : 0.5;
 
-                // 1. Scale overlay to match output resolution
-                // 2. Use 'colorkey' to key out the black background (0x000000) with a tolerance of 0.1 and blend of 0.2
-                // 3. Format to rgba to preserve the new alpha channel
                 complexFilters.push(`[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},colorkey=black:0.1:0.2,format=rgba[scaledOverlay]`);
-
-                // Composite the new alpha-overlay on top of the base video using the 'overlay' filter
-                // We also adjust the overlay opacity using the colorchannelmixer
                 complexFilters.push(`[scaledOverlay]colorchannelmixer=aa=${opacity}[fadedOverlay]`);
-                complexFilters.push(`[baseVideo][fadedOverlay]overlay=shortest=1[finalVideo]`);
+                complexFilters.push(`${finalVideoMap}[fadedOverlay]overlay=shortest=1[finalVideo]`);
 
                 finalVideoMap = '[finalVideo]';
-            }
-
-            // 1.6 Add Subtitles if requested
-            if (renderConfig.enableSubs) {
-                const tempAssPath = path.join(this.workDir, 'temp_subs.ass');
-                try {
-                    this.generateAssFile(tempAssPath, renderConfig);
-
-                    // Add subtitles filter to the current final video stream
-                    // Note: On Windows, FFmpeg subtitles filter needs escaped paths with backslashes
-                    // e.g. subtitles='C\\:\\path\\to\\subs.ass'
-                    const escapedPath = tempAssPath.replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}subtitles='${escapedPath}'[videoWithSubs]`);
-                    finalVideoMap = '[videoWithSubs]';
-                } catch (err) {
-                    console.error("Subtitle generation failed:", err);
-                }
             }
 
             // 2. Add Audio

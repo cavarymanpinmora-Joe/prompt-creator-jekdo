@@ -170,10 +170,10 @@ ipcMain.handle('exportDnaTemplate', async (event, scriptData) => {
 // Run Video Generation
 ipcMain.handle('generateVideo', async (event, projectData) => {
     try {
-        const { script, extractPath, config } = projectData;
+        const { script, extractPath, config, subtitles } = projectData;
 
         // Open Save Dialog instead of forcing Desktop path
-        // Remove Windows-invalid chars: \ / : * ? " < > | ' and replace whitespace
+        // Remove Windows-invalid chars: \\ / : * ? " < > | ' and replace whitespace
         const safeTitle = (script.projectInfo?.title || 'Video').replace(/[\\/:*?"<>|']/g, '').replace(/\s+/g, '_').substring(0, 80) || 'Video';
 
         const { canceled, filePath } = await dialog.showSaveDialog({
@@ -196,7 +196,7 @@ ipcMain.handle('generateVideo', async (event, projectData) => {
         await engine.render(filePath, (progress) => {
             // Send progress back to frontend
             event.sender.send('render-progress', progress);
-        }, config || {});
+        }, config || {}, subtitles || null);
 
         activeEngine = null; // Clear after completion
 

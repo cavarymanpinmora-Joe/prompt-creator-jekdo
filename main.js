@@ -4399,7 +4399,8 @@ let studioState = {
     disabledScenes: {},   // { sceneIndex: true } — toggled off scenes
     extraImages: [],       // Custom images outside the script
     extraSceneCounter: 0,  // Counter for custom scene IDs
-    generatedAudio: {}    // { chunkIndex: audioUrl }
+    generatedAudio: {},   // { chunkIndex: audioUrl }
+    dnaCoverImage: null    // { url, blob, filename } — DNA Cover base image for video
 };
 
 // --- Studio Initialization (called from init) ---
@@ -4931,10 +4932,15 @@ function renderExportSummary() {
         const audioStatus = audioReady > 0
             ? `${audioReady} / ${chunkCount} ท่อน (พร้อมส่งออก ✅)`
             : `${chunkCount} ท่อน (ยังไม่ได้สร้างเสียง)`;
+        const hasDna = !!(studioState.dnaCoverImage && studioState.dnaCoverImage.url);
+        const dnaStatus = hasDna
+            ? `${studioState.dnaCoverImage.filename} ✅`
+            : 'ยังไม่ได้อัพโหลด';
         list.innerHTML = `
             <div>📝 <strong>Script:</strong> ${hasScript ? 'script.txt (1 ไฟล์)' : 'ยังไม่มี'}</div>
             <div>🎵 <strong>Audio:</strong> ${audioStatus}</div>
             <div>🖼️ <strong>Images:</strong> ${imageCount} รูป</div>
+            <div>🧬 <strong>DNA Cover:</strong> ${dnaStatus}</div>
         `;
         if (downloadBtn) downloadBtn.disabled = false;
     }
@@ -5027,7 +5033,43 @@ async function studioDownloadZip() {
             }
         });
 
-        // 4. Add Audio Files
+        // 4. Add DNA Cover Image
+        if (studioState.dnaCoverImage && studioState.dnaCoverImage.url) {
+            const dnaFilename = studioState.dnaCoverImage.filename || 'cover_dna.png';
+            filePromises.push(
+                fetchImageAsBlob(studioState.dnaCoverImage.url).then(blob => {
+                    zip.file(dnaFilename, blob);
+                    projectData.dnaCover = dnaFilename;
+                    console.log(`[ZIP] Added DNA Cover: ${dnaFilename}`);
+                }).catch(err => {
+                    console.error('Failed to add DNA cover to zip:', err);
+                    showToast('⚠️ ไม่สามารถเพิ่มภาพปก DNA ลง ZIP ได้', 'error');
+                })
+            );
+        }
+
+        // Helper: get audio duration via Web Audio API
+        const getAudioDuration = (blob) => {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    audioContext.decodeAudioData(e.target.result).then(buffer => {
+                        const duration = Math.round(buffer.duration * 100) / 100;
+                        audioContext.close();
+                        resolve(duration);
+                    }).catch(err => {
+                        console.warn('Could not decode audio for duration:', err);
+                        audioContext.close();
+                        resolve(5); // fallback
+                    });
+                };
+                reader.onerror = () => resolve(5); // fallback
+                reader.readAsArrayBuffer(blob);
+            });
+        };
+
+        // 5. Add Audio Files + Calculate Real Duration
         const voiceCards = document.querySelectorAll('#studioVoiceChunks .voice-chunk-card');
         voiceCards.forEach((card, idx) => {
             const audioUrl = card.dataset.audioUrl;
@@ -5044,9 +5086,14 @@ async function studioDownloadZip() {
                         const filename = `audio_${idx.toString().padStart(2, '0')}_${safeName}.${ext}`;
                         zip.file(filename, blob);
 
-                        // Assign audio filename to projectData scene
+                        // Calculate real audio duration
+                        const realDuration = await getAudioDuration(blob);
+                        console.log(`[ZIP] Audio ${idx}: ${filename} → duration: ${realDuration}s`);
+
+                        // Assign audio filename + real duration to projectData scene
                         if (projectData.scenes[idx]) {
                             projectData.scenes[idx].audioFile = filename;
+                            projectData.scenes[idx].duration = realDuration;
                         }
                     }).catch(err => {
                         console.error(`Failed to add audio ${idx} to zip:`, err);
@@ -5061,7 +5108,7 @@ async function studioDownloadZip() {
             await Promise.all(filePromises);
         }
 
-        // 5. Add script.json with all filenames resolved
+        // 6. Add script.json with all filenames resolved
         zip.file("script.json", JSON.stringify(projectData, null, 2));
 
         // Generate and Download ZIP
@@ -5415,6 +5462,47 @@ async function studioGenerateAllSelected() {
     showToast(`✅ สร้างภาพเสร็จ! สำเร็จ ${successCount} / ล้มเหลว ${failCount}`, successCount > 0 ? 'success' : 'error');
 }
 
+// --- Upload DNA Cover Image ---
+function studioUploadDnaCover() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png, image/jpeg, image/jpg, image/webp';
+    input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const dataUrl = ev.target.result;
+            const ext = file.name.split('.').pop().toLowerCase();
+            const finalExt = (ext === 'jpg' || ext === 'jpeg') ? 'jpg' : 'png';
+            studioState.dnaCoverImage = { url: dataUrl, filename: `cover_dna.${finalExt}`, originalName: file.name };
+            // Update preview
+            const preview = document.getElementById('dnaCoverPreview');
+            const placeholder = document.getElementById('dnaCoverPlaceholder');
+            const removeBtn = document.getElementById('dnaCoverRemoveBtn');
+            if (preview) { preview.src = dataUrl; preview.style.display = 'block'; }
+            if (placeholder) placeholder.style.display = 'none';
+            if (removeBtn) removeBtn.style.display = 'inline-flex';
+            renderExportSummary();
+            showToast(`📤 อัพโหลดภาพปก DNA สำเร็จ (${file.name})`, 'success');
+        };
+        reader.readAsDataURL(file);
+    };
+    input.click();
+}
+
+function studioRemoveDnaCover() {
+    studioState.dnaCoverImage = null;
+    const preview = document.getElementById('dnaCoverPreview');
+    const placeholder = document.getElementById('dnaCoverPlaceholder');
+    const removeBtn = document.getElementById('dnaCoverRemoveBtn');
+    if (preview) { preview.src = ''; preview.style.display = 'none'; }
+    if (placeholder) placeholder.style.display = 'flex';
+    if (removeBtn) removeBtn.style.display = 'none';
+    renderExportSummary();
+    showToast('🗑️ ลบภาพปก DNA แล้ว', 'success');
+}
+
 // --- Upload Image for Scene ---
 function studioUploadSceneImage(index) {
     const input = document.createElement('input');
@@ -5681,6 +5769,8 @@ window.studioRegenerateSceneImage = studioRegenerateSceneImage;
 window.studioSelectIdea = studioSelectIdea;
 window.studioSyncScriptEdits = studioSyncScriptEdits;
 window.studioGenerateAllSelected = studioGenerateAllSelected;
+window.studioUploadDnaCover = studioUploadDnaCover;
+window.studioRemoveDnaCover = studioRemoveDnaCover;
 window.studioUploadSceneImage = studioUploadSceneImage;
 window.studioAddCustomImage = studioAddCustomImage;
 window.studioRemoveExtraImage = studioRemoveExtraImage;

@@ -278,7 +278,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         bgmOutroDelay: parseInt(document.getElementById('bgm-outro-delay').value) || 0,
                         bgmDuckingVolume: parseInt(document.getElementById('bgm-ducking-volume').value) / 100,
                         overlayOpacity: parseInt(document.getElementById('overlay-opacity').value) / 100,
-                        enableSubs: document.getElementById('toggle-subs').checked
+                        enableSubs: document.getElementById('toggle-subs').checked,
+                        bRollDuration: parseInt(document.getElementById('broll-duration').value) || 30
                     }
 
                     const res = await window.electronAPI.generateVideo({
