@@ -432,7 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const wrapper = el.closest('.scene-preview-wrapper');
                 if (wrapper) {
                     const thumbWidth = wrapper.offsetWidth || 700;
-                    const orientation = document.getElementById('render-orientation')?.value || 'horizontal';
+                    const orientation = document.getElementById('render-orientation')?.value || 'vertical';
                     const resHeight = parseInt(document.getElementById('render-resolution')?.value) || 1080;
                     const isHorizontal = orientation === 'horizontal';
                     const videoWidth = isHorizontal ? Math.round((resHeight * 16) / 9) : Math.round((resHeight * 9) / 16);
@@ -447,6 +447,20 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('.subtitle-preview').forEach(el => {
                 el.style.fontFamily = `'${e.target.value}', sans-serif`;
             });
+        });
+
+        // Aspect Ratio & Scale live refresh
+        document.getElementById('render-orientation').addEventListener('change', (e) => {
+            const currentOrientation = e.target.value || 'vertical';
+            const aspectRatio = currentOrientation === 'horizontal' ? '16/9' : '9/16';
+            document.querySelectorAll('.scene-preview-wrapper').forEach(w => {
+                w.style.aspectRatio = aspectRatio;
+            });
+            window.dispatchEvent(new Event('resize'));
+        });
+
+        document.getElementById('render-resolution').addEventListener('change', () => {
+            window.dispatchEvent(new Event('resize'));
         });
 
         window._globalAssetsHandlersAdded = true;
@@ -521,6 +535,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const ost = scene.onScreenText;
 
+            // Apply correct aspect ratio to wrapper based on render orientation
+            const currentOrientation = document.getElementById('render-orientation')?.value || 'vertical';
+            const aspectRatio = currentOrientation === 'horizontal' ? '16/9' : '9/16';
+
             sceneCard.innerHTML = `
                 <div class="scene-details">
                     <div class="scene-header">
@@ -549,7 +567,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     </div>
                 </div>
-                <div class="scene-preview-wrapper" data-index="${index}">
+                <div class="scene-preview-wrapper" data-index="${index}" style="aspect-ratio: ${aspectRatio};">
                     <img src="${dnaCoverPath}" alt="DNA Cover" class="scene-thumbnail" 
                          onerror="this.src='${dnaCoverFallback}'; this.onerror=function(){ this.src='${brollImgPath}'; this.onerror=function(){ this.src=''; this.style.backgroundColor='#333'; }; };">
                     <div class="ost-draggable" data-index="${index}"
@@ -576,8 +594,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // The preview thumbnail is much smaller. We need to scale the font size
         // so that the text LOOKS the same proportion in both.
         function getPreviewScale(wrapper) {
-            const orientation = document.getElementById('video-orientation')?.value || 'horizontal';
-            const resHeight = parseInt(document.getElementById('resolution-select')?.value) || 1080;
+            const orientation = document.getElementById('render-orientation')?.value || 'vertical';
+            const resHeight = parseInt(document.getElementById('render-resolution')?.value) || 1080;
             const isHorizontal = orientation === 'horizontal';
             const videoWidth = isHorizontal
                 ? Math.round((resHeight * 16) / 9)
