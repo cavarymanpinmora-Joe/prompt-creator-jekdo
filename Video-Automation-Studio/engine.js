@@ -255,7 +255,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 try {
                     this.generateAssFile(tempAssPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
                     const escapedPath = tempAssPath.replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}subtitles='${escapedPath}'[videoWithSubs]`);
+                    // Point FFmpeg to bundled fonts so Kanit/Inter/Prompt render correctly
+                    const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
+                    complexFilters.push(`${finalVideoMap}subtitles='${escapedPath}':fontsdir='${fontsDir}'[videoWithSubs]`);
                     finalVideoMap = '[videoWithSubs]';
                 } catch (err) {
                     console.error("Subtitle generation failed:", err);

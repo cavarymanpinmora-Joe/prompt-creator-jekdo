@@ -557,7 +557,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="ost-options">
                             <select class="ost-font-select form-select" data-index="${index}">
                                 <option value="Kanit" ${ost.fontFamily === 'Kanit' ? 'selected' : ''}>Kanit</option>
-                                <option value="Sarabun" ${ost.fontFamily === 'Sarabun' ? 'selected' : ''}>Sarabun</option>
                                 <option value="Prompt" ${ost.fontFamily === 'Prompt' ? 'selected' : ''}>Prompt</option>
                                 <option value="Inter" ${ost.fontFamily === 'Inter' ? 'selected' : ''}>Inter</option>
                             </select>
@@ -593,6 +592,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             `;
             editorContainer.appendChild(sceneCard);
+        });
+
+        // Apply selected subtitle font to all preview elements on initial load
+        const selectedSubFont = document.getElementById('subtitle-font-select')?.value || 'Inter';
+        editorContainer.querySelectorAll('.subtitle-preview').forEach(el => {
+            el.style.fontFamily = `'${selectedSubFont}', sans-serif`;
         });
 
         // --- Helper: Calculate preview scale ---
