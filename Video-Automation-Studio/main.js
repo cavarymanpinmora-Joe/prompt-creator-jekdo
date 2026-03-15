@@ -95,6 +95,17 @@ ipcMain.handle('dialog:openVideo', async () => {
     }
 });
 
+ipcMain.handle('dialog:selectFolder', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog({
+        title: 'Select Output Folder',
+        properties: ['openDirectory']
+    });
+    if (!canceled) {
+        return filePaths[0];
+    }
+    return null;
+});
+
 ipcMain.handle('processZip', async (event, filePath) => {
     try {
         const tempDir = path.join(os.tmpdir(), 'video-automation-' + Date.now());
@@ -170,22 +181,22 @@ ipcMain.handle('exportDnaTemplate', async (event, scriptData) => {
 // Run Video Generation
 ipcMain.handle('generateVideo', async (event, projectData) => {
     try {
-        const { script, extractPath, config, subtitles } = projectData;
+        const { script, extractPath, config, subtitles, outputPath: preSelectedPath } = projectData;
 
-        // Open Save Dialog instead of forcing Desktop path
-        // Remove Windows-invalid chars: \\ / : * ? " < > | ' and replace whitespace
-        const safeTitle = (script.projectInfo?.title || 'Video').replace(/[\\/:*?"<>|']/g, '').replace(/\s+/g, '_').substring(0, 80) || 'Video';
+        let filePath = preSelectedPath;
 
-        const { canceled, filePath } = await dialog.showSaveDialog({
-            title: 'Save Rendered Video',
-            defaultPath: safeTitle + '_output.mp4',
-            filters: [
-                { name: 'MP4 Video', extensions: ['mp4'] }
-            ]
-        });
-
-        if (canceled || !filePath) {
-            return { success: false, error: 'User canceled the save dialog.' };
+        // If no pre-selected path, fallback to save dialog
+        if (!filePath) {
+            const safeTitle = (script.projectInfo?.title || 'Video').replace(/[\\/:*?"<>|']/g, '').replace(/\s+/g, '_').substring(0, 80) || 'Video';
+            const result = await dialog.showSaveDialog({
+                title: 'Save Rendered Video',
+                defaultPath: safeTitle + '_output.mp4',
+                filters: [{ name: 'MP4 Video', extensions: ['mp4'] }]
+            });
+            if (result.canceled || !result.filePath) {
+                return { success: false, error: 'User canceled the save dialog.' };
+            }
+            filePath = result.filePath;
         }
 
         const engine = new VideoEngine(extractPath);

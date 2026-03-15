@@ -3751,6 +3751,12 @@ const AST_META_PROMPT_ENGINEER = `[Role: The System Factory]
 
 (เริ่มเนื้อหาบรรยายได้เลย โดยห้ามมีคำว่า "บทพูด:" นำหน้า)
 
+[B-Roll Format (Visual Cues)]
+เพื่อสร้างภาพประกอบ (B-Roll) ระหว่างการเล่าเรื่อง ให้วิเคราะห์หาคำสำคัญหรือจังหวะขยี้อารมณ์ในสคริปต์ แล้วใส่ Tag คำสั่งสร้างภาพไว้ "หน้าคำที่เป็นประเด็นหลัก" เสมอ ในรูปแบบ:
+[B-ROLL: (English Image Prompt, Cinematic Style)]
+ตัวอย่าง: ความสำเร็จไม่ได้เกิดจากโชคชะตา แต่มันคือ [B-ROLL: close-up macro shot of a ticking luxury mechanical watch, dark moody cinematic lighting, 8k] ระเบียบวินัยที่คุณทำซ้ำๆ ทุกวัน
+(กฎ: บังคับแทรก [B-ROLL: ...] อย่างน้อย 1-2 ครั้งในแต่ละข้อเนื้อหาหลัก เพื่อส่งสัญญาณให้ระบบรู้ว่าต้องขึ้นภาพกี่วินาที ห้ามใส่ถี่เกินไปเพราะ 70% ของเวลาต้องเป็นภาพปกหลัก)
+
 [Content Density Rule]
 อัตราส่วนเนื้อหาต่อเวลา:
 - 1 นาที = ประมาณ 140-160 คำ (ภาษาไทย) หรือประมาณ 500 ตัวอักษร
@@ -3774,6 +3780,7 @@ const AST_META_PROMPT_ENGINEER = `[Role: The System Factory]
 - เนื้อหาห้ามเป็นน้ำท่วมทุ่ง ห้ามใช้ภาษาบรรยายสวยหรูแต่กลวง ต้องเข้าประเด็นทันที
 - ถ้าผู้ใช้ระบุโครงสร้างการเล่ามาใน Role เดิม (เช่น ให้เล่าแบบ: กลไกจิตวิทยา -> ยกตัวอย่าง -> วิธีรับมือ) คุณต้องระบุคำสั่งให้ AI อิงโครงสร้างนั้นในแต่ละข้อเนื้อหาด้วย
 - ยิ่งกำหนดเวลาเยอะ ต้องยิ่ง Deep Dive ลงลึกถึงแก่น
+- นำเสนอการใช้ [B-ROLL: ...] แทรกในจุดที่ต้องการขยี้อารมณ์ของแต่ละข้ออย่างน้อย 1-2 ครั้ง
 - แต่ละข้อต้องมี Metaphor (คำเปรียบเปรย) และยกตัวอย่าง Case Study ขั้นต่ำ 1 เคสเสมอ
 - "Transition Bridge": ทุกข้อต้องมีประโยคเชื่อมไปยังข้อถัดไป ห้ามจบข้อแล้วขึ้นข้อใหม่แบบลอยๆ
 - "Micro-Hook ต้นข้อ": เปิดแต่ละข้อด้วยประโยคที่สร้างความอยากรู้ก่อน แล้วค่อยอธิบาย
@@ -4801,11 +4808,34 @@ function parseScriptChunks(text) {
         const textEnd = nextMarker ? nextMarker.startIndex : text.length;
         const chunkText = text.substring(textStart, textEnd).trim();
 
+        // Extract [B-ROLL: ...] tags
+        const bRollRegex = /\[B-ROLL:\s*(.+?)\]/gi;
+        const visualCues = [];
+        let cleanText = chunkText;
+        let bMatch;
+        let bRollMatchArray = [...chunkText.matchAll(bRollRegex)];
+
+        for (const match of bRollMatchArray) {
+            const fullTag = match[0];
+            const prompt = match[1].trim();
+            const tagEnd = match.index + fullTag.length;
+            const textAfter = chunkText.substring(tagEnd).replace(/^[\s.,!?;:"'\[\]()]+/, '');
+            const triggerText = textAfter.substring(0, 30).trim();
+
+            visualCues.push({
+                prompt: prompt,
+                triggerText: triggerText,
+                imageFile: null
+            });
+            cleanText = cleanText.replace(fullTag, '').trim();
+        }
+
         chunks.push({
             label: `${String(chunkIndex).padStart(2, '0')}_${currentMarker.markerText.substring(0, 20)}`,
             cue: currentMarker.markerText,
-            text: chunkText,
-            onScreenText: currentMarker.markerText
+            text: cleanText,
+            onScreenText: currentMarker.markerText,
+            visualCues: visualCues
         });
         chunkIndex++;
     }
@@ -4821,7 +4851,7 @@ function renderVoiceChunks() {
     container.innerHTML = studioState.parsedChunks.map((chunk, i) => {
         const audioUrl = studioState.generatedAudio[i];
         const isReady = !!audioUrl;
-        const genBtnHtml = isReady ? 
+        const genBtnHtml = isReady ?
             `<button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง" style="background: rgba(34,197,94,0.2); color: #4ade80;"><i class="fa-solid fa-rotate"></i> สร้างใหม่</button>` :
             `<button class="voice-chunk-gen-btn" onclick="studioGenerateChunkVoice(${i})" title="สร้างเสียง"><i class="fa-solid fa-volume-up"></i> สร้างเสียง</button>`;
 
@@ -4851,15 +4881,43 @@ function renderVoiceChunks() {
 }
 
 // --- Render Visual Scenes (Step 3) ---
+function renderImageSlot(slotKey, label, img, sceneIdx) {
+    return `
+    <div class="studio-scene-image-area" id="studioSceneArea${slotKey}" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.1);">
+        <div style="font-size: 0.8rem; color: #a8b2d1; margin-bottom: 5px;"><i class="fa-solid fa-image"></i> ${label}</div>
+        ${img ? `<img src="${img.url}" alt="${slotKey}" onclick="openImagePreview(this.src, '${label}')" style="cursor: zoom-in;">` : '<span class="studio-scene-placeholder" style="color: var(--text-gray); font-size: 0.85rem; opacity: 0.5;">ยังไม่ได้สร้างภาพ</span>'}
+        <div class="studio-scene-actions">
+            <button onclick="studioGenerateSceneImage('${slotKey}')"><i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ</button>
+            <button onclick="studioRegenerateSceneImage('${slotKey}')"><i class="fa-solid fa-rotate"></i> สุ่มใหม่</button>
+            <button onclick="studioCopyScenePrompt('${slotKey}')"><i class="fa-regular fa-copy"></i> Copy Prompt</button>
+            <button onclick="studioUploadSceneImage('${slotKey}')" class="studio-upload-btn"><i class="fa-solid fa-cloud-arrow-up"></i> อัพโหลดภาพ</button>
+        </div>
+    </div>`;
+}
+
 function renderVisualScenes() {
     const container = document.getElementById('studioVisualScenes');
     const extraBtn = document.getElementById('studioAddExtraImage');
     if (!container || studioState.parsedChunks.length === 0) return;
 
     container.innerHTML = studioState.parsedChunks.map((chunk, i) => {
-        const img = studioState.generatedImages[i];
         const isDisabled = studioState.disabledScenes[i];
-        const hasPrompt = !!studioState.generatedPrompts[i];
+
+        // Determine slots for this scene
+        let slotsHtml = '';
+        if (chunk.visualCues && chunk.visualCues.length > 0) {
+            slotsHtml = chunk.visualCues.map((cue, cueIdx) => {
+                const slotKey = `${i}_${cueIdx}`;
+                const img = studioState.generatedImages[slotKey];
+                const label = `B-ROLL ${cueIdx + 1}: ${cue.triggerText.substring(0, 25)}...`;
+                return renderImageSlot(slotKey, label, img, i);
+            }).join('');
+        } else {
+            const slotKey = `${i}_default`;
+            const img = studioState.generatedImages[slotKey];
+            slotsHtml = renderImageSlot(slotKey, 'ภาพบรรยากาศหลัก (DNA Cover Fallback)', img, i);
+        }
+
         return `
         <div class="studio-scene-card ${isDisabled ? 'disabled' : ''}" id="studioScene${i}">
             <div class="studio-scene-header">
@@ -4869,15 +4927,7 @@ function renderVisualScenes() {
                     <span class="studio-toggle-slider"></span>
                 </label>
             </div>
-            <div class="studio-scene-image-area" id="studioSceneArea${i}">
-                ${img ? `<img src="${img.url}" alt="Scene ${i}" onclick="openImagePreview(this.src, 'ฉาก ${String(i).padStart(2, '0')}: ${chunk.cue}')" style="cursor: zoom-in;">` : '<span class="studio-scene-placeholder" style="color: var(--text-gray); font-size: 0.85rem; opacity: 0.5;">ยังไม่ได้สร้างภาพ</span>'}
-                <div class="studio-scene-actions">
-                    <button onclick="studioGenerateSceneImage(${i})"><i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ</button>
-                    <button onclick="studioRegenerateSceneImage(${i})"><i class="fa-solid fa-rotate"></i> สุ่มใหม่</button>
-                    <button onclick="studioCopyScenePrompt(${i})"><i class="fa-regular fa-copy"></i> Copy Prompt</button>
-                    <button onclick="studioUploadSceneImage(${i})" class="studio-upload-btn"><i class="fa-solid fa-cloud-arrow-up"></i> อัพโหลดภาพ</button>
-                </div>
-            </div>
+            ${slotsHtml}
         </div>
         `;
     }).join('');
@@ -4976,6 +5026,7 @@ async function studioDownloadZip() {
                 audioFile: null,
                 text: chunk.text || '',
                 duration: 5,
+                visualCues: (chunk.visualCues || []).map(vc => ({ ...vc, imageFile: null })),
                 onScreenText: {
                     text: chunk.onScreenText || chunk.cue || '',
                     x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false
@@ -4993,16 +5044,23 @@ async function studioDownloadZip() {
         let filePromises = [];
 
         // 2. Add Scene Images
-        for (const [indexStr, imageData] of Object.entries(studioState.generatedImages)) {
+        for (const [slotKeyStr, imageData] of Object.entries(studioState.generatedImages)) {
             if (imageData && imageData.url) {
-                const index = parseInt(indexStr);
-                const chunk = studioState.parsedChunks[index] || { label: `Scene_${index}` };
+                const sceneIdx = parseInt(slotKeyStr.toString().split('_')[0]);
+                const isDefault = slotKeyStr.toString().endsWith('_default');
+                const cueIdx = isDefault ? null : parseInt(slotKeyStr.toString().split('_')[1]);
+
+                const chunk = studioState.parsedChunks[sceneIdx] || { label: `Scene_${sceneIdx}` };
                 const safeName = chunk.label.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-                const filename = `image_${index.toString().padStart(2, '0')}_${safeName}.png`;
+                const filename = `image_${sceneIdx.toString().padStart(2, '0')}_${isDefault ? 'default' : cueIdx}_${safeName}.png`;
 
                 // Assign filename to projectData scene
-                if (projectData.scenes[index]) {
-                    projectData.scenes[index].imageFile = filename;
+                if (projectData.scenes[sceneIdx]) {
+                    if (isDefault) {
+                        projectData.scenes[sceneIdx].imageFile = filename;
+                    } else if (projectData.scenes[sceneIdx].visualCues && projectData.scenes[sceneIdx].visualCues[cueIdx]) {
+                        projectData.scenes[sceneIdx].visualCues[cueIdx].imageFile = filename;
+                    }
                 }
 
                 filePromises.push(
@@ -5185,10 +5243,10 @@ function studioToggleScene(index, enabled) {
     }
 }
 
-function studioCopyScenePrompt(index) {
+function studioCopyScenePrompt(slotKey) {
     // Priority: AI-generated prompt > stored image prompt > fallback
-    const aiPrompt = studioState.generatedPrompts[index];
-    const img = studioState.generatedImages[index];
+    const aiPrompt = studioState.generatedPrompts[slotKey];
+    const img = studioState.generatedImages[slotKey];
     const promptToCopy = aiPrompt || (img && img.prompt) || null;
 
     if (promptToCopy) {
@@ -5262,26 +5320,36 @@ ${chunk.text}
 }
 
 // --- Generate Image for a Scene ---
-async function studioGenerateSceneImage(index) {
-    const chunk = studioState.parsedChunks[index];
+async function studioGenerateSceneImage(slotKey) {
+    const sceneIdx = parseInt(slotKey.toString().split('_')[0]);
+    const isDefault = slotKey.toString().endsWith('_default');
+    const cueIdx = isDefault ? null : parseInt(slotKey.toString().split('_')[1]);
+
+    const chunk = studioState.parsedChunks[sceneIdx];
     if (!chunk) return;
 
     const model = document.getElementById('studioImageModel')?.value || 'flux';
     const aspect = document.getElementById('studioAspectRatio')?.value || '9:16';
 
     // Step 1: Get or generate AI prompt
-    let prompt = studioState.generatedPrompts[index];
+    let prompt = studioState.generatedPrompts[slotKey];
     if (!prompt) {
-        showToast(`🤖 AI กำลังวิเคราะห์ Prompt ฉาก ${index}...`, 'success');
-        // Update button state
-        const area = document.getElementById(`studioSceneArea${index}`);
-        const genBtn = area?.querySelector('.studio-scene-actions button:first-child');
-        if (genBtn) { genBtn.disabled = true; genBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> วิเคราะห์ Prompt...'; }
+        if (!isDefault && chunk.visualCues && chunk.visualCues[cueIdx]) {
+            prompt = chunk.visualCues[cueIdx].prompt;
+            studioState.generatedPrompts[slotKey] = prompt;
+        } else {
+            showToast(`🤖 AI กำลังวิเคราะห์ Prompt ฉาก ${sceneIdx}...`, 'success');
+            // Update button state
+            const area = document.getElementById(`studioSceneArea${slotKey}`);
+            const genBtn = area?.querySelector('.studio-scene-actions button:first-child');
+            if (genBtn) { genBtn.disabled = true; genBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> วิเคราะห์ Prompt...'; }
 
-        prompt = await studioAnalyzeScenePrompt(index);
-        if (!prompt) {
-            if (genBtn) { genBtn.disabled = false; genBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ'; }
-            return;
+            prompt = await studioAnalyzeScenePrompt(sceneIdx);
+            if (!prompt) {
+                if (genBtn) { genBtn.disabled = false; genBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> สร้างภาพ'; }
+                return;
+            }
+            studioState.generatedPrompts[slotKey] = prompt;
         }
     }
 
@@ -5289,8 +5357,8 @@ async function studioGenerateSceneImage(index) {
     const dims = { '1:1': [1024, 1024], '9:16': [768, 1344], '16:9': [1344, 768] };
     const [w, h] = dims[aspect] || [1024, 1024];
 
-    showToast(`🎨 กำลังสร้างภาพฉาก ${index}...`, 'success');
-    const area = document.getElementById(`studioSceneArea${index}`);
+    showToast(`🎨 กำลังสร้างภาพฉาก ${sceneIdx}...`, 'success');
+    const area = document.getElementById(`studioSceneArea${slotKey}`);
     const genBtn = area?.querySelector('.studio-scene-actions button:first-child');
     if (genBtn) { genBtn.disabled = true; genBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้างภาพ...'; }
 
@@ -5335,7 +5403,7 @@ async function studioGenerateSceneImage(index) {
             const createText = await res.text();
             let createData = {};
             try { createData = JSON.parse(createText); } catch (e) { }
-            console.log(`[DEBUG Kie.ai CreateTask Scene ${index}]`, { status: res.status, ok: res.ok, rawText: createText, sentAspect: finalAspect });
+            console.log(`[DEBUG Kie.ai CreateTask Scene ${sceneIdx}]`, { status: res.status, ok: res.ok, rawText: createText, sentAspect: finalAspect });
 
             if (!res.ok) throw new Error(createData.error?.message || createData.message || createData.msg || `Kie.ai API Error: ${res.status}`);
             const taskId = createData.data?.taskId || createData.taskId || createData.id;
@@ -5386,9 +5454,9 @@ async function studioGenerateSceneImage(index) {
 
         if (!imageUrl) throw new Error('ไม่สามารถสร้างรูปภาพได้');
 
-        studioState.generatedImages[index] = { url: imageUrl, prompt };
-        studioUpdateSceneCard(index, imageUrl, chunk.cue);
-        showToast(`สร้างภาพฉาก ${index} สำเร็จ!`, 'success');
+        studioState.generatedImages[slotKey] = { url: imageUrl, prompt };
+        studioUpdateSceneCard(slotKey, imageUrl, chunk.cue);
+        showToast(`สร้างภาพฉาก ${sceneIdx} สำเร็จ!`, 'success');
     } catch (err) {
         showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
     } finally {
@@ -5397,8 +5465,8 @@ async function studioGenerateSceneImage(index) {
 }
 
 // --- Helper: Update scene card with image ---
-function studioUpdateSceneCard(index, imageUrl, cue) {
-    const area = document.getElementById(`studioSceneArea${index}`);
+function studioUpdateSceneCard(slotKey, imageUrl, cue) {
+    const area = document.getElementById(`studioSceneArea${slotKey}`);
     if (!area) return;
     const imgEl = area.querySelector('img');
     if (imgEl) {
@@ -5408,29 +5476,42 @@ function studioUpdateSceneCard(index, imageUrl, cue) {
         if (span) span.remove();
         const newImg = document.createElement('img');
         newImg.src = imageUrl;
-        newImg.alt = `Scene ${index}`;
+        newImg.alt = `Slot ${slotKey}`;
         newImg.style.cursor = 'zoom-in';
-        newImg.onclick = function () { openImagePreview(this.src, `ฉาก ${String(index).padStart(2, '0')}: ${cue}`); };
-        area.insertBefore(newImg, area.firstChild);
+        newImg.onclick = function () { openImagePreview(this.src, `จากฉาก ${String(slotKey).split('_')[0]}: ${cue}`); };
+
+        const actionsDiv = area.querySelector('.studio-scene-actions');
+        if (actionsDiv) {
+            area.insertBefore(newImg, actionsDiv);
+        } else {
+            area.appendChild(newImg);
+        }
     }
 }
 
-function studioRegenerateSceneImage(index) {
+function studioRegenerateSceneImage(slotKey) {
     // Clear existing prompt to force re-analysis
-    delete studioState.generatedPrompts[index];
-    studioGenerateSceneImage(index);
+    delete studioState.generatedPrompts[slotKey];
+    studioGenerateSceneImage(slotKey);
 }
 
 // --- Generate All Selected Scenes ---
 async function studioGenerateAllSelected() {
-    const enabledScenes = [];
+    const enabledSlots = [];
     for (let i = 0; i < studioState.parsedChunks.length; i++) {
         if (!studioState.disabledScenes[i]) {
-            enabledScenes.push(i);
+            const chunk = studioState.parsedChunks[i];
+            if (chunk.visualCues && chunk.visualCues.length > 0) {
+                for (let cueIdx = 0; cueIdx < chunk.visualCues.length; cueIdx++) {
+                    enabledSlots.push(`${i}_${cueIdx}`);
+                }
+            } else {
+                enabledSlots.push(`${i}_default`);
+            }
         }
     }
 
-    if (enabledScenes.length === 0) {
+    if (enabledSlots.length === 0) {
         return showToast('⚠️ ไม่มีฉากที่เปิดใช้งานอยู่', 'error');
     }
 
@@ -5438,23 +5519,24 @@ async function studioGenerateAllSelected() {
         icon: 'fa-solid fa-images',
         stepLabel: 'STEP 4 · สร้างภาพ',
         title: '🖼️ กำลังสร้างภาพทั้งหมด',
-        description: `เตรียมวิเคราะห์ ${enabledScenes.length} ฉาก...`
+        description: `เตรียมสร้าง ${enabledSlots.length} ภาพ...`
     });
 
     let successCount = 0;
     let failCount = 0;
 
-    for (let idx = 0; idx < enabledScenes.length; idx++) {
-        const sceneIndex = enabledScenes[idx];
+    for (let idx = 0; idx < enabledSlots.length; idx++) {
+        const slotKey = enabledSlots[idx];
+        const sceneIndex = parseInt(slotKey.split('_')[0]);
         const chunk = studioState.parsedChunks[sceneIndex];
-        progress.update(`ฉาก ${sceneIndex} / ${enabledScenes.length} — ${chunk?.cue || ''} (${idx + 1}/${enabledScenes.length})`);
+        progress.update(`ภาพที่ ${idx + 1} / ${enabledSlots.length} (ฉาก ${sceneIndex})`);
 
         try {
-            await studioGenerateSceneImage(sceneIndex);
+            await studioGenerateSceneImage(slotKey);
             successCount++;
         } catch (err) {
             failCount++;
-            console.error(`Failed scene ${sceneIndex}:`, err);
+            console.error(`Failed slot ${slotKey}:`, err);
         }
     }
 
@@ -5504,7 +5586,8 @@ function studioRemoveDnaCover() {
 }
 
 // --- Upload Image for Scene ---
-function studioUploadSceneImage(index) {
+function studioUploadSceneImage(slotKey) {
+    const sceneIdx = parseInt(slotKey.toString().split('_')[0]);
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
@@ -5514,10 +5597,10 @@ function studioUploadSceneImage(index) {
         const reader = new FileReader();
         reader.onload = (ev) => {
             const imageUrl = ev.target.result;
-            const chunk = studioState.parsedChunks[index];
-            studioState.generatedImages[index] = { url: imageUrl, prompt: studioState.generatedPrompts[index] || 'User uploaded' };
-            studioUpdateSceneCard(index, imageUrl, chunk?.cue || '');
-            showToast(`📤 อัพโหลดภาพฉาก ${index} สำเร็จ`, 'success');
+            const chunk = studioState.parsedChunks[sceneIdx];
+            studioState.generatedImages[slotKey] = { url: imageUrl, prompt: studioState.generatedPrompts[slotKey] || 'User uploaded' };
+            studioUpdateSceneCard(slotKey, imageUrl, chunk?.cue || '');
+            showToast(`📤 อัพโหลดภาพฉาก ${sceneIdx} สำเร็จ`, 'success');
         };
         reader.readAsDataURL(file);
     };

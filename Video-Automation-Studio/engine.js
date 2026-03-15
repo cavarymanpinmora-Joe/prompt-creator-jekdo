@@ -21,7 +21,7 @@ class VideoEngine {
      * Generate an .ass subtitle file from the script scenes.
      * Supports dual-layer: Title (on-screen text) + Default (narration subtitle)
      */
-    generateAssFile(outputPath, renderConfig, subtitles = null) {
+    generateAssFile(outputPath, renderConfig, subtitles = null, sceneGapSeconds = 0) {
         // Get video resolution for positioning calculations
         const isHorizontal = renderConfig.orientation === 'horizontal';
         const resHeight = renderConfig.resolutionHeight || 1080;
@@ -32,8 +32,9 @@ class VideoEngine {
         // Scale font sizes relative to 1080p baseline
         // At 480p: scale = 0.44, at 720p: scale = 0.67, at 1080p: scale = 1.0
         const resScale = resHeight / 1080;
-        const defaultFontSize = Math.round(36 * resScale);
+        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * resScale);
         const titleFontSize = Math.round(48 * resScale);
+        const subtitleFont = renderConfig.subtitleFontFamily || 'Inter';
 
         let assContent = `[Script Info]
 Title: Video Automation Studio Subtitles
@@ -44,7 +45,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Inter,${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,2,20,20,40,1
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,2,20,20,40,1
 Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,7,20,20,30,1
 
 [Events]
@@ -118,6 +119,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             }
 
             currentTime += duration;
+
+            // Add scene gap offset for subtitle timing (except last scene)
+            if (index < this.script.scenes.length - 1) {
+                currentTime += sceneGapSeconds;
+            }
         });
 
         fs.writeFileSync(outputPath, assContent, 'utf8');
@@ -143,6 +149,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 return reject(new Error('No script data loaded'));
             }
 
+            // ──────────────────────────────────────────
+            // CONFIGURABLE: Scene Breathing Gap (seconds)
+            // Adds silence gap between scene transitions
+            // Change this value to adjust the "breathing room"
+            // Default: 1.5 = natural pause, 0 = no gap
+            // ──────────────────────────────────────────
+            const SCENE_GAP_SECONDS = 1.5;
+
+            // ──────────────────────────────────────────
+            // CONFIGURABLE: Fade transition duration (seconds)
+            // Change this value to adjust how fast/slow images fade in/out
+            // Default: 1.0 = smooth and cinematic, 0.5 = snappy
+            // ──────────────────────────────────────────
+            const FADE_DURATION_SEC = 1.0;
+
             // Apply defaults for config
             const renderConfig = {
                 resolutionHeight: config.resolutionHeight ? parseInt(config.resolutionHeight) : 1920,
@@ -155,7 +176,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 bgmIntroDelay: config.bgmIntroDelay || 0,
                 bgmOutroDelay: config.bgmOutroDelay || 0,
                 bgmDuckingVolume: config.bgmDuckingVolume !== undefined ? config.bgmDuckingVolume : 0.15,
-                enableSubs: config.enableSubs !== undefined ? config.enableSubs : true
+                enableSubs: config.enableSubs !== undefined ? config.enableSubs : true,
+                subtitleFontSize: config.subtitleFontSize || 36,
+                subtitleFontFamily: config.subtitleFontFamily || 'Inter'
             };
 
             // Calculate width based on orientation aspect ratio
@@ -178,9 +201,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             let currentInputIndex = 0;
 
             const fps = 30;
-            const bRollDuration = renderConfig.bRollDuration !== undefined ? parseInt(renderConfig.bRollDuration) : 30;
+            const bRollDuration = config.bRollDuration !== undefined ? parseInt(config.bRollDuration) : 30;
+            const coverDuration = config.coverDuration !== undefined ? parseFloat(config.coverDuration) : 4;
 
-            // 1. Calculate durations
+            // 1. Calculate durations (including scene gaps)
+            const numGaps = Math.max(0, this.script.scenes.length - 1);
+            const totalGapDuration = SCENE_GAP_SECONDS * numGaps;
+
             this.script.scenes.forEach((scene, index) => {
                 let duration = scene.duration || 5;
                 originalVideoDuration += duration;
@@ -194,6 +221,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                 totalDuration += duration;
             });
+
+            // Add gap durations to total
+            totalDuration += totalGapDuration;
 
             // 2. Base DNA Image Stream
             let dnaPath = path.join(this.workDir, 'cover_dna.png');
@@ -223,7 +253,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if (renderConfig.enableSubs) {
                 const tempAssPath = path.join(this.workDir, 'temp_subs.ass');
                 try {
-                    this.generateAssFile(tempAssPath, renderConfig, subtitles);
+                    this.generateAssFile(tempAssPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
                     const escapedPath = tempAssPath.replace(/\\/g, '/').replace(/:/g, '\\:');
                     complexFilters.push(`${finalVideoMap}subtitles='${escapedPath}'[videoWithSubs]`);
                     finalVideoMap = '[videoWithSubs]';
@@ -232,7 +262,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 }
             }
 
-            // 3. Process Scenes (B-Roll Overlays)
+            // 3. Process Scenes (Smart DNA → B-Roll → DNA Timeline)
+            // Each scene timeline:
+            // |--- Cover Duration ---|--- B-Roll Duration ---|--- DNA until scene ends ---|
+            //      DNA + OST             B-roll images            DNA + OST
             let videoTime = 0;
             this.script.scenes.forEach((scene, index) => {
                 let actualDuration = scene.duration || 5;
@@ -243,46 +276,90 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     actualDuration += renderConfig.bgmOutroDelay;
                 }
 
-                const imgPath = path.join(this.workDir, scene.imageFile);
-                if (fs.existsSync(imgPath)) {
-                    // Check if the image is the DNA cover - skip overlaying if it's the exact same file
-                    // But usually scene.imageFile will be the B-roll generated by AI.
-                    command.input(imgPath);
+                let overlays = [];
+                const sceneSubs = (subtitles && subtitles[index]) ? subtitles[index] : [];
 
-                    const displayDuration = Math.min(actualDuration, bRollDuration);
-                    const fadeDurationSec = 0.5;
+                if (scene.visualCues && scene.visualCues.length > 0) {
+                    scene.visualCues.forEach((cue, cueIdx) => {
+                        if (!cue.imageFile) return;
+                        const imgPath = path.join(this.workDir, cue.imageFile);
+                        if (!fs.existsSync(imgPath)) return;
 
-                    let bRollFilter = `[${currentInputIndex}:v]`;
+                        let bRollStart = coverDuration; // fallback
+                        if (sceneSubs.length > 0 && cue.triggerText) {
+                            const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()]+/g, '').substring(0, 8);
+                            if (cleanTrigger.length > 0) {
+                                const match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()]+/g, '').includes(cleanTrigger));
+                                if (match) {
+                                    // Enforce Strict Safe Zone: wait at least coverDuration seconds
+                                    bRollStart = Math.max(match.start, coverDuration);
+                                }
+                            }
+                        } else if (cueIdx > 0) {
+                            bRollStart = coverDuration + (cueIdx * bRollDuration);
+                        }
+                        overlays.push({ imgPath, bRollStart, id: `bRoll_${index}_${cueIdx}` });
+                    });
+                } else if (scene.imageFile) {
+                    // Fallback to legacy single image logic
+                    const imgPath = path.join(this.workDir, scene.imageFile);
+                    if (fs.existsSync(imgPath)) {
+                        overlays.push({ imgPath, bRollStart: Math.min(coverDuration, actualDuration), id: `bRoll_${index}` });
+                    }
+                }
 
-                    if (renderConfig.enableZoom) {
-                        const zoomFactor = "min(zoom+0.0015,1.5)";
-                        const totalFrames = displayDuration * fps;
-                        bRollFilter += `scale=8000:-1,zoompan=z='${zoomFactor}':d=${totalFrames}:s=${resStringFx}:fps=${fps},format=rgba`;
-                    } else {
-                        command.inputOptions([`-loop 1`, `-t ${displayDuration}`]);
-                        bRollFilter += `scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,fps=${fps},format=rgba`;
+                // Ensure chronological order
+                overlays.sort((a, b) => a.bRollStart - b.bRollStart);
+
+                for (let j = 0; j < overlays.length; j++) {
+                    const overlay = overlays[j];
+                    command.input(overlay.imgPath);
+
+                    const remainingAfterStart = actualDuration - overlay.bRollStart;
+                    let displayDuration = Math.min(remainingAfterStart, bRollDuration);
+
+                    if (j < overlays.length - 1) {
+                        const timeToNext = overlays[j + 1].bRollStart - overlay.bRollStart;
+                        if (timeToNext > 0) displayDuration = Math.min(displayDuration, timeToNext);
                     }
 
-                    if (renderConfig.enableFade) {
-                        const fadeOutStart = displayDuration - fadeDurationSec;
-                        bRollFilter += `,fade=t=in:st=0:d=${fadeDurationSec}:alpha=1,fade=t=out:st=${fadeOutStart}:d=${fadeDurationSec}:alpha=1`;
-                    } else {
-                        bRollFilter += `,colorchannelmixer=aa=1`;
+                    if (displayDuration > 0 && overlay.bRollStart < actualDuration) {
+                        let bRollFilter = `[${currentInputIndex}:v]`;
+
+                        if (renderConfig.enableZoom) {
+                            const zoomFactor = "min(zoom+0.0015,1.5)";
+                            const totalFrames = displayDuration * fps;
+                            bRollFilter += `scale=8000:-1,zoompan=z='${zoomFactor}':d=${totalFrames}:s=${resStringFx}:fps=${fps},format=rgba`;
+                        } else {
+                            command.inputOptions([`-loop 1`, `-t ${displayDuration}`]);
+                            bRollFilter += `scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,fps=${fps},format=rgba`;
+                        }
+
+                        if (renderConfig.enableFade) {
+                            const fadeOutStart = Math.max(0, displayDuration - FADE_DURATION_SEC);
+                            bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
+                        } else {
+                            bRollFilter += `,colorchannelmixer=aa=1`;
+                        }
+
+                        bRollFilter += `[${overlay.id}]`;
+                        complexFilters.push(bRollFilter);
+
+                        const bRollAbsoluteStart = videoTime + overlay.bRollStart;
+                        complexFilters.push(`[${overlay.id}]setpts=PTS+${bRollAbsoluteStart}/TB[pts_${overlay.id}]`);
+                        complexFilters.push(`${finalVideoMap}[pts_${overlay.id}]overlay=shortest=0:eval=init:enable='between(t,${bRollAbsoluteStart},${bRollAbsoluteStart + displayDuration})'[vid_${overlay.id}]`);
+
+                        finalVideoMap = `[vid_${overlay.id}]`;
                     }
-
-                    bRollFilter += `[bRoll_${index}]`;
-                    complexFilters.push(bRollFilter);
-
-                    // Offset the PTS of the B-roll and overlay it
-                    // overlay=eval=init is much faster, but requires streams to properly start at 0
-                    complexFilters.push(`[bRoll_${index}]setpts=PTS+${videoTime}/TB[bRollPts_${index}]`);
-                    complexFilters.push(`${finalVideoMap}[bRollPts_${index}]overlay=shortest=0:eval=init:enable='between(t,${videoTime},${videoTime + displayDuration})'[vid_${index}]`);
-
-                    finalVideoMap = `[vid_${index}]`;
                     currentInputIndex++;
                 }
 
                 videoTime += actualDuration;
+
+                // Add scene gap (breathing room) after each scene except the last
+                if (index < this.script.scenes.length - 1) {
+                    videoTime += SCENE_GAP_SECONDS;
+                }
             });
 
             // 3.5 Add Custom Video Overlay (e.g. Smoke/Dust)
@@ -320,13 +397,30 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             });
 
             if (hasAudio) {
-                // If there are multiple audios, concat them sequentially
+                // If there are multiple audios, concat them with silence gaps between
                 if (audioInputsCount > 1) {
-                    const audioStreams = [];
-                    for (let i = 0; i < audioInputsCount; i++) {
-                        audioStreams.push(`[${audioStartIdx + i}:a]`);
+                    if (SCENE_GAP_SECONDS > 0) {
+                        // Pad each audio track (except the last) with silence gap using apad+atrim
+                        const paddedStreams = [];
+                        for (let i = 0; i < audioInputsCount; i++) {
+                            if (i < audioInputsCount - 1) {
+                                // Get the scene duration for this audio to calculate pad length
+                                const sceneDur = this.script.scenes[i]?.duration || 5;
+                                const padDuration = sceneDur + SCENE_GAP_SECONDS;
+                                complexFilters.push(`[${audioStartIdx + i}:a]apad,atrim=0:${padDuration}[aPad_${i}]`);
+                                paddedStreams.push(`[aPad_${i}]`);
+                            } else {
+                                paddedStreams.push(`[${audioStartIdx + i}:a]`);
+                            }
+                        }
+                        complexFilters.push(`${paddedStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
+                    } else {
+                        const audioStreams = [];
+                        for (let i = 0; i < audioInputsCount; i++) {
+                            audioStreams.push(`[${audioStartIdx + i}:a]`);
+                        }
+                        complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
                     }
-                    complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
                 } else {
                     // Only one audio track, format to a generic name
                     complexFilters.push(`[${audioStartIdx}:a]anull[baseAudioRaw]`);

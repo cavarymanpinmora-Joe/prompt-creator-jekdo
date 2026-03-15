@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openFile: () => ipcRenderer.invoke('dialog:openFile'),
     openAudio: () => ipcRenderer.invoke('dialog:openAudio'),
     openVideo: () => ipcRenderer.invoke('dialog:openVideo'),
+    selectFolder: () => ipcRenderer.invoke('dialog:selectFolder'),
     processZip: (filePath) => ipcRenderer.invoke('processZip', filePath),
     updateApiKeys: (keys) => ipcRenderer.invoke('updateApiKeys', keys),
     runTranscription: (payload) => ipcRenderer.invoke('runTranscription', payload),

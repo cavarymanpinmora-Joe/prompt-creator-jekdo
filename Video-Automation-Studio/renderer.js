@@ -63,6 +63,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Logging Utility
     const logOutput = document.getElementById('log-output');
+
+    // --- Output Folder Selection State ---
+    let selectedOutputFolder = null;
     function appendLog(message, type = 'process') {
         const p = document.createElement('p');
         p.className = `log-entry ${type}`;
@@ -148,6 +151,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // --- Output Folder Handlers ---
+    document.getElementById('btn-select-output-folder').addEventListener('click', async () => {
+        if (window.electronAPI) {
+            const folderPath = await window.electronAPI.selectFolder();
+            if (folderPath) {
+                selectedOutputFolder = folderPath;
+                document.getElementById('label-output-folder').textContent = folderPath;
+                document.getElementById('btn-clear-output-folder').classList.remove('hidden');
+                appendLog(`Output folder set: ${folderPath}`, 'success');
+            }
+        }
+    });
+
+    document.getElementById('btn-clear-output-folder').addEventListener('click', () => {
+        selectedOutputFolder = null;
+        document.getElementById('label-output-folder').textContent = 'No folder selected (will ask on render)';
+        document.getElementById('btn-clear-output-folder').classList.add('hidden');
+        appendLog('Output folder cleared.', 'system');
+    });
+
     function clearCurrentProject() {
         window.currentProject = null;
         document.getElementById('upload-prompt').classList.remove('hidden');
@@ -225,6 +248,27 @@ document.addEventListener('DOMContentLoaded', () => {
             renderBtn.addEventListener('click', async () => {
                 if (!window.currentProject) return;
 
+                // Part 1: If no output folder selected, prompt now
+                let outputPath = null;
+                if (selectedOutputFolder) {
+                    const safeTitle = (window.currentProject.script.projectInfo?.title || 'Video')
+                        .replace(/[\\/:*?"<>|']/g, '').replace(/\s+/g, '_').substring(0, 80) || 'Video';
+                    outputPath = selectedOutputFolder.replace(/\\/g, '/') + '/' + safeTitle + '_output.mp4';
+                } else {
+                    // Ask user to select folder first
+                    const folderPath = await window.electronAPI.selectFolder();
+                    if (!folderPath) {
+                        appendLog('Render canceled: No output folder selected.', 'system');
+                        return;
+                    }
+                    selectedOutputFolder = folderPath;
+                    document.getElementById('label-output-folder').textContent = folderPath;
+                    document.getElementById('btn-clear-output-folder').classList.remove('hidden');
+                    const safeTitle = (window.currentProject.script.projectInfo?.title || 'Video')
+                        .replace(/[\\/:*?"<>|']/g, '').replace(/\s+/g, '_').substring(0, 80) || 'Video';
+                    outputPath = folderPath.replace(/\\/g, '/') + '/' + safeTitle + '_output.mp4';
+                }
+
                 renderBtn.disabled = true;
                 renderBtn.textContent = 'Rendering... 0%';
                 window._lastLoggedPct = -1;
@@ -279,14 +323,18 @@ document.addEventListener('DOMContentLoaded', () => {
                         bgmDuckingVolume: parseInt(document.getElementById('bgm-ducking-volume').value) / 100,
                         overlayOpacity: parseInt(document.getElementById('overlay-opacity').value) / 100,
                         enableSubs: document.getElementById('toggle-subs').checked,
-                        bRollDuration: parseInt(document.getElementById('broll-duration').value) || 30
+                        bRollDuration: parseInt(document.getElementById('broll-duration').value) || 30,
+                        coverDuration: parseFloat(document.getElementById('cover-duration').value) || 4,
+                        subtitleFontSize: parseInt(document.getElementById('subtitle-size-slider').value) || 36,
+                        subtitleFontFamily: document.getElementById('subtitle-font-select').value || 'Inter'
                     }
 
                     const res = await window.electronAPI.generateVideo({
                         script: window.currentProject.script,
                         extractPath: window.currentProject.extractPath,
                         subtitles: subtitles,
-                        config: renderConfig
+                        config: renderConfig,
+                        outputPath: outputPath
                     });
 
                     if (res.success) {
@@ -375,6 +423,32 @@ document.addEventListener('DOMContentLoaded', () => {
             appendLog(`Cleared custom Overlay.`);
         });
 
+        // Subtitle Size Slider — live label + preview update
+        document.getElementById('subtitle-size-slider').addEventListener('input', (e) => {
+            const size = parseInt(e.target.value);
+            document.getElementById('subtitle-size-label').textContent = size + 'px';
+            // Update all subtitle preview elements in Director Mode
+            document.querySelectorAll('.subtitle-preview').forEach(el => {
+                const wrapper = el.closest('.scene-preview-wrapper');
+                if (wrapper) {
+                    const thumbWidth = wrapper.offsetWidth || 700;
+                    const orientation = document.getElementById('render-orientation')?.value || 'horizontal';
+                    const resHeight = parseInt(document.getElementById('render-resolution')?.value) || 1080;
+                    const isHorizontal = orientation === 'horizontal';
+                    const videoWidth = isHorizontal ? Math.round((resHeight * 16) / 9) : Math.round((resHeight * 9) / 16);
+                    const scale = thumbWidth / videoWidth;
+                    el.style.fontSize = Math.max(8, Math.round(size * scale)) + 'px';
+                }
+            });
+        });
+
+        // Subtitle Font Select — live preview update
+        document.getElementById('subtitle-font-select').addEventListener('change', (e) => {
+            document.querySelectorAll('.subtitle-preview').forEach(el => {
+                el.style.fontFamily = `'${e.target.value}', sans-serif`;
+            });
+        });
+
         window._globalAssetsHandlersAdded = true;
     }
 
@@ -403,9 +477,41 @@ document.addEventListener('DOMContentLoaded', () => {
             const sceneCard = document.createElement('div');
             sceneCard.className = 'scene-card';
 
-            const absoluteImgPath = window.electronAPI ?
-                `file:///${extractPath}/${scene.imageFile}`.replace(/\\/g, '/') :
-                '';
+            // Part 2.1: Use DNA cover image as main preview (instead of B-roll)
+            let dnaCoverPath = '';
+            let dnaCoverFallback = '';
+            if (extractPath) {
+                // Normalize path: replace all backslashes with forward slashes
+                const normPath = extractPath.replace(/\\/g, '/');
+                dnaCoverPath = `file:///${normPath}/cover_dna.png`;
+                dnaCoverFallback = `file:///${normPath}/cover_dna.jpg`;
+            }
+
+            // Part 2.2: B-roll image path for gallery
+            const brollImgPath = scene.imageFile ?
+                `file:///${extractPath.replace(/\\/g, '/')}/${scene.imageFile}` : '';
+
+            // Collect all visual cue images for gallery
+            let brollGalleryHtml = '';
+            if (scene.visualCues && scene.visualCues.length > 0) {
+                const cueImgs = scene.visualCues
+                    .filter(vc => vc.imageFile)
+                    .map(vc => `file:///${extractPath.replace(/\\/g, '/')}/${vc.imageFile}`);
+                if (cueImgs.length > 0) {
+                    brollGalleryHtml = `
+                    <div class="broll-gallery" data-index="${index}">
+                        <span class="broll-gallery-label">🖼️ B-Roll:</span>
+                        ${cueImgs.map((src, ci) => `<img src="${src}" alt="B-Roll ${ci + 1}" class="broll-thumb" onerror="this.style.display='none';">`).join('')}
+                    </div>`;
+                }
+            } else if (brollImgPath) {
+                brollGalleryHtml = `
+                <div class="broll-gallery" data-index="${index}">
+                    <span class="broll-gallery-label">🖼️ B-Roll:</span>
+                    <img src="${brollImgPath}" alt="B-Roll ${index + 1}" class="broll-thumb" 
+                         onerror="this.closest('.broll-gallery').style.display='none';">
+                </div>`;
+            }
 
             const hasAudio = !!scene.audioFile;
 
@@ -416,13 +522,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const ost = scene.onScreenText;
 
             sceneCard.innerHTML = `
-                <div class="scene-preview-wrapper" data-index="${index}">
-                    <img src="${absoluteImgPath}" alt="Scene ${index + 1}" class="scene-thumbnail" onerror="this.src=''; this.style.backgroundColor='#333';">
-                    <div class="ost-draggable" data-index="${index}"
-                         style="left:${ost.x}%; top:${ost.y}%; font-family:'${ost.fontFamily}',sans-serif;">
-                        ${ost.text || 'On-Screen Title'}
-                    </div>
-                </div>
                 <div class="scene-details">
                     <div class="scene-header">
                         <span>Scene ${index + 1}</span>
@@ -449,6 +548,18 @@ document.addEventListener('DOMContentLoaded', () => {
                             </label>
                         </div>
                     </div>
+                </div>
+                <div class="scene-preview-wrapper" data-index="${index}">
+                    <img src="${dnaCoverPath}" alt="DNA Cover" class="scene-thumbnail" 
+                         onerror="this.src='${dnaCoverFallback}'; this.onerror=function(){ this.src='${brollImgPath}'; this.onerror=function(){ this.src=''; this.style.backgroundColor='#333'; }; };">
+                    <div class="ost-draggable" data-index="${index}"
+                         style="left:${ost.x}%; top:${ost.y}%; font-family:'${ost.fontFamily}',sans-serif;">
+                        ${ost.text || 'On-Screen Title'}
+                    </div>
+                    <div class="subtitle-preview" data-index="${index}">ซับไตเติล ตัวอย่าง / Subtitle Preview</div>
+                </div>
+                ${brollGalleryHtml}
+                <div class="scene-details">
                     <label>📝 Subtitle / Narration</label>
                     <textarea class="scene-text-input" data-index="${index}">${scene.text || ''}</textarea>
                     <div class="scene-meta">

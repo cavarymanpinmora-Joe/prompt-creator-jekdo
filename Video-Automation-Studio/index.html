@@ -33,6 +33,18 @@
                     <h2>Process Pipeline</h2>
                     <p>Drop your generated ZIP file here to start the automation process.</p>
                 </header>
+
+                <!-- Output Folder Selector (Top) -->
+                <div class="output-folder-bar" id="output-folder-bar">
+                    <div class="file-picker" style="display: flex; align-items: center; gap: 10px; width: 100%;">
+                        <button class="btn btn-secondary" id="btn-select-output-folder">📂 Choose Output Folder</button>
+                        <span id="label-output-folder" class="file-label"
+                            style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">No folder
+                            selected (will ask on render)</span>
+                        <button class="btn btn-danger btn-sm hidden" id="btn-clear-output-folder">Clear</button>
+                    </div>
+                </div>
+
                 <div class="top-row">
                     <div class="drop-zone" id="zip-drop-zone">
                         <div class="drop-content">
@@ -113,11 +125,22 @@
                             </label>
                         </div>
                         <div class="form-group">
+                            <label for="cover-duration" style="display: flex; align-items: center; gap: 8px;">
+                                🎬 Cover Duration (seconds):
+                                <input type="number" id="cover-duration" value="4" min="0" max="60" style="width: 80px;"
+                                    class="form-control">
+                            </label>
+                            <small class="help-text" style="display: block; margin-top: 4px; color: #888;">How long the
+                                DNA cover shows before B-Roll starts</small>
+                        </div>
+                        <div class="form-group">
                             <label for="broll-duration" style="display: flex; align-items: center; gap: 8px;">
                                 ⏱️ B-Roll Duration (seconds):
-                                <input type="number" id="broll-duration" value="30" min="1" max="300" style="width: 80px;" class="form-control">
+                                <input type="number" id="broll-duration" value="30" min="1" max="300"
+                                    style="width: 80px;" class="form-control">
                             </label>
-                            <small class="help-text" style="display: block; margin-top: 4px; color: #888;">How long B-Roll covers the DNA base image</small>
+                            <small class="help-text" style="display: block; margin-top: 4px; color: #888;">How long
+                                B-Roll covers the DNA base image</small>
                         </div>
                     </div>
                 </div>
@@ -185,6 +208,27 @@
                             <button id="btn-export-dna" class="btn btn-secondary">💾 Export DNA Template</button>
                             <button id="btn-save-director" class="btn btn-primary" disabled>Save & Go to Render</button>
                         </div>
+                    </div>
+                    <!-- Subtitle Controls Toolbar -->
+                    <div class="director-subtitle-toolbar" id="director-subtitle-toolbar"
+                        style="display: flex; align-items: center; gap: 16px; margin-top: 10px; padding: 10px 14px; background: var(--bg-surface-light); border-radius: 8px; border: 1px solid var(--border-color);">
+                        <label
+                            style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem; white-space: nowrap;">
+                            🔤 Subtitle Font:
+                            <select id="subtitle-font-select" class="form-select" style="width: 130px; padding: 6px;">
+                                <option value="Inter" selected>Inter</option>
+                                <option value="Kanit">Kanit</option>
+                                <option value="Sarabun">Sarabun</option>
+                                <option value="Prompt">Prompt</option>
+                            </select>
+                        </label>
+                        <label
+                            style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem; white-space: nowrap;">
+                            📏 Size:
+                            <input type="range" id="subtitle-size-slider" min="20" max="72" value="36"
+                                style="width: 120px;">
+                            <span id="subtitle-size-label">36px</span>
+                        </label>
                     </div>
                 </header>
 
