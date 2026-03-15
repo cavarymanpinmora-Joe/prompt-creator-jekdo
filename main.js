@@ -1890,7 +1890,10 @@ async function studioGenerateChunkVoice(chunkIndex) {
 
     // Prepend tone prompt if configured
     const tonePrompt = getStudioTonePrompt();
-    const ttsText = tonePrompt ? `${tonePrompt}\n\n${text}` : text;
+
+    // Sanitize text for TTS: Remove [B-ROLL: ...] and [ON-SCREEN TEXT: ...] tags
+    const cleanText = text.replace(/\[B-ROLL:.*?\]/gi, '').replace(/\[ON-SCREEN TEXT:.*?\]/gi, '').trim();
+    const ttsText = tonePrompt ? `${tonePrompt}\n\n${cleanText}` : cleanText;
 
     // UI: Loading state
     const genBtn = card.querySelector('.voice-chunk-gen-btn');
