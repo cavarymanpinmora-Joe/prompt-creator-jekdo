@@ -313,7 +313,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                 for (let j = 0; j < overlays.length; j++) {
                     const overlay = overlays[j];
-                    command.input(overlay.imgPath);
 
                     const remainingAfterStart = actualDuration - overlay.bRollStart;
                     let displayDuration = Math.min(remainingAfterStart, bRollDuration);
@@ -324,6 +323,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     }
 
                     if (displayDuration > 0 && overlay.bRollStart < actualDuration) {
+                        // Only add input when we will actually use it
+                        command.input(overlay.imgPath);
                         let bRollFilter = `[${currentInputIndex}:v]`;
 
                         if (renderConfig.enableZoom) {
@@ -350,8 +351,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         complexFilters.push(`${finalVideoMap}[pts_${overlay.id}]overlay=shortest=0:eval=init:enable='between(t,${bRollAbsoluteStart},${bRollAbsoluteStart + displayDuration})'[vid_${overlay.id}]`);
 
                         finalVideoMap = `[vid_${overlay.id}]`;
+                        currentInputIndex++;
                     }
-                    currentInputIndex++;
                 }
 
                 videoTime += actualDuration;
