@@ -428,15 +428,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const size = parseInt(e.target.value);
             document.getElementById('subtitle-size-label').textContent = size + 'px';
             // Update all subtitle preview elements in Director Mode
+            const ASS_FACTOR = 0.75;
             document.querySelectorAll('.subtitle-preview').forEach(el => {
                 const wrapper = el.closest('.scene-preview-wrapper');
                 if (wrapper) {
-                    const thumbWidth = wrapper.offsetWidth || 700;
                     const orientation = document.getElementById('render-orientation')?.value || 'vertical';
                     const resHeight = parseInt(document.getElementById('render-resolution')?.value) || 1080;
                     const isHorizontal = orientation === 'horizontal';
                     const videoWidth = isHorizontal ? Math.round((resHeight * 16) / 9) : Math.round((resHeight * 9) / 16);
-                    const scale = thumbWidth / videoWidth;
+                    const thumbWidth = wrapper.offsetWidth || 700;
+                    const scale = (thumbWidth / videoWidth) * ASS_FACTOR;
                     el.style.fontSize = Math.max(8, Math.round(size * scale)) + 'px';
                 }
             });
@@ -456,11 +457,16 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('.scene-preview-wrapper').forEach(w => {
                 w.style.aspectRatio = aspectRatio;
             });
-            window.dispatchEvent(new Event('resize'));
+            // After changing orientation, recalculate widths and update scales
+            requestAnimationFrame(() => {
+                const scenes = window.currentProject?.script?.scenes || [];
+                scenes.forEach((_, idx) => updatePreviewScale(idx));
+            });
         });
 
         document.getElementById('render-resolution').addEventListener('change', () => {
-            window.dispatchEvent(new Event('resize'));
+            const scenes = window.currentProject?.script?.scenes || [];
+            scenes.forEach((_, idx) => updatePreviewScale(idx)); // Recalculate if needed
         });
 
         window._globalAssetsHandlersAdded = true;
@@ -593,6 +599,13 @@ document.addEventListener('DOMContentLoaded', () => {
         // The video is rendered at a specific resolution (e.g. 1920x1080).
         // The preview thumbnail is much smaller. We need to scale the font size
         // so that the text LOOKS the same proportion in both.
+        //
+        // IMPORTANT: ASS subtitle font sizes are NOT equivalent to CSS px.
+        // ASS uses a point-like unit relative to PlayRes. Empirically, ASS fonts
+        // appear ~75% the size of CSS px at the same numeric value. We apply
+        // a correction factor (ASS_TO_CSS_FACTOR) to compensate.
+        const ASS_TO_CSS_FACTOR = 0.75;
+
         function getPreviewScale(wrapper) {
             const orientation = document.getElementById('render-orientation')?.value || 'vertical';
             const resHeight = parseInt(document.getElementById('render-resolution')?.value) || 1080;
@@ -601,7 +614,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? Math.round((resHeight * 16) / 9)
                 : Math.round((resHeight * 9) / 16);
             const thumbWidth = wrapper.offsetWidth || 700;
-            return thumbWidth / videoWidth;
+            return (thumbWidth / videoWidth) * ASS_TO_CSS_FACTOR;
         }
 
         // Apply correct scale to all existing previews after images load
@@ -610,20 +623,31 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!wrapper) return;
             const scale = getPreviewScale(wrapper);
             const scene = window.currentProject.script.scenes[idx];
-            const preview = wrapper.querySelector('.ost-draggable');
-            if (preview && scene.onScreenText) {
-                preview.style.fontSize = Math.max(8, Math.round(scene.onScreenText.fontSize * scale)) + 'px';
+
+            // 1. Update On-Screen Title (OST)
+            const ostPreview = wrapper.querySelector('.ost-draggable');
+            if (ostPreview && scene.onScreenText) {
+                ostPreview.style.fontSize = Math.max(8, Math.round(scene.onScreenText.fontSize * scale)) + 'px';
+            }
+
+            // 2. Update Narration Subtitle
+            const subPreview = wrapper.querySelector('.subtitle-preview');
+            if (subPreview) {
+                const subSize = parseInt(document.getElementById('subtitle-size-slider')?.value) || 36;
+                subPreview.style.fontSize = Math.max(8, Math.round(subSize * scale)) + 'px';
             }
         }
 
         // Trigger scale update after each thumbnail image loads
+        // Use requestAnimationFrame to ensure layout is settled before reading dimensions
         editorContainer.querySelectorAll('.scene-thumbnail').forEach(img => {
             const wrapper = img.closest('.scene-preview-wrapper');
             const idx = parseInt(wrapper.dataset.index);
+            const doScale = () => requestAnimationFrame(() => updatePreviewScale(idx));
             if (img.complete) {
-                updatePreviewScale(idx);
+                doScale();
             } else {
-                img.addEventListener('load', () => updatePreviewScale(idx));
+                img.addEventListener('load', doScale);
             }
         });
 
