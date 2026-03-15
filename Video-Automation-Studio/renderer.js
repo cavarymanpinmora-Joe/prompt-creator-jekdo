@@ -763,6 +763,41 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // --- Sync OST Logic ---
+    const btnSyncOst = document.getElementById('btn-sync-ost');
+    if (btnSyncOst) {
+        // Remove existing listener to avoid duplicates if re-populating
+        const newBtnSync = btnSyncOst.cloneNode(true);
+        btnSyncOst.parentNode.replaceChild(newBtnSync, btnSyncOst);
+
+        newBtnSync.addEventListener('click', () => {
+            const scenes = window.currentProject?.script?.scenes;
+            if (!scenes || scenes.length < 2) {
+                appendLog('Need at least 2 scenes to sync.', 'warning');
+                return;
+            }
+
+            const template = scenes[0].onScreenText || { text: '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false };
+
+            // Apply template to all other scenes (except text content itself)
+            for (let i = 1; i < scenes.length; i++) {
+                if (!scenes[i].onScreenText) {
+                    scenes[i].onScreenText = { text: '' };
+                }
+                const ost = scenes[i].onScreenText;
+                ost.x = template.x;
+                ost.y = template.y;
+                ost.fontSize = template.fontSize;
+                ost.fontFamily = template.fontFamily;
+                ost.glowEffect = template.glowEffect;
+            }
+
+            // Re-populate the whole view to reflect changes across all cards
+            populateDirectorMode(window.currentProject.script, window.currentProject.extractPath);
+            appendLog('Synchronized all On-Screen Titles to match Scene 1.', 'success');
+        });
+    }
+
     // Export DNA Template
     document.getElementById('btn-export-dna').addEventListener('click', async () => {
         if (!window.currentProject || !window.currentProject.script) return;
