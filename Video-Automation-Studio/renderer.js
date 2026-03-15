@@ -793,7 +793,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // Re-populate the whole view to reflect changes across all cards
-            populateDirectorMode(window.currentProject.script, window.currentProject.extractPath);
+            populateDirectorMode(window.currentProject);
             appendLog('Synchronized all On-Screen Titles to match Scene 1.', 'success');
         });
     }
