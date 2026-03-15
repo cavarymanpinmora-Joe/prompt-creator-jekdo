@@ -2967,6 +2967,8 @@ Storyboard rules:
     "cue": "...",
     "ai_image_prompt": "..."
   }
+- **CRITICAL B-ROLL TIMING (cue):** The "cue" text MUST NEVER be the very first words of the "content_section". It must be a phrase from the MIDDLE or near the END of the sentence. This allows the primary subject (DNA Cover) to be visible first before the B-roll appears. (e.g. if content is "คน 99% ถูกล้างสมองมาตั้งแต่เด็กว่าการเป็นคนดีคือการยอมคน", the cue should be "การเป็นคนดีคือการยอมคน", NOT "คน 99%").
+- **CRITICAL IMAGE STYLE (ai_image_prompt):** The image prompt MUST be metaphorical, symbolic, or atmospheric (Cinematic). DO NOT use literal, obvious imagery. (e.g. instead of literally showing "a person walking", show "A single sharp footprint in the mud under heavy rain, cinematic lighting"). The goal is to evoke emotion and high production value, not just illustrate the words literally. Limit to 1 B-roll image per major scene/concept to avoid clutter.
 
 Generate:
 - 5 title options (พยายามดึงจุด Pain Point และ Punchline จากเนื้อหามาตั้งชื่อให้ดึงดูดที่สุด)
