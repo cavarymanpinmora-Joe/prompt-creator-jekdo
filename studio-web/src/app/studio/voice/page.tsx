@@ -20,6 +20,7 @@ export default function VoicePage() {
     const { parsedChunks, updateChunk, setStep } = useStudioStore();
     const [selectedVoice, setSelectedVoice] = useState("Kore");
     const [generatingAll, setGeneratingAll] = useState(false);
+    const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [loadingIdx, setLoadingIdx] = useState<number | null>(null);
     const [error, setError] = useState("");
 
@@ -41,11 +42,15 @@ export default function VoicePage() {
 
     async function generateAll() {
         setGeneratingAll(true); setError("");
-        for (let i = 0; i < parsedChunks.length; i++) {
+        const total = parsedChunks.length;
+        for (let i = 0; i < total; i++) {
+            setGeneratingProgress({ current: i + 1, total });
             await generateVoiceForChunk(i);
         }
         setGeneratingAll(false);
+        setGeneratingProgress(null);
     }
+
 
     return (
         <div className="step-panel space-y-6 pt-4">
@@ -71,14 +76,32 @@ export default function VoicePage() {
                     disabled={generatingAll || parsedChunks.length === 0}
                     className="w-full py-3 rounded-xl font-semibold text-purple-300 bg-purple-600/20 border border-purple-500/30 hover:bg-purple-600/30 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                    {generatingAll ? <><Loader2 size={16} className="animate-spin" /> กำลังสร้างเสียงทั้งหมด...</> : <><Volume2 size={16} /> สร้างเสียงทั้งหมด</>}
+                    {generatingAll ? (
+                        <><Loader2 size={16} className="animate-spin" /> กำลังสร้างเสียงทั้งหมด...{generatingProgress ? ` (${generatingProgress.current}/${generatingProgress.total})` : ''}</>
+                    ) : (
+                        <><Volume2 size={16} /> สร้างเสียงทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
+                    )}
                 </button>
+
+                {/* Audio completion summary */}
+                {parsedChunks.length > 0 && (() => {
+                    const doneCount = parsedChunks.filter(c => c.audioBlob).length;
+                    const color = doneCount === parsedChunks.length ? 'text-green-400 bg-green-500/10 border-green-500/20' : 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20';
+                    return (
+                        <div className={`mt-3 px-4 py-2 rounded-xl border text-sm flex items-center gap-2 ${color}`}>
+                            <Volume2 size={14} />
+                            เสียงพร้อมแล้ว: <strong>{doneCount}/{parsedChunks.length} ฉาก</strong>
+                            {doneCount === parsedChunks.length && ' ✅ พร้อม Export!'}
+                        </div>
+                    );
+                })()}
             </div>
 
             {/* Per-scene chunks */}
             {parsedChunks.length === 0 ? (
                 <div className="glass-card p-8 text-center text-slate-500">
                     ← กรุณากลับไปสร้างบทที่ กล่อง 2 ก่อน
+
                 </div>
             ) : (
                 <div className="space-y-3">
