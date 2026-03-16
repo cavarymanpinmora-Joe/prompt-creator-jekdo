@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { usePersonaStore, useStoryEngineStore, useSettingsStore, StoryPersonaData } from '@/lib/store';
+import { usePersonaStore, useStoryEngineStore, useSettingsStore, StoryPersonaData, PackagingPersona } from '@/lib/store';
 import { callAI } from '@/lib/api';
 
 const LENGTH_MAP: Record<string, { min: number; max: number; label: string }> = {
@@ -93,6 +93,72 @@ function PersonaForm({ initial, onSave, onClose, existingNames }: PersonaFormPro
     );
 }
 
+// ─── Packaging Persona Form Modal ─────────────────────────────────────────────
+
+interface PackagingPersonaFormProps {
+    initial?: { index: number; data: PackagingPersona };
+    onSave: (index: number, data: PackagingPersona) => void;
+    onClose: () => void;
+}
+
+function PackagingPersonaForm({ initial, onSave, onClose }: PackagingPersonaFormProps) {
+    const [name, setName] = useState(initial?.data.name ?? '');
+    const [system, setSystem] = useState(initial?.data.system ?? '');
+    const [err, setErr] = useState('');
+
+    function save() {
+        const n = name.trim();
+        if (!n) return setErr('กรุณาใส่ชื่อบทบาท');
+        if (!system.trim()) return setErr('กรุณาใส่ System Prompt');
+        onSave(initial?.index ?? -1, { name: n, system: system.trim() });
+    }
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+            <div className="w-full max-w-2xl bg-[#0d0d1f] border border-white/15 rounded-2xl p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center justify-between">
+                    <h2 className="font-bold text-white text-base">
+                        {initial ? '✏️ แก้ไขบทบาท' : '➕ เพิ่มบทบาทใหม่'} (Packaging Persona)
+                    </h2>
+                    <button onClick={onClose} className="text-white/40 hover:text-white/80 transition-colors text-xl leading-none">×</button>
+                </div>
+
+                {err && <p className="text-red-400 text-sm">{err}</p>}
+
+                <div className="flex flex-col gap-1">
+                    <label className="text-xs text-white/50 uppercase tracking-wide">ชื่อบทบาท *</label>
+                    <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="เช่น Packaging Standard, Packaging Short Clip"
+                        className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-violet-400"
+                    />
+                </div>
+
+                <div className="flex flex-col gap-1">
+                    <label className="text-xs text-white/50 uppercase tracking-wide">System Prompt (Box 3) *</label>
+                    <p className="text-xs text-white/30">System prompt สำหรับ AI สร้าง Packaging — copy มาจาก System Factory กล่องที่ 3 ได้เลย</p>
+                    <textarea
+                        value={system}
+                        onChange={(e) => setSystem(e.target.value)}
+                        rows={12}
+                        placeholder="[Role: Packaging Persona สำหรับช่อง ...]&#10;คุณคือผู้เชี่ยวชาญด้าน YouTube Algorithm..."
+                        className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-white/20 font-mono resize-none focus:outline-none focus:border-violet-400"
+                    />
+                </div>
+
+                <div className="flex gap-3 mt-2">
+                    <button onClick={onClose} className="flex-1 py-2 rounded-xl text-sm text-white/60 border border-white/15 hover:bg-white/5 transition-colors">ยกเลิก</button>
+                    <button onClick={save} className="flex-[2] py-2 rounded-xl text-sm font-semibold text-white bg-violet-600 hover:bg-violet-500 transition-colors">บันทึกบทบาท</button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
 export default function StoryPage() {
@@ -100,6 +166,7 @@ export default function StoryPage() {
         storyPersonas, activeStoryPersona, setActiveStoryPersona,
         upsertStoryPersona, deleteStoryPersona,
         packagingPersonas, activePackagingIndex, setActivePackagingIndex,
+        upsertPackagingPersona, deletePackagingPersona,
     } = usePersonaStore();
 
     const {
@@ -115,10 +182,14 @@ export default function StoryPage() {
     const [activeTab, setActiveTab] = useState<'story' | 'packaging'>('story');
     const [copied, setCopied] = useState(false);
 
-    // Persona manager state
+    // Story persona manager state
     const [showForm, setShowForm] = useState(false);
     const [editTarget, setEditTarget] = useState<string | null>(null);
     const [showPersonaPanel, setShowPersonaPanel] = useState(false);
+
+    // Packaging persona manager state
+    const [showPkgForm, setShowPkgForm] = useState(false);
+    const [pkgEditTarget, setPkgEditTarget] = useState<number | null>(null);
 
     const personaNames = Object.keys(storyPersonas);
     const persona = storyPersonas[activeStoryPersona];
@@ -189,6 +260,23 @@ export default function StoryPage() {
         if (!confirm(`ลบบทบาท "${name}" ออกหรือไม่?`)) return;
         deleteStoryPersona(name);
         if (activeStoryPersona === name) setActiveStoryPersona('');
+    }
+
+    function handleSavePkgPersona(index: number, data: PackagingPersona) {
+        upsertPackagingPersona(index, data);
+        // select the newly added/edited persona
+        if (index < 0) {
+            setActivePackagingIndex(packagingPersonas.length); // new item pushed to end
+        }
+        setShowPkgForm(false);
+        setPkgEditTarget(null);
+    }
+
+    function handleDeletePkgPersona(index: number) {
+        const name = packagingPersonas[index]?.name ?? '';
+        if (!confirm(`ลบบทบาท "${name}" ออกหรือไม่?`)) return;
+        deletePackagingPersona(index);
+        if (activePackagingIndex === index) setActivePackagingIndex(-1);
     }
 
     const editPersonaData = editTarget ? { name: editTarget, data: storyPersonas[editTarget] } : undefined;
@@ -327,17 +415,42 @@ export default function StoryPage() {
                         ) : (
                             <div className="h-full flex flex-col gap-3">
                                 {storyResult && (
-                                    <div className="flex gap-2 items-center shrink-0">
+                                    <div className="flex gap-2 items-center shrink-0 flex-wrap">
+                                        {/* Packaging Persona selector + CRUD */}
                                         <select
                                             value={activePackagingIndex}
                                             onChange={(e) => setActivePackagingIndex(Number(e.target.value))}
-                                            className="text-sm bg-white/10 border border-white/20 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-violet-400 flex-1"
+                                            className="text-sm bg-white/10 border border-white/20 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-violet-400 flex-1 min-w-[160px]"
                                         >
                                             <option value={-1} className="bg-gray-900">-- เลือก Packaging Persona --</option>
                                             {packagingPersonas.map((p, i) => (
                                                 <option key={i} value={i} className="bg-gray-900">{p.name}</option>
                                             ))}
                                         </select>
+
+                                        {/* Add button */}
+                                        <button
+                                            onClick={() => { setPkgEditTarget(null); setShowPkgForm(true); }}
+                                            className="text-xs px-2.5 py-1.5 rounded-lg bg-violet-600/30 hover:bg-violet-600/50 text-violet-300 border border-violet-500/40 transition-colors"
+                                            title="เพิ่ม Packaging Persona"
+                                        >➕</button>
+
+                                        {/* Edit + Delete (only when one is selected) */}
+                                        {activePackagingIndex >= 0 && (
+                                            <>
+                                                <button
+                                                    onClick={() => { setPkgEditTarget(activePackagingIndex); setShowPkgForm(true); }}
+                                                    className="text-xs px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/60 border border-white/15 transition-colors"
+                                                    title="แก้ไขบทบาทนี้"
+                                                >✏️</button>
+                                                <button
+                                                    onClick={() => handleDeletePkgPersona(activePackagingIndex)}
+                                                    className="text-xs px-2.5 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/40 text-red-300 border border-red-500/30 transition-colors"
+                                                    title="ลบบทบาทนี้"
+                                                >🗑️</button>
+                                            </>
+                                        )}
+
                                         <button
                                             onClick={handleGeneratePkg}
                                             disabled={isGeneratingPkg || activePackagingIndex < 0}
@@ -367,13 +480,22 @@ export default function StoryPage() {
                 </div>
             </div>
 
-            {/* Persona Form Modal */}
+            {/* Story Persona Form Modal */}
             {showForm && (
                 <PersonaForm
                     initial={editPersonaData}
                     onSave={handleSavePersona}
                     onClose={() => { setShowForm(false); setEditTarget(null); }}
                     existingNames={personaNames}
+                />
+            )}
+
+            {/* Packaging Persona Form Modal */}
+            {showPkgForm && (
+                <PackagingPersonaForm
+                    initial={pkgEditTarget !== null ? { index: pkgEditTarget, data: packagingPersonas[pkgEditTarget] } : undefined}
+                    onSave={handleSavePkgPersona}
+                    onClose={() => { setShowPkgForm(false); setPkgEditTarget(null); }}
                 />
             )}
 
