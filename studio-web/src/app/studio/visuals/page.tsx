@@ -9,11 +9,21 @@ import { callAI, generateImage } from "@/lib/api";
 export default function VisualsPage() {
     const router = useRouter();
     const { parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue, setStep } = useStudioStore();
-    const { imageProvider } = useSettingsStore();
+    const { imageProvider, setSettings } = useSettingsStore();
     const [aspect, setAspect] = useState("16:9");
+    const [localProvider, setLocalProvider] = useState<'flux' | 'kie' | 'google'>(imageProvider);
+    const [generatingAll, setGeneratingAll] = useState(false);
+    const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
     const [error, setError] = useState("");
     const dnaInputRef = useRef<HTMLInputElement>(null);
+
+    // Label lookup for model names
+    const MODEL_LABELS: Record<string, string> = {
+        google: '🔷 Google AI — Nano Banana 2',
+        kie:    '🟣 Kie.ai — nano-banana-2',
+        flux:   '⚡ Flux — Dev / Phoenix (Cloudflare)',
+    };
 
     function handleDnaUpload(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
@@ -35,6 +45,8 @@ export default function VisualsPage() {
     async function handleGenerateImage(chunkIdx: number) {
         setGeneratingIdx(`${chunkIdx}`);
         setError("");
+        // Temporarily set imageProvider to localProvider for this call
+        setSettings({ imageProvider: localProvider });
         try {
             let prompt = parsedChunks[chunkIdx].visualCues?.[0]?.prompt;
             if (!prompt) {
@@ -51,9 +63,14 @@ export default function VisualsPage() {
     }
 
     async function generateAll() {
-        for (let i = 0; i < parsedChunks.length; i++) {
+        setGeneratingAll(true); setError("");
+        const total = parsedChunks.length;
+        for (let i = 0; i < total; i++) {
+            setGeneratingProgress({ current: i + 1, total });
             await handleGenerateImage(i);
         }
+        setGeneratingAll(false);
+        setGeneratingProgress(null);
     }
 
     return (
@@ -68,12 +85,25 @@ export default function VisualsPage() {
                         <option value="16:9">Horizontal (16:9) - YouTube</option>
                     </select>
                 </div>
-                <div className="flex-1 min-w-[180px]">
-                    <label className="block text-xs text-slate-400 mb-1">Provider</label>
-                    <div className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-slate-300">
-                        {imageProvider === "google" ? "🔷 Google AI Studio" : imageProvider === "kie" ? "🟣 Kie.ai" : "⚡ Flux"}
-                    </div>
+                <div className="flex-1 min-w-[200px]">
+                    <label className="block text-xs text-slate-400 mb-1">Image Model</label>
+                    <select
+                        value={localProvider}
+                        onChange={(e) => setLocalProvider(e.target.value as 'flux' | 'kie' | 'google')}
+                        className="w-full"
+                    >
+                        <option value="google">🔷 Google AI — Nano Banana 2</option>
+                        <option value="kie">🟣 Kie.ai — nano-banana-2</option>
+                        <option value="flux">⚡ Flux — Dev / Phoenix</option>
+                    </select>
                 </div>
+                {localProvider !== imageProvider && (
+                    <div className="flex items-end pb-0.5">
+                        <span className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-lg">
+                            ⚠️ ต่างจาก Settings ({MODEL_LABELS[imageProvider]})
+                        </span>
+                    </div>
+                )}
             </div>
 
             {/* DNA Cover Upload */}
@@ -104,12 +134,17 @@ export default function VisualsPage() {
             {/* Generate All */}
             <button
                 onClick={generateAll}
-                disabled={!!generatingIdx}
+                disabled={generatingAll || !!generatingIdx || parsedChunks.length === 0}
                 className="w-full py-3 rounded-xl font-semibold text-amber-300 bg-amber-600/20 border border-amber-500/30 hover:bg-amber-600/30 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
             >
-                {generatingIdx ? <><Loader2 size={16} className="animate-spin" /> กำลังสร้างทั้งหมด...</> : <><Wand2 size={16} /> สร้างภาพทั้งหมด</>}
+                {generatingAll ? (
+                    <><Loader2 size={16} className="animate-spin" /> กำลังสร้างทั้งหมด...{generatingProgress ? ` (${generatingProgress.current}/${generatingProgress.total})` : ''}</>
+                ) : (
+                    <><Wand2 size={16} /> สร้างภาพทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
+                )}
             </button>
             {error && <p className="text-red-400 text-sm">{error}</p>}
+
 
             {/* Per-scene cards */}
             {parsedChunks.length === 0 ? (
