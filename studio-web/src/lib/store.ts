@@ -31,11 +31,10 @@ export interface IdeaCard {
 // For AI Assistant: { name: { system: string } }
 export type AssistantPersonaMap = Record<string, string>;
 
-// For Story: { name: { storytellerPrompt, ideatorPrompt, linkedPkgPersonaIndex } }
+// For Story: { name: { storyRole, storytellerPrompt } }
 export interface StoryPersonaData {
-    storytellerPrompt: string;
-    ideatorPrompt?: string;
-    linkedPkgPersonaIndex: number; // -1 = none
+    storyRole: string;           // Main system prompt (Box 1 from System Factory)
+    storytellerPrompt?: string;  // Optional extra instructions
 }
 export type StoryPersonaMap = Record<string, StoryPersonaData>;
 

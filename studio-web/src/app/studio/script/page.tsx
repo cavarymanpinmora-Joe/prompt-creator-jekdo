@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Scroll, Loader2, ArrowLeft, ArrowRight, PenLine } from "lucide-react";
-import { useStudioStore, useSettingsStore } from "@/lib/store";
+import { useStudioStore, useSettingsStore, usePersonaStore } from "@/lib/store";
 import { callAI } from "@/lib/api";
 
 // Parse script into scene chunks by [ON-SCREEN TEXT] markers
@@ -28,17 +28,25 @@ export default function ScriptPage() {
     const router = useRouter();
     const { topicInput, setTopicInput, scriptText, setScriptText, setParsedChunks, setStep } = useStudioStore();
     const { geminiApiKey } = useSettingsStore();
+    const { storyPersonas } = usePersonaStore();
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [selectedPersona, setSelectedPersona] = useState<string>("");
+
+    const personaNames = Object.keys(storyPersonas);
 
     async function handleGenerate() {
         if (!topicInput.trim()) return setError("กรุณาระบุหัวข้อ");
         if (!geminiApiKey) return setError("กรุณาใส่ Gemini API Key");
         setError(""); setLoading(true);
         try {
-            const prompt = `คุณคือ Storyteller ผู้เชี่ยวชาญสร้างสคริปต์ YouTube
-หัวข้อ: ${topicInput}
+            const personaData = selectedPersona ? storyPersonas[selectedPersona] : null;
+            const systemBlock = personaData
+                ? `[SYSTEM INSTRUCTION]\n${personaData.storyRole}\n\n`
+                : `[SYSTEM INSTRUCTION]\nคุณคือ Storyteller ผู้เชี่ยวชาญสร้างสคริปต์ YouTube\n\n`;
+
+            const prompt = `${systemBlock}หัวข้อ: ${topicInput}
 
 สร้างสคริปต์ภาษาไทยที่สมบูรณ์ โดยแบ่งทุกฉากด้วยรูปแบบ:
 [ON-SCREEN TEXT]: ชื่อฉาก
@@ -74,6 +82,24 @@ export default function ScriptPage() {
                 </h2>
 
                 <div className="space-y-4">
+                    {/* Persona selector */}
+                    <div>
+                        <label className="block text-sm text-slate-400 mb-2">
+                            บทบาท (Story Persona)
+                            <span className="ml-2 text-xs text-slate-500">— เพิ่มบทบาทได้ที่หน้า Story Engine</span>
+                        </label>
+                        <select
+                            value={selectedPersona}
+                            onChange={(e) => setSelectedPersona(e.target.value)}
+                            className="w-full bg-white/8 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-400"
+                        >
+                            <option value="">— ใช้ Default Script Writer —</option>
+                            {personaNames.map((name) => (
+                                <option key={name} value={name} className="bg-gray-900">{name}</option>
+                            ))}
+                        </select>
+                    </div>
+
                     <div>
                         <label className="block text-sm text-slate-400 mb-2">หัวข้อที่เลือก</label>
                         <textarea
