@@ -254,6 +254,7 @@ let state = {
     // Image Generation settings
     imageProvider: localStorage.getItem("image_provider") || "flux",
     fluxBaseUrl: localStorage.getItem("flux_base_url") || "",
+    googleImageModel: localStorage.getItem("google_image_model") || "gemini-3.1-flash-image-preview",
     productImage: null,
     modelImage: null,
     personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}"),
@@ -433,6 +434,7 @@ const els = {
     fluxBaseUrlInput: document.getElementById('fluxBaseUrl'),
     fluxImageSettingsGroup: document.getElementById('fluxImageSettingsGroup'),
     kieImageSettingsGroup: document.getElementById('kieImageSettingsGroup'),
+    googleImageSettingsGroup: document.getElementById('googleImageSettingsGroup'),
     // Studio TTS (Step 3)
     studioVoiceSelect: document.getElementById('studioVoiceSelect'),
     studioVoiceProviderHint: document.getElementById('studioVoiceProviderHint'),
@@ -495,11 +497,15 @@ function init() {
     // Restore Image Generation settings
     if (state.fluxBaseUrl) els.fluxBaseUrlInput.value = state.fluxBaseUrl;
     // Restore image provider radio
-    const imgProvRadio = document.getElementById(state.imageProvider === 'kie' ? 'imgProviderKie' : 'imgProviderFlux');
+    let imgProvRadioId = 'imgProviderFlux';
+    if (state.imageProvider === 'kie') imgProvRadioId = 'imgProviderKie';
+    else if (state.imageProvider === 'google') imgProvRadioId = 'imgProviderGoogle';
+    const imgProvRadio = document.getElementById(imgProvRadioId);
     if (imgProvRadio) imgProvRadio.checked = true;
     // Show/hide image settings groups
     if (els.fluxImageSettingsGroup) els.fluxImageSettingsGroup.style.display = state.imageProvider === 'flux' ? 'block' : 'none';
     if (els.kieImageSettingsGroup) els.kieImageSettingsGroup.style.display = state.imageProvider === 'kie' ? 'block' : 'none';
+    if (els.googleImageSettingsGroup) els.googleImageSettingsGroup.style.display = state.imageProvider === 'google' ? 'block' : 'none';
     // Update Step 4 model dropdown based on image provider
     updateImageModelDropdown(state.imageProvider);
     // Populate voice dropdown
@@ -1308,6 +1314,10 @@ function setupSettingsEvents() {
         localStorage.setItem("image_provider", selectedImageProvider);
         state.fluxBaseUrl = els.fluxBaseUrlInput.value.trim();
         localStorage.setItem("flux_base_url", state.fluxBaseUrl);
+        // Show/hide image settings groups based on provider
+        if (els.fluxImageSettingsGroup) els.fluxImageSettingsGroup.style.display = selectedImageProvider === 'flux' ? 'block' : 'none';
+        if (els.kieImageSettingsGroup) els.kieImageSettingsGroup.style.display = selectedImageProvider === 'kie' ? 'block' : 'none';
+        if (els.googleImageSettingsGroup) els.googleImageSettingsGroup.style.display = selectedImageProvider === 'google' ? 'block' : 'none';
         // Update Step 4 model dropdown
         updateImageModelDropdown(selectedImageProvider);
 
@@ -1368,10 +1378,14 @@ function setupSettingsEvents() {
     // Image Provider radio toggle
     document.querySelectorAll('input[name="imageProvider"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
-            const isKie = e.target.value === 'kie';
-            if (els.fluxImageSettingsGroup) els.fluxImageSettingsGroup.style.display = isKie ? 'none' : 'block';
+            const val = e.target.value;
+            const isKie = val === 'kie';
+            const isGoogle = val === 'google';
+            const isFlux = !isKie && !isGoogle;
+            if (els.fluxImageSettingsGroup) els.fluxImageSettingsGroup.style.display = isFlux ? 'block' : 'none';
             if (els.kieImageSettingsGroup) els.kieImageSettingsGroup.style.display = isKie ? 'block' : 'none';
-            updateImageModelDropdown(e.target.value);
+            if (els.googleImageSettingsGroup) els.googleImageSettingsGroup.style.display = isGoogle ? 'block' : 'none';
+            updateImageModelDropdown(val);
         });
     });
 }
@@ -5279,8 +5293,12 @@ function updateImageModelDropdown(provider) {
     select.innerHTML = '';
     if (provider === 'kie') {
         select.innerHTML = `
-            <option value="nano-banana-2" selected>nano-banana-2</option>
-            <option value="gpt-image">GPT-Image-1.5</option>
+            <option value="nano-banana-2" selected>nano-banana-2 (Kie.ai)</option>
+            <option value="gpt-image">GPT-Image-1.5 (Kie.ai)</option>
+        `;
+    } else if (provider === 'google') {
+        select.innerHTML = `
+            <option value="gemini-3.1-flash-image-preview" selected>🍌 Nano Banana 2 (Gemini 3.1 Flash Image)</option>
         `;
     } else {
         select.innerHTML = `
@@ -5466,7 +5484,35 @@ async function studioGenerateSceneImage(slotKey) {
                 }
             }
             if (!imageUrl) throw new Error("หมดเวลารอภาพจาก Kie.ai (Timeout)");
-        }
+
+        } else if (model === 'gemini-3.1-flash-image-preview') {
+            // Google AI Studio Image Generation (Nano Banana 2 / Imagen 4)
+            const googleKey = state.apiKey;
+            if (!googleKey) { showToast('⚠️ กรุณาใส่ Gemini API Key ในหน้า Settings ก่อน', 'error'); return; }
+
+            // Nano Banana 2 (Gemini Flash Image) via generateContent
+            {
+                const geminiRes = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${googleKey}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+                        })
+                    }
+                );
+                if (!geminiRes.ok) {
+                    const errText = await geminiRes.text();
+                    throw new Error(`Nano Banana 2 API Error ${geminiRes.status}: ${errText.substring(0, 200)}`);
+                }
+                const geminiData = await geminiRes.json();
+                const part = geminiData.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                if (!part?.inlineData) throw new Error('ไม่ได้รูปภาพจาก Nano Banana 2');
+                imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+            }
+        } // end google else-if
 
         if (!imageUrl) throw new Error('ไม่สามารถสร้างรูปภาพได้');
 

@@ -1335,6 +1335,12 @@
                                     style="accent-color: #c084fc;">
                                 <span style="font-weight:500;">🟣 Kie.ai Image</span>
                             </label>
+                            <label class="provider-radio"
+                                style="flex:1; min-width: 160px; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:2px solid var(--glass-border); cursor:pointer; transition: all 0.3s;">
+                                <input type="radio" name="imageProvider" value="google" id="imgProviderGoogle"
+                                    style="accent-color: #4285f4;">
+                                <span style="font-weight:500;">🔷 Google AI Studio</span>
+                            </label>
                         </div>
                     </div>
                     <!-- Flux / Phoenix Settings -->
@@ -1353,6 +1359,13 @@
                         <p style="color: var(--text-gray); font-size: 0.85rem; margin: 0; opacity: 0.8;">
                             <i class="fa-solid fa-link" style="color: #c084fc;"></i> ใช้ Kie.ai API Key จากด้านบน
                         </p>
+                    </div>
+                    <!-- Google AI Studio Image Settings (uses shared Gemini key) -->
+                    <div id="googleImageSettingsGroup" style="display: none;">
+                        <p style="color: var(--text-gray); font-size: 0.85rem; margin: 0 0 8px; opacity: 0.8;">
+                            <i class="fa-solid fa-link" style="color: #4285f4;"></i> ใช้ Gemini API Key จาก Section 1 (ฟรีขณะทดสอบ)
+                        </p>
+                        <small style="color: var(--text-gray); opacity: 0.65;">รองรับ: Nano Banana 2 (Gemini 3.1 Flash Image), Imagen 4</small>
                     </div>
                 </div>
 
