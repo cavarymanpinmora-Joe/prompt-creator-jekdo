@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, ArrowLeft, FileArchive, CheckCircle } from "lucide-react";
-import { useStudioStore } from "@/lib/store";
+import { Download, Loader2, ArrowLeft, FileArchive, CheckCircle, Package } from "lucide-react";
+import { useStudioStore, usePersonaStore, useSettingsStore } from "@/lib/store";
 import JSZip from "jszip";
+import { callAI } from "@/lib/api";
 
 async function getAudioDuration(blob: Blob): Promise<number> {
     return new Promise((resolve) => {
@@ -25,13 +26,39 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 
 export default function ExportPage() {
     const router = useRouter();
-    const { parsedChunks, dnaCoverFile, dnaCoverUrl, scriptText, setStep } = useStudioStore();
+    const { parsedChunks, dnaCoverFile, dnaCoverUrl, scriptText, setStep, packagingText, setPackagingText } = useStudioStore();
+    const { studioPersonas, activeStudioPersona } = usePersonaStore();
+    const { geminiApiKey, openaiApiKey, aiProvider } = useSettingsStore();
+
     const [building, setBuilding] = useState(false);
     const [done, setDone] = useState(false);
     const [error, setError] = useState("");
+    const [generatingPkg, setGeneratingPkg] = useState(false);
 
     const audioCount = parsedChunks.filter((c) => c.audioBlob).length;
     const imageCount = parsedChunks.filter((c) => c.visualCues?.[0]?.imageUrl).length;
+
+    const currentStudioPersona = studioPersonas[activeStudioPersona];
+    const pkgPrompt = currentStudioPersona?.packagingPrompt;
+
+    async function handleGeneratePackaging() {
+        if (!scriptText) return setError("ไม่มี Script สำหรับสร้าง Packaging");
+        if (!pkgPrompt) return setError("ไม่ได้ใส่คำสั่ง Packaging เอาไว้ในบทบาทนี้ (เพิ่มข้อมูลในกล่อง 3 ได้ที่หน้า Ideator)");
+
+        const apiKey = aiProvider === "openai" ? openaiApiKey : geminiApiKey;
+        if (!apiKey) return setError("กรุณาตั้งค่า API Key ใน Settings ก่อน");
+
+        setError(""); setGeneratingPkg(true);
+        try {
+            const prompt = `[SYSTEM INSTRUCTION]\n${pkgPrompt}\n\n[SCRIPT]\n${scriptText}`;
+            const result = await callAI(prompt);
+            setPackagingText(result);
+        } catch (e: unknown) {
+            setError(`สร้าง Packaging ผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
+        } finally {
+            setGeneratingPkg(false);
+        }
+    }
 
     async function handleDownload() {
         setBuilding(true); setDone(false); setError("");
@@ -98,6 +125,7 @@ export default function ExportPage() {
 
             zip.file("script.json", JSON.stringify(scriptJson, null, 2));
             if (scriptText) zip.file("script.txt", scriptText);
+            if (packagingText) zip.file("packaging.txt", packagingText);
 
             const blob = await zip.generateAsync({ type: "blob" });
             const url = URL.createObjectURL(blob);
@@ -148,8 +176,46 @@ export default function ExportPage() {
                             </span>
                             <span className="text-slate-300">DNA Cover: <strong>{dnaCoverFile ? "พร้อม" : "ไม่มี"}</strong></span>
                         </div>
+                        <div className="flex items-center gap-2 col-span-2 mt-1 pt-3 border-t border-white/10">
+                            <span className={packagingText ? "text-violet-400" : "text-slate-500"}>
+                                {packagingText ? "✅" : "—"}
+                            </span>
+                            <span className="text-slate-300">Packaging Metadata: <strong>{packagingText ? "พร้อมรวมในโฟลเดอร์" : "ไม่ได้สร้าง"}</strong></span>
+                        </div>
                     </div>
                 </div>
+
+                {/* Packaging Generator */}
+                {pkgPrompt && (
+                    <div className="bg-violet-900/10 border border-violet-500/20 rounded-xl p-4 mb-6">
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <h3 className="text-sm font-semibold text-violet-300 flex items-center gap-2 mb-1">
+                                    <Package size={16} /> สร้าง Metadata & ปกคลิป
+                                </h3>
+                                <p className="text-xs text-slate-400">
+                                    ใช้คำสั่ง Packaging ของบทบาท <strong className="text-violet-400">{activeStudioPersona}</strong> เพื่อคิดชื่อคลิป, Description, และไอเดียปก YouTube
+                                </p>
+                            </div>
+                            <button
+                                onClick={handleGeneratePackaging}
+                                disabled={generatingPkg || !scriptText}
+                                className="shrink-0 px-4 py-2 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg hover:bg-violet-600/30 transition-colors text-sm font-medium disabled:opacity-50 flex items-center gap-2"
+                            >
+                                {generatingPkg ? <><Loader2 size={14} className="animate-spin" /> กำลังคิด...</> : "สร้าง Packaging"}
+                            </button>
+                        </div>
+
+                        {packagingText && (
+                            <div className="mt-4 pt-4 border-t border-violet-500/10">
+                                <h4 className="text-xs font-semibold text-violet-400 mb-2">Preview (ข้อมูลจะถูกเซฟอยู่ใน packaging.txt)</h4>
+                                <div className="bg-black/30 rounded-lg p-3 max-h-40 overflow-y-auto">
+                                    <pre className="text-[10px] text-slate-300 whitespace-pre-wrap font-mono">{packagingText}</pre>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
 

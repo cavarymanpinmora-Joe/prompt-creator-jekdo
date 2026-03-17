@@ -9,50 +9,82 @@ import { callAI } from "@/lib/api";
 // Parse script into scene chunks by [ON-SCREEN TEXT] markers
 function parseScript(text: string) {
     const chunks: { cue: string; text: string }[] = [];
-    const regex = /\[ON-SCREEN TEXT\]:\s*(.+?)(?=\[ON-SCREEN TEXT\]:|$)/gis;
+
+    // Improved Regex: Handle variations like "[ON-SCREEN TEXT]", "ON-SCREEN TEXT:", "[ON-SCREEN TEXT:]"
+    // It looks for "ON-SCREEN TEXT" optionally wrapped in brackets and optionally followed by a colon.
+    const regex = /(?:\[?ON-SCREEN TEXT\]?:?)\s*(.+?)(?=(?:\[?ON-SCREEN TEXT\]?:?)|$)/gis;
+
     let match;
     while ((match = regex.exec(text)) !== null) {
         const full = match[1].trim();
         const lines = full.split(/\n/).filter(Boolean);
-        const cue = lines[0];
-        const body = lines.slice(1).join("\n").trim();
-        if (cue) chunks.push({ cue, text: body });
+        // Clean up the cue by removing any lingering brackets or colons that might have slipped through
+        let cue = lines[0] || "";
+        cue = cue.replace(/^\[?ON-SCREEN TEXT\]?:?\s*/i, '').trim();
+
+        // Filter out any lines that look like [B-ROLL: ...] so TTS doesn't read them
+        const bodyLines = lines.slice(1).filter(line => !line.match(/\[B-ROLL:/i));
+        const body = bodyLines.join("\n").trim();
+
+        if (cue || body) chunks.push({ cue, text: body });
     }
     if (chunks.length === 0) {
-        chunks.push({ cue: "Full Script", text: text.trim() });
+        chunks.push({ cue: "Full Script (No Markers Found)", text: text.trim() });
     }
     return chunks;
 }
 
 export default function ScriptPage() {
     const router = useRouter();
-    const { topicInput, setTopicInput, scriptText, setScriptText, setParsedChunks, setStep } = useStudioStore();
+    const { topicInput, setTopicInput, scriptText, setScriptText, setParsedChunks, setStep, length } = useStudioStore();
     const { geminiApiKey } = useSettingsStore();
-    const { storyPersonas } = usePersonaStore();
+    const { studioPersonas, activeStudioPersona, setActiveStudioPersona } = usePersonaStore();
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
-    const [selectedPersona, setSelectedPersona] = useState<string>("");
 
-    const personaNames = Object.keys(storyPersonas);
+    const personaNames = Object.keys(studioPersonas);
+    const currentPersona = studioPersonas[activeStudioPersona];
 
     async function handleGenerate() {
         if (!topicInput.trim()) return setError("กรุณาระบุหัวข้อ");
         if (!geminiApiKey) return setError("กรุณาใส่ Gemini API Key");
         setError(""); setLoading(true);
         try {
-            const personaData = selectedPersona ? storyPersonas[selectedPersona] : null;
-            const systemBlock = personaData
-                ? `[SYSTEM INSTRUCTION]\n${personaData.storyRole}\n\n`
+            const systemBlock = currentPersona?.rolePrompt
+                ? `[SYSTEM INSTRUCTION]\n${currentPersona.rolePrompt}\n\n`
                 : `[SYSTEM INSTRUCTION]\nคุณคือ Storyteller ผู้เชี่ยวชาญสร้างสคริปต์ YouTube\n\n`;
+
+            // Map minutes to character ranges (from main.js legacy)
+            const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
+                '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
+                '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
+                '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
+                '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+            };
+
+            let lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
+            if (length && LENGTH_MAP[length]) {
+                const len = LENGTH_MAP[length];
+                lengthInstruction = `ความยาวรดับที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`;
+            }
 
             const prompt = `${systemBlock}หัวข้อ: ${topicInput}
 
-สร้างสคริปต์ภาษาไทยที่สมบูรณ์ โดยแบ่งทุกฉากด้วยรูปแบบ:
-[ON-SCREEN TEXT]: ชื่อฉาก
-(เนื้อหาพากย์ของฉากนั้น)
+[Content Density Rule]
+อัตราส่วนเนื้อหาต่อเวลา:
+- 1 นาที = ประมาณ 140-160 คำ (ภาษาไทย) หรือประมาณ 500 ตัวอักษร
+- หากผู้ใช้กำหนดเวลา 10 นาที = สคริปต์ต้องมีประมาณ 1,400-1,600 คำ
+- บังคับความยาวขั้นต่ำตาม Requirement (สำคัญมาก ห้ามเขียนน้อยกว่านี้เด็ดขาด):
+  * ${lengthInstruction}
+  (หากเนื้อหาสั้นเกินไป ให้บังคับขยายความโดยเพิ่ม Case Study เชิงลึก, ผลกระทบระยะยาว, หรือแตกประเด็นย่อยในแต่ละข้อให้ละเอียดยิบ)
+- ห้ามเขียนสั้นกว่าเกณฑ์ขั้นต่ำเด็ดขาด และห้ามยืดเยื้อจนเกินเกณฑ์สูงสุด
 
-สร้างประมาณ 5-8 ฉาก เขียนเป็นภาษาไทยที่เป็นธรรมชาติสำหรับ YouTube`;
+สร้างสคริปต์ภาษาไทยที่สมบูรณ์ โดยแบ่งฉากตามลักษณะหัวข้อหลักเท่านั้นด้วยรูปแบบ:
+[ON-SCREEN TEXT]: ชื่อหัวข้อหลัก
+(เนื้อหาพากย์ของหัวข้อนั้นๆ รวมกันเป็นก้อนเดียว ห้ามซอยย่อย)
+
+เขียนเป็นภาษาไทยที่เป็นธรรมชาติสำหรับ YouTube`;
 
             const result = await callAI(prompt);
             setScriptText(result);
@@ -85,13 +117,13 @@ export default function ScriptPage() {
                     {/* Persona selector */}
                     <div>
                         <label className="block text-sm text-slate-400 mb-2">
-                            บทบาท (Story Persona)
-                            <span className="ml-2 text-xs text-slate-500">— เพิ่มบทบาทได้ที่หน้า Story Engine</span>
+                            บทบาทที่เลือก (Studio Persona)
+                            <span className="ml-2 text-xs text-slate-500">— จัดการบทบาทได้ในไอคอนด้านบนของ Step 1</span>
                         </label>
                         <select
-                            value={selectedPersona}
-                            onChange={(e) => setSelectedPersona(e.target.value)}
-                            className="w-full bg-white/8 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-400"
+                            value={activeStudioPersona}
+                            onChange={(e) => setActiveStudioPersona(e.target.value)}
+                            className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-400"
                         >
                             <option value="">— ใช้ Default Script Writer —</option>
                             {personaNames.map((name) => (

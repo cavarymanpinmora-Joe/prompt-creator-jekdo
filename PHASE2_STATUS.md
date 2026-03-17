@@ -1,61 +1,57 @@
 # 📝 สรุปความคืบหน้า Phase 2 (Video Automation Studio)
 
-> **สำหรับ AI ที่จะมาสานต่อพรุ่งนี้:** 
-> อ่านไฟล์นี้เพื่ออัปเดตสถานะล่าสุดของโปรเจกต์ (16 มี.ค. 2026) งานส่วนใหญทำเสร็จหมดแล้ว เหลือแค่ส่วน Fashion Engine ที่รอการตัดสินใจนำมาเชื่อมต่อในอนาคต
+> **อัปเดตล่าสุด: 17 มี.ค. 2026**
+> ผลการตรวจสอบ (Audit) ยืนยันว่างานใน Phase 2 ตามที่ระบุใน `PHASE2_HANDOFF.md` ได้รับการดำเนินการครบถ้วนแล้ว (ยกเว้น Fashion Engine ที่ผู้ใช้แจ้งว่ายังใช้งานได้อยู่และขอให้ข้ามไปก่อน)
 
 ---
 
-## ✅ สิ่งที่พัฒนาเสร็จเรียบร้อยแล้ววันนี้ (Phase 2 Completed)
+## ✅ ตรวจสอบความถูกต้อง (Audit Completed - 17 Mar 2026)
 
-โค้ดทั้งหมดได้ถูก Push เข้าสู่สาขา `feature/Automation-Studio` เรียบร้อย สามารถทำงานต่อไปได้ทันที:
+จากการตรวจสอบ Source Code ล่าสุด (Branch: `feature/Automation-Studio`):
 
-### 1. Packaging Persona Manager (`/story`)
-- สร้าง Component `PackagingPersonaForm` (Modal) ສຳหรับจัดการ Packaging Persona 
-- รองรับการ ➕ เพิ่ม, ✏️ แก้ไข, และ 🗑️ ลบ Packaging Persona
-- จัดการ State เชื่อมต่อกับ `usePersonaStore` (Zustand) อัตโนมัติ
-- แสดง Dropdown เลือก Persona ในแท็บ "Packaging" ก่อนสั่ง Generate ได้เลย
+### 1. Studio Step 1: Ideator Engine
+- [x] รองรับการคิดหัวข้อ 5 แบบตามความยาวที่กำหนด
+- [x] เชื่อมต่อผลลัพธ์ไปยัง Step 2 (Script) ทันทีที่เลือก
 
-### 2. Voice Engine Enhancements (`/studio/voice`)
-- **[Complete]** นำระบบ "Chunking" มาใช้ (ตัดแบ่งบทตาม `[ON-SCREEN TEXT]`) เลเยอร์เสียงแยกตามฉากเรียบร้อย
-- เพิ่ม **Progress Counter** ที่ปุ่ม Generate All ให้แสดงสถานะแบบ Real-time เช่น "กำลังสร้าง... (3/8)"
-- เพิ่ม Banner สรุปหลัง Generate เสร็จ (เช่น "เสียงพร้อมแล้ว: 8/8 ฉาก ✅ พร้อม Export") ทำให้ UX สมบูรณ์และชัดเจนขึ้น
+### 2. Studio Step 3: Voice Engine Enhancements (`/studio/voice`)
+- [x] **Chunking System:** ตัดแบ่งบทตาม `[ON-SCREEN TEXT]` เรียบร้อย
+- [x] **Generate All Progress:** แสดงสถานะการสร้าง (X/N) แบบ Real-time
+- [x] **Completion Banner:** แสดงสรุป "เสียงพร้อมแล้ว: X/X ฉาก ✅ พร้อม Export"
 
-### 3. Visuals Engine Enhancements (`/studio/visuals`)
-- **[Complete]** Scene Cards สร้างรูปภาพต่อฉากทำเสร็จแล้ว, อัปโหลด DNA Cover ได้, เลือกสัดส่วนภาพได้ 
-- เพิ่ม **Image Model Selector (Dropdown)** ให้เลือก Provider สำหรับสร้างภาพได้โดยตรง (Google Nano Banana 2, Kie, Flux) แบบไม่ต้องกลับไปหน้า Settings
-- มีคำเตือน ⚠️ ขึ้นให้ผู้ใช้รู้หากเผลอใช้ Model ต่างจากค่า Default Setting หลัก
-- ปุ่ม Generate All ภาพแสดง Progress (X/N) เหมือนระบบเสียงแล้ว
+### 3. Studio Step 4: Visuals Engine Enhancements (`/studio/visuals`)
+- [x] **Scene Cards:** แสดงภาพตัวอย่างรายฉาก
+- [x] **Image Model Selector:** สามารถเปลี่ยน AI Provider (Google/Kie/Flux) ได้โดยตรงในหน้างาน
+- [x] **DNA Cover:** รองรับการอัปโหลดไฟล์เป็น Layer 0
+- [x] **Aspect Ratio:** รองรับ 1:1, 9:16, 16:9
+- [x] **Generate All Progress:** แสดงสถานะการสร้างภาพ (X/N)
 
-### 4. Export System (`/studio/export`)
-- ระบบ JSZip ทำงานได้สมบูรณ์ นำไฟล์ `script.json`, Audio (`.wav`), Images (`.png`/`.jpg`), และ DNA Cover มัดรวมเป็น `.zip` ไฟล์เดียวให้ดาวน์โหลดได้เลย
+### 4. Studio Step 5: Export System (`/studio/export`)
+- [x] **JSZip Integration:** มัดรวม `script.json`, `.wav`, `.png`/`.jpg` และ `script.txt`
+- [x] **DNA Cover Support:** รวมไฟล์ DNA Cover เข้าไปใน ZIP เพื่อใช้กับแอป Desktop
 
----
-
-## ⏭️ สิ่งที่ข้ามไว้ (รอทำตอนท้ายโปรเจกต์)
-
-### Task 5: Fashion Engine (`/fashion`)
-- **สถานะ:** พักไว้ก่อน (Deferred) จะทำเป็นลำดับสุดท้ายของทั้งโปรเจกต์ (Phase 4)
-- **งานที่จะทำพรุ่งนี้:** เริ่ม **Phase 3** ทันทีจากคอมพิวเตอร์ที่ทำงาน
+### 5. Packaging Persona Manager (`/story`)
+- [x] **CRUD Interface:** เพิ่ม/แก้ไข/ลบ Packaging Persona ได้แล้ว
+- [x] **Workflow Integration:** สามารถเลือก Persona ก่อนสร้าง Packaging ได้ทันที
 
 ---
 
-## 🏗️ สำหรับ Agent พรุ่งนี้: แผนงาน Phase 3
+## ⏭️ สิ่งที่เลื่อนออกไป (Deferred)
 
-เนื่องจาก Phase 2 ในส่วนที่จำเป็นเสร็จสิ้นแล้ว ให้ดำเนินการดังนี้:
-1. สลับไปที่ branch `feature/Automation-Studio` และดึงโค้ดล่าสุด (`git pull`)
-2. ตรวจสอบว่าหน้า Studio ทุกหน้าทำงานร่วมกันได้ดี (Ideator -> Script -> Voice -> Visuals -> Export)
-3. ข้ามหน้า Fashion Engine ไปก่อน
-4. **ทำตามความต้องการของผู้ใช้สำหรับ Phase 3 ต่อได้เลย** (ผู้ใช้จะเป็นคนระบุรายละเอียด Phase 3 ให้ฟังอีกที)
+### Task: Fashion Engine (`/fashion`)
+- **สถานะ:** ข้ามไปก่อนตามความต้องการของผู้ใช้ (จะกลับมาทำตอนท้ายโปรเจกต์)
+- **เหตุผล:** ระบบเดิมยังใช้งานได้ปกติ
+
+---
+
+## 🏗️ แผนงานต่อไป (Phase 3)
+
+เมื่อ Phase 2 สิ้นสุดลง (Done) ระบบพร้อมสำหรับ Phase 3 แล้ว:
+1. การตรวจสอบความลื่นไหลของ Workflow ตั้งแต่ต้นจนจบ (End-to-End Testing)
+2. การปรับปรุง UI/UX ให้ Premium และ Mobile Responsive มากขึ้น
+3. รอสรุป Requirement ของ Phase 3 จากผู้ใช้
 
 ```bash
-# ตรวจสอบว่าอยู่ branch ที่ถูกต้อง
-git checkout feature/Automation-Studio
-git pull origin feature/Automation-Studio
-
-# ติดตั้ง dependencies (หากมีการเปลี่ยนแปลง)
-cd studio-web
-npm install
-
-# รัน Server
-npm run dev
+# ปัจจุบันใช้ Branch
+git branch # feature/Automation-Studio
 ```
+

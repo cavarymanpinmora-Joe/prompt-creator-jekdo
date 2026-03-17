@@ -47,6 +47,14 @@ export interface PackagingPersona {
 // For Fashion: { name: { system: string } }
 export type FashionPersonaMap = Record<string, string>;
 
+// For Studio Content Creator (3-box system): { name: { rolePrompt, ideatorPrompt, packagingPrompt } }
+export interface StudioPersonaData {
+    rolePrompt: string;          // Box 1: Role Description
+    ideatorPrompt: string;       // Box 2: Content Ideator (Optional)
+    packagingPrompt: string;     // Box 3: Packaging Prompt (Optional)
+}
+export type StudioPersonaMap = Record<string, StudioPersonaData>;
+
 // ── Settings (persisted to localStorage) ──────────────────────────────────
 
 interface SettingsState {
@@ -114,6 +122,14 @@ interface PersonaState {
     setActivePackagingIndex: (i: number) => void;
     upsertPackagingPersona: (index: number, data: PackagingPersona) => void;
     deletePackagingPersona: (index: number) => void;
+
+    // Studio personas (Content Creator 3-box)
+    studioPersonas: StudioPersonaMap;
+    activeStudioPersona: string;
+    setStudioPersonas: (p: StudioPersonaMap) => void;
+    setActiveStudioPersona: (name: string) => void;
+    upsertStudioPersona: (name: string, data: StudioPersonaData) => void;
+    deleteStudioPersona: (name: string) => void;
 
     // Fashion personas
     fashionPersonas: FashionPersonaMap;
@@ -375,6 +391,20 @@ export const usePersonaStore = create<PersonaState>()(
                     packagingPersonas: s.packagingPersonas.filter((_, i) => i !== index),
                 })),
 
+            // ── Studio (Content Creator) ──────────────────
+            studioPersonas: {},
+            activeStudioPersona: '',
+            setStudioPersonas: (p) => set({ studioPersonas: p }),
+            setActiveStudioPersona: (name) => set({ activeStudioPersona: name }),
+            upsertStudioPersona: (name, data) =>
+                set((s) => ({ studioPersonas: { ...s.studioPersonas, [name]: data } })),
+            deleteStudioPersona: (name) =>
+                set((s) => {
+                    const p = { ...s.studioPersonas };
+                    delete p[name];
+                    return { studioPersonas: p };
+                }),
+
             // ── Fashion ──────────────────────────────────
             fashionPersonas: {},
             activeFashionPersona: '',
@@ -402,9 +432,11 @@ interface StudioState {
 
     // Step 1 — Ideator
     ideaInput: string;
+    length: string;
     generatedIdeas: IdeaCard[];
     selectedIdea: IdeaCard | null;
     setIdeaInput: (v: string) => void;
+    setLength: (v: string) => void;
     setGeneratedIdeas: (v: IdeaCard[]) => void;
     setSelectedIdea: (v: IdeaCard | null) => void;
 
@@ -415,6 +447,12 @@ interface StudioState {
     setScriptText: (v: string) => void;
 
     // Step 3 — Voice / TTS
+    voiceTone: string;
+    setVoiceTone: (v: string) => void;
+    selectedVoice: string;
+    setSelectedVoice: (v: string) => void;
+    recommendedVoiceLabel: string;
+    setRecommendedVoiceLabel: (v: string) => void;
     parsedChunks: SceneChunk[];
     setParsedChunks: (v: SceneChunk[]) => void;
     updateChunk: (idx: number, data: Partial<SceneChunk>) => void;
@@ -426,6 +464,8 @@ interface StudioState {
     updateVisualCue: (chunkIdx: number, cueIdx: number, data: Partial<VisualCue>) => void;
 
     // Step 5 — Export
+    packagingText: string;
+    setPackagingText: (v: string) => void;
     isExporting: boolean;
     setIsExporting: (v: boolean) => void;
 }
@@ -435,9 +475,11 @@ export const useStudioStore = create<StudioState>((set) => ({
     setStep: (step) => set({ currentStep: step }),
 
     ideaInput: '',
+    length: '8-10',
     generatedIdeas: [],
     selectedIdea: null,
     setIdeaInput: (v) => set({ ideaInput: v }),
+    setLength: (v) => set({ length: v }),
     setGeneratedIdeas: (v) => set({ generatedIdeas: v }),
     setSelectedIdea: (v) => set({ selectedIdea: v }),
 
@@ -446,6 +488,12 @@ export const useStudioStore = create<StudioState>((set) => ({
     setTopicInput: (v) => set({ topicInput: v }),
     setScriptText: (v) => set({ scriptText: v }),
 
+    voiceTone: '',
+    setVoiceTone: (v) => set({ voiceTone: v }),
+    selectedVoice: 'Kore',
+    setSelectedVoice: (v) => set({ selectedVoice: v }),
+    recommendedVoiceLabel: '',
+    setRecommendedVoiceLabel: (v) => set({ recommendedVoiceLabel: v }),
     parsedChunks: [],
     setParsedChunks: (v) => set({ parsedChunks: v }),
     updateChunk: (idx, data) =>
@@ -467,11 +515,13 @@ export const useStudioStore = create<StudioState>((set) => ({
             return { parsedChunks: chunks };
         }),
 
+    packagingText: '',
+    setPackagingText: (v) => set({ packagingText: v }),
     isExporting: false,
     setIsExporting: (v) => set({ isExporting: v }),
 }));
 
-// ── Story Engine State (in-memory) ─────────────────────────────────────────
+// ── Story Engine Store ──────────────────────────────────────────────────────
 
 interface StoryEngineState {
     topicInput: string;
@@ -505,6 +555,22 @@ export const useStoryEngineStore = create<StoryEngineState>((set) => ({
     setSelectedIdea: (v) => set({ selectedIdea: v }),
     setStoryResult: (v) => set({ storyResult: v }),
     setPackagingResult: (v) => set({ packagingResult: v }),
+}));
+
+// ── Fashion Store ─────────────────────────────────────────────────────────
+
+export interface FashionState {
+    productImageDataUrl: string | null;
+    modelImageDataUrl: string | null;
+    setProductImage: (url: string | null) => void;
+    setModelImage: (url: string | null) => void;
+}
+
+export const useFashionStore = create<FashionState>()((set) => ({
+    productImageDataUrl: null,
+    modelImageDataUrl: null,
+    setProductImage: (url) => set({ productImageDataUrl: url }),
+    setModelImage: (url) => set({ modelImageDataUrl: url }),
 }));
 
 // ── Assistant State (in-memory) ────────────────────────────────────────────

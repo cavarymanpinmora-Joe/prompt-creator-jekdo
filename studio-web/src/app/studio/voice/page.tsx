@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mic, Loader2, ArrowLeft, ArrowRight, Volume2 } from "lucide-react";
-import { useStudioStore } from "@/lib/store";
-import { generateTTS } from "@/lib/api";
+import { Mic, Loader2, ArrowLeft, ArrowRight, Volume2, Copy, Download, Upload, Sparkles, MessageSquareQuote } from "lucide-react";
+import { useStudioStore, usePersonaStore } from "@/lib/store";
+import { generateTTS, generateVoiceToneRecommendation } from "@/lib/api";
 
 const GEMINI_VOICES = [
     { id: "Kore", label: "Kore (ชาย - เป็นทางการ)" },
@@ -17,9 +17,17 @@ const GEMINI_VOICES = [
 
 export default function VoicePage() {
     const router = useRouter();
-    const { parsedChunks, updateChunk, setStep } = useStudioStore();
-    const [selectedVoice, setSelectedVoice] = useState("Kore");
+    const {
+        parsedChunks, updateChunk, setStep,
+        voiceTone, setVoiceTone, scriptText,
+        selectedVoice, setSelectedVoice,
+        recommendedVoiceLabel, setRecommendedVoiceLabel
+    } = useStudioStore();
+    const { studioPersonas, activeStudioPersona } = usePersonaStore();
+
+    // State initialization
     const [generatingAll, setGeneratingAll] = useState(false);
+    const [isGeneratingTone, setIsGeneratingTone] = useState(false);
     const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [loadingIdx, setLoadingIdx] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -32,7 +40,12 @@ export default function VoicePage() {
             const buffer = await generateTTS(chunk.text, selectedVoice);
             const blob = new Blob([buffer], { type: "audio/wav" });
             const url = URL.createObjectURL(blob);
-            updateChunk(idx, { audioBlob: blob, audioUrl: url, audioFilename: `scene_${idx + 1}.wav` });
+
+            // Clean cue text for filename (use cue instead of text)
+            const cueText = chunk.cue ? chunk.cue.replace(/[^a-zA-Z0-9ก-๛]/g, "") : `Scene${idx + 1}`;
+            const filename = `Scene${idx + 1}_${cueText}.wav`;
+
+            updateChunk(idx, { audioBlob: blob, audioUrl: url, audioFilename: filename });
         } catch (e: unknown) {
             setError(`Scene ${idx + 1}: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -41,7 +54,8 @@ export default function VoicePage() {
     }
 
     async function generateAll() {
-        setGeneratingAll(true); setError("");
+        setGeneratingAll(true);
+        setError("");
         const total = parsedChunks.length;
         for (let i = 0; i < total; i++) {
             setGeneratingProgress({ current: i + 1, total });
@@ -51,50 +65,140 @@ export default function VoicePage() {
         setGeneratingProgress(null);
     }
 
+    async function handleGenerateTone() {
+        setIsGeneratingTone(true);
+        setError("");
+        try {
+            const personaPrompt = studioPersonas[activeStudioPersona]?.rolePrompt || "";
+            const rec = await generateVoiceToneRecommendation(scriptText, personaPrompt);
+            setVoiceTone(rec.prompt);
+            if (rec.voiceId) {
+                setSelectedVoice(rec.voiceId);
+                const voiceInfo = GEMINI_VOICES.find(v => v.id === rec.voiceId);
+                if (voiceInfo) {
+                    setRecommendedVoiceLabel(`[${voiceInfo.id} แนะนำ]`);
+                } else {
+                    setRecommendedVoiceLabel(`[${rec.voiceId} แนะนำ]`);
+                }
+            }
+        } catch (err: any) {
+            setError(err.message || "เกิดข้อผิดพลาดในการแนะนำ Voice Tone");
+        } finally {
+            setIsGeneratingTone(false);
+        }
+    }
+
+    const handleCopy = (text: string) => {
+        navigator.clipboard.writeText(text);
+        alert("คัดลอกข้อความแล้ว!");
+    };
+
+    const handleCustomAudioUpload = (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        updateChunk(idx, { audioBlob: file, audioUrl: url, audioFilename: file.name });
+    };
+
+    // Calculate Global Stats
+    const totalChars = parsedChunks.reduce((acc, chunk) => acc + chunk.text.length, 0);
+    const doneCount = parsedChunks.filter(c => c.audioUrl).length;
+
 
     return (
         <div className="step-panel space-y-6 pt-4">
-            <div className="glass-card p-6">
-                <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                    <Mic className="text-purple-400" size={20} />
-                    กล่อง 3: AI สร้างเสียง (TTS)
-                </h2>
 
-                <div className="mb-4">
-                    <label className="block text-sm text-slate-400 mb-2">เลือกเสียง</label>
-                    <select value={selectedVoice} onChange={(e) => setSelectedVoice(e.target.value)}>
-                        {GEMINI_VOICES.map((v) => (
-                            <option key={v.id} value={v.id}>{v.label}</option>
-                        ))}
-                    </select>
+            {/* TTS Generation Box (Moved to top) */}
+            <div className="glass-card p-6">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
+                    <h2 className="text-lg font-semibold flex items-center gap-2">
+                        <Mic className="text-purple-400" size={20} />
+                        กล่อง 3: AI สร้างเสียง (TTS)
+                    </h2>
+                    {parsedChunks.length > 0 && (
+                        <div className="text-sm px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-slate-300 flex items-center gap-2 shadow-inner">
+                            <span>รวมทั้งหมด: <strong className="text-white text-base">{totalChars.toLocaleString()}</strong> ตัวอักษร</span>
+                            <span className="text-white/30">|</span>
+                            <span>{parsedChunks.length} ฉาก</span>
+                        </div>
+                    )}
                 </div>
 
-                {error && <p className="text-red-400 text-sm mb-3">{error}</p>}
+                <div className="mb-4">
+                    <label className="block text-sm text-slate-400 mb-2">เลือกเสียงพากย์</label>
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                        <select
+                            value={selectedVoice}
+                            onChange={(e) => setSelectedVoice(e.target.value)}
+                            className="w-full sm:w-auto min-w-[300px] bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-purple-500/50"
+                        >
+                            {GEMINI_VOICES.map((v) => (
+                                <option key={v.id} value={v.id}>{v.label}</option>
+                            ))}
+                        </select>
+                        {/* Recommended Voice Badge */}
+                        {recommendedVoiceLabel && (
+                            <div className="px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center gap-1.5 shadow-[0_0_10px_rgba(59,130,246,0.2)]">
+                                <Sparkles size={12} />
+                                {recommendedVoiceLabel}
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {error && <p className="text-red-400 text-sm mb-3 bg-red-500/10 border border-red-500/20 p-2 rounded-lg">{error}</p>}
 
                 <button
                     onClick={generateAll}
                     disabled={generatingAll || parsedChunks.length === 0}
-                    className="w-full py-3 rounded-xl font-semibold text-purple-300 bg-purple-600/20 border border-purple-500/30 hover:bg-purple-600/30 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full py-3.5 rounded-xl font-bold text-lg text-white bg-gradient-to-br from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-[0_0_20px_rgba(168,85,247,0.3)] transition-all disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2"
                 >
                     {generatingAll ? (
-                        <><Loader2 size={16} className="animate-spin" /> กำลังสร้างเสียงทั้งหมด...{generatingProgress ? ` (${generatingProgress.current}/${generatingProgress.total})` : ''}</>
+                        <><Loader2 size={20} className="animate-spin" /> กำลังสร้างเสียงทั้งหมด...{generatingProgress ? ` (${generatingProgress.current}/${generatingProgress.total})` : ''}</>
                     ) : (
-                        <><Volume2 size={16} /> สร้างเสียงทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
+                        <><Volume2 size={20} /> สร้างเสียงทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
                     )}
                 </button>
 
                 {/* Audio completion summary */}
                 {parsedChunks.length > 0 && (() => {
-                    const doneCount = parsedChunks.filter(c => c.audioBlob).length;
+                    const doneCount = parsedChunks.filter(c => c.audioUrl).length;
                     const color = doneCount === parsedChunks.length ? 'text-green-400 bg-green-500/10 border-green-500/20' : 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20';
                     return (
-                        <div className={`mt-3 px-4 py-2 rounded-xl border text-sm flex items-center gap-2 ${color}`}>
-                            <Volume2 size={14} />
+                        <div className={`mt-4 px-4 py-3 rounded-xl border text-sm flex items-center gap-2 ${color}`}>
+                            <Volume2 size={16} />
                             เสียงพร้อมแล้ว: <strong>{doneCount}/{parsedChunks.length} ฉาก</strong>
                             {doneCount === parsedChunks.length && ' ✅ พร้อม Export!'}
                         </div>
                     );
                 })()}
+            </div>
+
+            {/* Tone Generator Panel (Moved below TTS) */}
+            <div className="glass-card p-6 border-l-4 border-l-blue-500">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
+                    <h2 className="text-md font-semibold flex items-center gap-2 text-blue-100">
+                        <MessageSquareQuote size={18} className="text-blue-400" />
+                        โทนเสียง (Voice Tone Prompt)
+                    </h2>
+                    <button
+                        onClick={handleGenerateTone}
+                        disabled={isGeneratingTone || !scriptText}
+                        className="px-4 py-2 rounded-xl text-sm font-medium bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/40 transition-all flex items-center gap-2 disabled:opacity-50"
+                    >
+                        {isGeneratingTone ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                        AI แนะนำเสียง + โทนพากย์
+                    </button>
+                </div>
+                <div>
+                    <label className="block text-xs text-white/40 uppercase tracking-widest font-bold mb-2">แก้ไข Tone Prompt ได้อิสระ</label>
+                    <textarea
+                        value={voiceTone}
+                        onChange={(e) => setVoiceTone(e.target.value)}
+                        placeholder="คลิก 'AI แนะนำ' ด้านบนเพื่อค้นหาเสียงที่เข้ากับช่องของคุณ หรือพิมพ์คำสั่งเสียงพากย์ของคุณเองที่นี่..."
+                        className="w-full h-24 bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white/90 focus:outline-none focus:border-blue-500/50 resize-none shadow-inner"
+                    />
+                </div>
             </div>
 
             {/* Per-scene chunks */}
@@ -104,26 +208,63 @@ export default function VoicePage() {
 
                 </div>
             ) : (
-                <div className="space-y-3">
+                <div className="space-y-4">
                     {parsedChunks.map((chunk, i) => (
-                        <div key={i} className="glass-card p-4">
-                            <div className="flex items-start justify-between gap-3 mb-2">
+                        <div key={i} className="glass-card p-5 border border-white/5 hover:border-white/10 transition-colors">
+                            <div className="flex items-start justify-between gap-4 mb-3">
                                 <div className="flex-1">
-                                    <span className="text-xs font-bold text-purple-400 uppercase tracking-wide">[{chunk.cue}]</span>
-                                    <p className="text-sm text-slate-300 mt-1 line-clamp-2">{chunk.text}</p>
+                                    <h3 className="text-sm font-bold text-indigo-400 mb-2 flex items-center gap-2">
+                                        <Volume2 size={14} />
+                                        {chunk.cue || `ฉากที่ ${i + 1}`}
+                                    </h3>
+                                    <p className="text-sm text-slate-300 leading-relaxed mb-3 line-clamp-3" title={chunk.text}>{chunk.text}</p>
+
+                                    {/* Action Bar */}
+                                    <div className="flex items-center gap-3">
+                                        <span className="text-xs text-slate-500 font-mono bg-black/20 px-2 py-1 rounded-md">
+                                            ≡ {chunk.text.length} ตัวอักษร
+                                        </span>
+                                        <button
+                                            onClick={() => handleCopy(chunk.text)}
+                                            className="text-xs flex items-center gap-1 text-slate-400 hover:text-white transition-colors"
+                                        >
+                                            <Copy size={12} /> Copy
+                                        </button>
+                                    </div>
                                 </div>
+                            </div>
+
+                            {/* Generation & Controls Row */}
+                            <div className="mt-4 pt-4 border-t border-white/5 flex flex-wrap items-center gap-3">
                                 <button
                                     onClick={() => generateVoiceForChunk(i)}
                                     disabled={loadingIdx === i}
-                                    className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-1"
+                                    className="px-4 py-2 rounded-lg text-sm font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-2"
                                 >
-                                    {loadingIdx === i ? <Loader2 size={12} className="animate-spin" /> : <Volume2 size={12} />}
-                                    {loadingIdx === i ? "..." : "สร้างเสียง"}
+                                    {loadingIdx === i ? <Loader2 size={14} className="animate-spin" /> : <Volume2 size={14} />}
+                                    สร้างเสียง
                                 </button>
+
+                                <label className="cursor-pointer px-4 py-2 rounded-lg text-sm font-medium bg-white/5 border border-white/10 hover:bg-white/10 transition-all flex items-center gap-2">
+                                    <Upload size={14} className="text-slate-300" />
+                                    <span className="text-slate-300">อัปโหลดเสียง</span>
+                                    <input type="file" accept="audio/*" className="hidden" onChange={(e) => handleCustomAudioUpload(i, e)} />
+                                </label>
+
+                                {chunk.audioUrl && (
+                                    <div className="flex items-center gap-3 flex-1 min-w-[200px] bg-black/20 rounded-lg p-1">
+                                        <audio controls src={chunk.audioUrl} className="h-8 flex-1" style={{ accentColor: '#8b5cf6', outline: 'none' }} />
+                                        <a
+                                            href={chunk.audioUrl}
+                                            download={chunk.audioFilename || `scene_${i + 1}.wav`}
+                                            className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition-colors"
+                                            title="ดาวน์โหลดเสียง"
+                                        >
+                                            <Download size={16} />
+                                        </a>
+                                    </div>
+                                )}
                             </div>
-                            {chunk.audioUrl && (
-                                <audio controls src={chunk.audioUrl} className="w-full h-8 mt-2" style={{ accentColor: '#8b5cf6' }} />
-                            )}
                         </div>
                     ))}
                 </div>

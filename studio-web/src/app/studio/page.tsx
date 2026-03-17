@@ -1,38 +1,214 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Lightbulb, Loader2, ArrowRight } from "lucide-react";
-import { useStudioStore, useSettingsStore } from "@/lib/store";
-import { callAI } from "@/lib/api";
+import { Lightbulb, Loader2, ArrowRight, UserPlus, Edit3, Trash2, Upload, CheckCircle2, ChevronRight, X, FileText, Image as ImageIcon, Settings, Play, Film, MessageSquare, Type, Package, Wand2 } from "lucide-react";
+import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData } from "@/lib/store";
+import { callAI, generateAutoPersona } from "@/lib/api";
 
 const LENGTH_OPTIONS = [
     { value: "5-8", label: "5-8 นาที (Short)" },
     { value: "8-10", label: "8-10 นาที (Standard)" },
-    { value: "10-13", label: "10-13 นาที (Medium)" },
-    { value: "13-16", label: "13-16 นาที (Long)" },
+    { value: "16-20", label: "16-20 นาที (X-Long)" },
+    { value: "20-30", label: "20-30 นาที (Podcast / Deep Dive)" },
 ];
+
+// ─── Studio Persona Form Modal ───────────────────────────────────────────────
+
+interface StudioPersonaFormProps {
+    initial?: { name: string; data: StudioPersonaData };
+    onSave: (name: string, data: StudioPersonaData) => void;
+    onClose: () => void;
+    onDelete?: (name: string) => void;
+    existingNames: string[];
+}
+
+function StudioPersonaForm({ initial, onSave, onClose, onDelete, existingNames }: StudioPersonaFormProps) {
+    const [name, setName] = useState(initial?.name ?? '');
+    const [rolePrompt, setRolePrompt] = useState(initial?.data.rolePrompt ?? '');
+    const [ideatorPrompt, setIdeatorPrompt] = useState(initial?.data.ideatorPrompt ?? '');
+    const [packagingPrompt, setPackagingPrompt] = useState(initial?.data.packagingPrompt ?? '');
+    const [err, setErr] = useState('');
+
+    function save() {
+        const n = name.trim();
+        if (!n) return setErr('กรุณาใส่ชื่อบทบาท');
+        if (!rolePrompt.trim()) return setErr('กรุณาใส่คำสั่งบทบาท (Box 1)');
+        if (!initial && existingNames.includes(n)) return setErr('ชื่อนี้มีอยู่แล้ว');
+        onSave(n, {
+            rolePrompt: rolePrompt.trim(),
+            ideatorPrompt: ideatorPrompt.trim(),
+            packagingPrompt: packagingPrompt.trim()
+        });
+    }
+
+    return (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+            <div className="w-full max-w-2xl bg-[#0a0a16] border border-white/10 rounded-3xl p-6 flex flex-col gap-5 max-h-[90vh] overflow-y-auto shadow-2xl shadow-purple-500/10">
+                <div className="flex items-center justify-between">
+                    <h2 className="font-bold text-white text-lg flex items-center gap-2">
+                        {initial ? '✏️ แก้ไขบทบาท' : '➕ เพิ่มบทบาทใหม่'} (Studio Persona)
+                    </h2>
+                    <button onClick={onClose} className="text-white/40 hover:text-white/80 transition-colors text-2xl leading-none">×</button>
+                </div>
+
+                {err && <p className="text-red-400 text-sm bg-red-400/10 border border-red-400/20 px-3 py-2 rounded-xl">{err}</p>}
+
+                <div className="space-y-4">
+                    <div className="flex flex-col gap-1.5">
+                        <label className="text-xs text-white/40 uppercase tracking-wider font-bold">ชื่อบทบาท (Persona Name) *</label>
+                        <input
+                            type="text"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="เช่น Podcast พัฒนาตัวเอง"
+                            disabled={!!initial}
+                            className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-white/20 focus:outline-none focus:border-purple-500/50 transition-all disabled:opacity-50"
+                        />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                        <label className="text-xs text-white/40 uppercase tracking-wider font-bold flex items-center gap-2">
+                            คำสั่งบทบาท (Role Description) *
+                        </label>
+                        <p className="text-[10px] text-white/30">System prompt หรือคู่มือจากกล่อง 1 ของ System Factory</p>
+                        <textarea
+                            value={rolePrompt}
+                            onChange={(e) => setRolePrompt(e.target.value)}
+                            rows={10}
+                            placeholder="คุณคือ AI Storyteller และ Podcaster มืออาชีพ..."
+                            className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-xs text-white placeholder-white/10 font-mono resize-y min-h-[150px] focus:outline-none focus:border-purple-500/50 transition-all custom-scrollbar"
+                        />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                        <label className="text-xs text-yellow-500/70 uppercase tracking-wider font-bold flex items-center gap-2">
+                            💡 บทบาทคิดหัวข้อ (Content Ideator - Optional)
+                        </label>
+                        <p className="text-[10px] text-white/30">กล่อง 2: ใช้เป็นคู่มือในการคิดและเสนอไอเดียในหน้า Ideator</p>
+                        <textarea
+                            value={ideatorPrompt}
+                            onChange={(e) => setIdeatorPrompt(e.target.value)}
+                            rows={8}
+                            placeholder="เช่น: คุณคือผู้เชี่ยวชาญด้านการคิดหัวข้อ podcast เกี่ยวกับจิตวิทยา..."
+                            className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-xs text-white placeholder-white/10 font-mono resize-y min-h-[120px] focus:outline-none focus:border-yellow-500/30 transition-all custom-scrollbar"
+                        />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                        <label className="text-xs text-purple-400/70 uppercase tracking-wider font-bold flex items-center gap-2">
+                            📦 กล่อง 3: เชื่อม Packaging Persona (Optional)
+                        </label>
+                        <p className="text-[10px] text-white/30">วาง System Prompt กล่องที่ 3 จาก System Factory เพื่อใช้สร้าง Metadata ในหน้า Export</p>
+                        <textarea
+                            value={packagingPrompt}
+                            onChange={(e) => setPackagingPrompt(e.target.value)}
+                            rows={8}
+                            placeholder="[Role: Packaging Persona สำหรับช่อง ...]&#10;คุณคือผู้เชี่ยวชาญด้าน YouTube Algorithm..."
+                            className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-xs text-white placeholder-white/10 font-mono resize-y min-h-[120px] focus:outline-none focus:border-purple-500/50 transition-all custom-scrollbar"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex gap-3 mt-2">
+                    {initial && onDelete && (
+                        <button onClick={() => onDelete(initial.name)} className="flex-1 py-3 rounded-2xl text-sm font-bold text-white bg-red-600/80 hover:bg-red-500/80 transition-all">ลบบทบาท</button>
+                    )}
+                    <button onClick={onClose} className="flex-1 py-3 rounded-2xl text-sm text-white/60 border border-white/10 hover:bg-white/5 transition-all">ยกเลิก</button>
+                    <button onClick={save} className="flex-[2] py-3 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 transition-all shadow-lg shadow-purple-600/20">บันทึกบทบาท</button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+// ─── Main Page ───────────────────────────────────────────────────────────────
 
 export default function IdeatorPage() {
     const router = useRouter();
-    const { ideaInput, setIdeaInput, setGeneratedIdeas, generatedIdeas, setSelectedIdea, setTopicInput, setStep } = useStudioStore();
+    const {
+        ideaInput,
+        setIdeaInput,
+        length,
+        setLength,
+        generatedIdeas,
+        setGeneratedIdeas,
+        selectedIdea,
+        setSelectedIdea,
+        setTopicInput,
+        setStep,
+    } = useStudioStore();
     const { geminiApiKey } = useSettingsStore();
 
-    const [length, setLength] = useState("8-10");
+    // Persona Store Integration
+    const {
+        studioPersonas, activeStudioPersona, setActiveStudioPersona,
+        upsertStudioPersona, deleteStudioPersona
+    } = usePersonaStore();
+
+    // REMOVED LOCAL STATE FOR LENGTH, USING GLOBAL useStudioStore Instead
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+
+    // --- Auto Generate Persona State ---
+    const [showAutoForm, setShowAutoForm] = useState(false);
+    const [autoChannelName, setAutoChannelName] = useState("");
+    const [autoToneStyle, setAutoToneStyle] = useState("");
+    const [isGeneratingAuto, setIsGeneratingAuto] = useState(false);
+
+    // Initial check for settings
+    useEffect(() => {
+        // This useEffect block was empty in the provided snippet.
+        // If there's specific logic for initial settings check, it should go here.
+    }, []);
+
+    // Setup local state for Persona UI
+    const [showForm, setShowForm] = useState(false);
+    const [editTarget, setEditTarget] = useState<string | null>(null);
+
+    const personaNames = Object.keys(studioPersonas);
+    const currentPersona = studioPersonas[activeStudioPersona];
+
+    async function handleAutoGenerate() {
+        if (!autoChannelName.trim() || !autoToneStyle.trim()) {
+            return setError("กรุณากรอกชื่อช่องและสไตล์ให้ครบถ้วน");
+        }
+        setIsGeneratingAuto(true);
+        setError("");
+
+        try {
+            const result = await generateAutoPersona(autoChannelName.trim(), autoToneStyle.trim());
+            const newName = `[Auto] ${autoChannelName.trim()}`;
+            upsertStudioPersona(newName, result);
+            setActiveStudioPersona(newName);
+
+            // NEW: Open the edit modal to let the user review the generated content
+            setEditTarget(newName);
+            setShowForm(true);
+
+            setAutoChannelName("");
+            setAutoToneStyle("");
+            setShowAutoForm(false);
+        } catch (err: any) {
+            setError(err.message || "เกิดข้อผิดพลาดในการสร้างบทบาท");
+        } finally {
+            setIsGeneratingAuto(false);
+        }
+    }
 
     async function handleGenerate() {
         if (!ideaInput.trim()) return setError("กรุณาระบุสิ่งที่ต้องการให้ AI คิดหัวข้อ");
         if (!geminiApiKey) return setError("กรุณาใส่ Gemini API Key ในหน้าตั้งค่าก่อน");
         setError(""); setLoading(true);
         try {
-            const prompt = `[SYSTEM] คุณคือผู้เชี่ยวชาญคิดหัวข้อคลิป YouTube
+            const ideatorSystem = currentPersona?.ideatorPrompt || "คุณคือผู้เชี่ยวชาญคิดหัวข้อคลิป YouTube";
+
+            const prompt = `[SYSTEM] ${ideatorSystem}
 [USER] ${ideaInput}
 [REQUIREMENT] ความยาว: ${length} นาที
 [OUTPUT FORMAT] ตอบเป็น JSON array ONLY ไม่มีข้อความอื่น:
 [{"title":"...","description":"...","hook":"..."}]
-ขอ 5 ตัวเลือก ทุกอย่างเป็นภาษาไทย`;
+ทุกอย่างเป็นภาษาไทย โดยวิเคราะห์เนื้อหาให้ตอบสนองตาม System ที่ตั้งไว้`;
 
             const raw = await callAI(prompt);
             const match = raw.match(/\[[\s\S]*\]/);
@@ -54,6 +230,64 @@ export default function IdeatorPage() {
 
     return (
         <div className="step-panel space-y-6 pt-4">
+            {/* Persona Selector Row */}
+            <div className="glass-card p-4 flex gap-3 items-center flex-wrap">
+                <div className="flex-1 min-w-[200px] relative">
+                    <label className="block text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1 ml-1">เลือกบทบาทพอดแคสต์ / คอนเทนต์</label>
+                    <select
+                        value={activeStudioPersona}
+                        onChange={(e) => setActiveStudioPersona(e.target.value)}
+                        className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500/50 transition-all appearance-none"
+                    >
+                        <option value="" className="bg-slate-900 italic text-white/50">-- เลือกบทบาท (Persona) --</option>
+                        {personaNames.map((n) => (
+                            <option key={n} value={n} className="bg-slate-900 text-white">{n}</option>
+                        ))}
+                    </select>
+                </div>
+                <div className="flex gap-2 items-end pt-5">
+                    <button
+                        onClick={() => { setEditTarget(null); setShowForm(true); }}
+                        className="px-4 py-2.5 rounded-2xl bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/30 transition-all flex items-center justify-center gap-2 shrink-0"
+                        title="เพิ่มบทบาทใหม่ (Manual)"
+                    >
+                        <UserPlus size={18} />
+                        <span className="text-sm font-medium">เพิ่มเอง</span>
+                    </button>
+                    <button
+                        onClick={() => setShowAutoForm(true)}
+                        className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/30 text-amber-300 hover:from-amber-500/30 hover:to-orange-500/30 transition-all flex items-center justify-center gap-2 shrink-0"
+                        title="ให้ AI ช่วยสร้างบทบาท 3 กล่องอัตโนมัติ"
+                    >
+                        <Wand2 size={18} />
+                        <span className="text-sm font-medium">✨ AI สร้างให้</span>
+                    </button>
+                    <button
+                        onClick={() => { if (activeStudioPersona) { setEditTarget(activeStudioPersona); setShowForm(true); } }}
+                        disabled={!activeStudioPersona}
+                        className="px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-white/60 hover:text-white transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
+                        title="แก้ไขบทบาท"
+                    >
+                        <Edit3 size={18} />
+                        <span className="text-sm font-medium">แก้ไข</span>
+                    </button>
+                    <button
+                        onClick={() => {
+                            if (activeStudioPersona && confirm(`ลบบทบาท "${activeStudioPersona}" ใช่หรือไม่?`)) {
+                                deleteStudioPersona(activeStudioPersona);
+                                setActiveStudioPersona("");
+                            }
+                        }}
+                        disabled={!activeStudioPersona}
+                        className="px-4 py-2.5 rounded-2xl bg-red-600/10 border border-red-500/20 text-red-400/70 hover:bg-red-600/20 hover:text-red-400 transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
+                        title="ลบบทบาท"
+                    >
+                        <Trash2 size={18} />
+                        <span className="text-sm font-medium">ลบ</span>
+                    </button>
+                </div>
+            </div>
+
             <div className="glass-card p-6">
                 <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
                     <Lightbulb className="text-yellow-400" size={20} />
@@ -112,6 +346,93 @@ export default function IdeatorPage() {
                             </div>
                         </div>
                     ))}
+                </div>
+            )}
+
+            {showForm && (
+                <StudioPersonaForm
+                    initial={editTarget ? { name: editTarget, data: studioPersonas[editTarget] } : undefined}
+                    onSave={(name, data) => {
+                        upsertStudioPersona(name, data);
+                        setActiveStudioPersona(name);
+                        setShowForm(false);
+                    }}
+                    onClose={() => setShowForm(false)}
+                    onDelete={(name) => {
+                        if (confirm(`ลบบทบาท "${name}" ใช่หรือไม่?`)) {
+                            deleteStudioPersona(name);
+                            if (activeStudioPersona === name) setActiveStudioPersona("");
+                            setShowForm(false);
+                        }
+                    }}
+                    existingNames={personaNames}
+                />
+            )}
+
+            {/* Auto Generate Persona Modal */}
+            {showAutoForm && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
+                    <div className="bg-[#0a0a16] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+                        <div className="flex items-center gap-3 p-4 border-b border-white/10 bg-white/5 shrink-0">
+                            <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center">
+                                <Wand2 size={16} className="text-amber-400" />
+                            </div>
+                            <div className="flex-1">
+                                <h3 className="text-base font-bold text-white">ให้ AI สร้างบทบาทให้ (Auto Persona)</h3>
+                                <p className="text-xs text-white/50">ระบบจะวิเคราะห์ DNA และสร้าง 3 กล่องให้คุณทันที</p>
+                            </div>
+                        </div>
+                        <div className="p-5 overflow-y-auto custom-scrollbar flex flex-col gap-4">
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs text-slate-400 font-medium">1. ชื่อช่อง (ใส่แค่ชื่อช่อง)</label>
+                                <input
+                                    type="text"
+                                    value={autoChannelName}
+                                    onChange={(e) => setAutoChannelName(e.target.value)}
+                                    placeholder="เช่น ช่องพัฒนาตัวเอง, GhostRadioX, ซักหน่อยมั้ย..."
+                                    className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-all"
+                                    disabled={isGeneratingAuto}
+                                />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs text-slate-400 font-medium">2. แนวทางสไตล์ หรือวาง [Role GEM] ที่นี่</label>
+                                <textarea
+                                    value={autoToneStyle}
+                                    onChange={(e) => setAutoToneStyle(e.target.value)}
+                                    rows={5}
+                                    placeholder="สไตล์สั้นๆ: เช่น ขอแบบหลอนๆ บิ้วอารมณ์ค่อยๆ ดิ่ง / แนวจิตวิทยาความรัก&#10;หรือ วางคำสั่ง Persona แบบยาว/Role GEM เดิมของคุณลงที่นี่ เพื่อให้ AI สกัดเป็น 3 กล่องโดยไม่ทิ้ง DNA เดิม"
+                                    className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-all resize-none custom-scrollbar"
+                                    disabled={isGeneratingAuto}
+                                />
+                            </div>
+                            <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl mt-2 text-xs text-blue-200">
+                                ℹ️ เมื่อกดสร้าง AI จะใช้เวลาประมวลผลประมาณ 15-30 วินาที เพื่อสร้างเนื้อหาทั้ง 3 กล่อง (Role, Ideator, Packaging) ให้กลายเป็น Persona ใหม่ทันที
+                            </div>
+                            <div className="flex gap-3 mt-4">
+                                <button
+                                    onClick={() => setShowAutoForm(false)}
+                                    className="flex-1 py-3 rounded-2xl text-sm font-medium text-white/60 border border-white/10 hover:bg-white/5 transition-all"
+                                    disabled={isGeneratingAuto}
+                                >
+                                    ยกเลิก
+                                </button>
+                                <button
+                                    onClick={handleAutoGenerate}
+                                    disabled={isGeneratingAuto || !autoChannelName.trim() || !autoToneStyle.trim()}
+                                    className="flex-[2] py-3 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 transition-all shadow-lg shadow-amber-600/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                                >
+                                    {isGeneratingAuto ? (
+                                        <>
+                                            <Loader2 size={16} className="animate-spin" />
+                                            กำลังคราฟต์ DNA ชิ้นเอก...
+                                        </>
+                                    ) : (
+                                        "เริ่มสร้างบทบาท"
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>
