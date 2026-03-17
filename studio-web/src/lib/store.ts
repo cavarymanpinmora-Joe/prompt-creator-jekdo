@@ -106,7 +106,7 @@ export const useSettingsStore = create<SettingsState>()(
         (set) => ({
             aiProvider: 'gemini',
             geminiApiKey: '',
-            geminiModel: 'gemini-2.5-flash-preview-04-17',
+            geminiModel: 'gemini-3-flash-preview',
             openaiApiKey: '',
             openaiModel: 'gpt-4o-mini',
             ttsProvider: 'gemini',
@@ -117,7 +117,22 @@ export const useSettingsStore = create<SettingsState>()(
             fluxBaseUrl: '',
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),
-        { name: 'studio-settings' }
+        { 
+            name: 'studio-settings',
+            merge: (persistedState: any, currentState) => {
+                const merged = { ...currentState, ...persistedState };
+                // Auto-fix obsolete/404 model IDs from older localStorage
+                const obsoleteTextModels = ['gemini-2.5-flash-preview-04-17', 'gemini-3.1-flash-preview', 'gemini-3-flash'];
+                if (obsoleteTextModels.includes(merged.geminiModel)) {
+                    merged.geminiModel = 'gemini-3-flash-preview';
+                }
+                const obsoleteTtsModels = ['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts-exp'];
+                if (obsoleteTtsModels.includes(merged.geminiTtsModel)) {
+                    merged.geminiTtsModel = 'gemini-2.5-flash-preview-tts';
+                }
+                return merged;
+            }
+        }
     )
 );
 

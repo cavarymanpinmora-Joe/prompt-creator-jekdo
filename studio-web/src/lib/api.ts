@@ -1,4 +1,4 @@
-import { useSettingsStore } from './store';
+﻿import { useSettingsStore } from './store';
 
 // ── Text AI ────────────────────────────────────────────────────────────────
 
@@ -126,13 +126,72 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 - เนื้อหาห้ามเป็นน้ำท่วมทุ่ง ห้ามใช้ภาษาบรรยายสวยหรูแต่กลวง ต้องเข้าประเด็นทันที
 - ถ้าผู้ใช้ระบุโครงสร้างการเล่ามาใน Role เดิม (เช่น ให้เล่าแบบ: กลไกจิตวิทยา -> ยกตัวอย่าง -> วิธีรับมือ) คุณต้องระบุคำสั่งให้ AI อิงโครงสร้างนั้นในแต่ละข้อเนื้อหาด้วย
 - ยิ่งกำหนดเวลาเยอะ ต้องยิ่ง Deep Dive ลงลึกถึงแก่น
-- นำเสนอการใช้ [B-ROLL: ...] แทรกในช่วงกลางหรือท้ายของเนื้อหาแต่ละข้อที่ต้องการขยี้อารมณ์ อย่างน้อย 1-2 ครั้ง ห้ามวางไว้ต้นย่อหน้าเด็ดขาด
-- แต่ละข้อต้องมี Metaphor (คำเปรียบเปรย) และยกตัวอย่าง Case Study ขั้นต่ำ 1 เคสเสมอ
-- "Transition Bridge": ทุกข้อต้องมีประโยคเชื่อมไปยังข้อถัดไป ห้ามจบข้อแล้วขึ้นข้อใหม่แบบลอยๆ
-- "Micro-Hook ต้นข้อ": เปิดแต่ละข้อด้วยประโยคที่สร้างความอยากรู้ก่อน แล้วค่อยอธิบาย
-4. Mid-Roll Engagement (ดึงสติคนดู): แทรกประโยคกระตุ้นคอมเมนต์ช่วงกลางคลิป โดยจำนวนครั้งขึ้นอยู่กับความยาว (5-10 นาที = 1 ครั้ง, 15-20 นาที = 2 ครั้ง, 20-30 นาที = 2-3 ครั้ง) บังคับรูปแบบการตั้งข้อสังเกต/ทายใจที่เกี่ยวกับเนื้อหาของช่องนี้ ห้ามใช้คำว่า "คอมเมนต์บอก" ซ้ำในทุกจุดแทรก ให้เปลี่ยนเทคนิคและรูปแบบการดึง Engagement ทุกครั้ง
-5. Real-life Examples: (การยกตัวอย่างเคสสมมติให้เข้ากับช่องแบบตรงไปตรงมา)
-6. Summary, Engagement & Outro: สรุปจบด้วยประโยคคมๆ 1 ประโยค บังคับตั้งคำถามปลายเปิดเพื่อท้าทายความคิดคนดู พร้อม Call to Action ให้คนกดติดตาม และบังคับปิดท้ายด้วยการพูดชื่อช่อง "(ใส่ชื่อช่องจาก Input)" เสมอ
+- นำเสนอการใช้ [B-ROLL: ...] แทรกในช่วงกลางหรือท้ายของเนื้อหาแต่ละข้อที่ต้องการขยี้อารมณ์ อย่างน้อย 1-2 ครั้ง ห้ามวางไ�[CRITICAL JSON OUTPUT RULE]
+หมายเหตุ: "Zero Symbols Ban" ด้านบนใช้อย่างเคร่งครัดกับ "เนื้อหาบทพูด (Script)" เท่านั้น แต่สำหรับชื่อช่อง "${channelName}" ให้คงสัญลักษณ์เดิมไว้ทั้งหมด เช่น "MONEY CONTROL!" ห้ามตัดสัญลักษณ์ออกเด็ดขาด
+
+หน้าที่ของคุณในบริบทนี้: ตอบกลับด้วย JSON Object ดิบๆ ที่มี 3 key เท่านั้น
+ห้ามมีข้อความทักทาย ห้ามอธิบาย ห้ามมี Markdown block
+{
+  "rolePrompt": "(เนื้อหาทั้งหมดของ 📦 กล่องที่ 1: Story Persona)",
+  "ideatorPrompt": "(เนื้อหาทั้งหมดของ 📦 กล่องที่ 2: Ideator Persona)",
+  "packagingPrompt": "(เนื้อหาทั้งหมดของ 📦 กล่องที่ 3: Packaging Persona)"
+}\`;
+
+    const attemptGenerate = async (): Promise<{ rolePrompt: string; ideatorPrompt: string; packagingPrompt: string } | null> => {
+        const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel || 'gemini-3-flash-preview'}:generateContent?key=${geminiApiKey}`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: systemPrompt }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        temperature: 0.7,
+                    }
+                }),
+            }
+        );
+
+        if (!res.ok) {
+            const err = await res.text();
+            throw new Error(`Gemini Error ${res.status}: ${err.substring(0, 200)}`);
+        }
+
+        const data = await res.json();
+        let resultText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!resultText) return null;
+
+        // Clean up markdown code blocks or extract the JSON object
+        resultText = resultText.replace(/^```(json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim();
+        const match = resultText.match(/\{[\s\S]*\}/);
+        if (match) {
+            resultText = match[0];
+        }
+
+        try {
+            const parsed = JSON.parse(resultText);
+            if (parsed.rolePrompt || parsed.ideatorPrompt || parsed.packagingPrompt) {
+                return {
+                    rolePrompt: parsed.rolePrompt || '',
+                    ideatorPrompt: parsed.ideatorPrompt || '',
+                    packagingPrompt: parsed.packagingPrompt || ''
+                };
+            }
+        } catch {
+            return null; // Will retry
+        }
+        return null; // Invalid structure
+    };
+
+    // Retry up to 3 times before giving up
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        const result = await attemptGenerate();
+        if (result) return result;
+    }
+
+    throw new Error('AI ตอบกลับผิดรูปแบบ — ลองกด "สร้าง Persona อัตโนมัติ" อีกครั้ง หรือลองเปลี่ยนโมเดลใน Settings');
+}อม Call to Action ให้คนกดติดตาม และบังคับปิดท้ายด้วยการพูดชื่อช่อง "(ใส่ชื่อช่องจาก Input)" เสมอ
 
 [TTS Formatting (Technical Instruction)] **บังคับใช้อย่างเคร่งครัดที่สุด หากฝ่าฝืนระบบ Text-to-Speech จะพังทันที**
 1. "Strict 1-Line = 1-Thought": บังคับเคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 จังหวะหายใจ 1 บรรทัดต้องสั้นกระชับ ห้ามเขียนข้อความติดกันเป็นเรียงความ
@@ -286,54 +345,36 @@ Negative Prompt: "(กำหนดรายการสิ่งที่ห้�
 
 หมายเหตุ: ภาพ B-Roll ให้เป็นภาพแนวเชิงสัญลักษณ์ (Symbolic) ที่กระแทกอารมณ์ตรงกับเนื้อหาท่อนนั้นๆ
 
-[JSON RESPONSE REQUIREMENT]
-บังคับคืนค่ารูปแบบ JSON ด้านล่างนี้เท่านั้น ห้ามใช้ Markdown code block และห้ามอธิบายอะไรเพิ่มเติม หน้าที่ของคุณคือสวมวิญญาณเป็น The System Factory แล้วสร้าง 3 กล่องนี้ใส่ในโครงสร้าง JSON ให้ถูกต้อง:
+หมายเหตุ: "Zero Symbols Ban" ด้านบนใช้กับ "เนื้อหาบทพูด (Script)" เท่านั้น ชื่อช่องอาจมีสัญลักษณ์พิเศษได้ เช่น "MONEY CONTROL!" ให้คงไว้ตามเดิมเสมอ
+ตอบกลับด้วย JSON Object ดิบๆ เท่านั้น ห้ามมี Markdown ห้ามอธิบาย:
 {
   "rolePrompt": "(เนื้อหาทั้งหมดของ 📦 กล่องที่ 1: Story Persona)",
   "ideatorPrompt": "(เนื้อหาทั้งหมดของ 📦 กล่องที่ 2: Ideator Persona)",
   "packagingPrompt": "(เนื้อหาทั้งหมดของ 📦 กล่องที่ 3: Packaging Persona)"
 }`;
 
-    const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel || 'gemini-2.5-flash'}:generateContent?key=${geminiApiKey}`,
-        {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: systemPrompt }] }],
-                generationConfig: {
-                    responseMimeType: "application/json"
-                }
-            }),
-        }
-    );
-
-    if (!res.ok) {
-        const err = await res.text();
-        throw new Error(`Gemini Error ${res.status}: ${err.substring(0, 200)}`);
-    }
-
-    const data = await res.json();
-    let resultText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!resultText) throw new Error('ไม่ได้รับข้อมูลจาก AI');
-
-    // Robust JSON Extraction: Clean up markdown code blocks or extract the JSON object
-    resultText = resultText.replace(/^```(json)?\n?/i, '').replace(/\n?```$/i, '').trim();
-    const match = resultText.match(/\{[\s\S]*\}/);
-    if (match) {
-        resultText = match[0];
-    }
-
-    try {
-        const parsed = JSON.parse(resultText);
-        return {
-            rolePrompt: parsed.rolePrompt || '',
-            ideatorPrompt: parsed.ideatorPrompt || '',
-            packagingPrompt: parsed.packagingPrompt || ''
-        };
-    } catch (e) {
-        throw new Error('AI ตอบกลับผิดรูปแบบ (ไม่ใช่ JSON)');
-    }
+    const attemptGen = async (): Promise<{ rolePrompt: string; ideatorPrompt: string; packagingPrompt: string } | null> => {
+        const r = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel || "gemini-3-flash-preview"}:generateContent?key=${geminiApiKey}`,
+            { method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contents: [{ parts: [{ text: systemPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.7 } }) }
+        );
+        if (!r.ok) { const e = await r.text(); throw new Error(`Gemini Error ${r.status}: ${e.substring(0, 200)}`); }
+        const d = await r.json();
+        let t = d.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!t) return null;
+        t = t.replace(/^```(json)?\s*/i, "").replace(/\s*```\s*$/i, "").trim();
+        const m = t.match(/\{[\s\S]*\}/);
+        if (m) t = m[0];
+        try {
+            const p = JSON.parse(t);
+            if (p.rolePrompt || p.ideatorPrompt || p.packagingPrompt)
+                return { rolePrompt: p.rolePrompt || "", ideatorPrompt: p.ideatorPrompt || "", packagingPrompt: p.packagingPrompt || "" };
+        } catch { return null; }
+        return null;
+    };
+    for (let i = 1; i <= 3; i++) { const res = await attemptGen(); if (res) return res; }
+    throw new Error("AI ตอบกลับผิดรูปแบบ — ลองกด สร้าง Persona อัตโนมัติ อีกครั้ง หรือลองเปลี่ยนโมเดลใน Settings");
 }
 
 async function callGemini(prompt: string, apiKey: string, model: string): Promise<string> {

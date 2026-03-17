@@ -40,5 +40,14 @@
 ---
 
 ## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-17)
-- **สถานะ:** จบงานส่วน "ตั้งค่า (Settings)" และ "ระบบเสียง (TTS)" ครบทุกค่ายตามดีไซน์ใหม่
-- **สิ่งที่ Agent ต้องทำต่อ:** พอลูกค้าเปิดหัวข้อใหม่ ให้ AI อ่านไฟล์ `AI_PROJECT_CONTEXT.md` นี้เป็นอย่างแรกเพื่อต่องานที่ **"Step 4: Visuals"**
+- **สถานะ:** 🛠️ แก้ไขปัญหา Gemini 404 Error และระบบ JSON Persona เรียบร้อยแล้ว
+- **สรุปไฟล์ที่แก้ไข:**
+    - `api.ts` (studio-web): เพิ่มระบบ Retry 3 ครั้ง และแก้ Prompt Conflict เรื่องชื่อช่องที่มี "!"
+    - `store.ts` (studio-web): แก้ Default Model IDs และระบบ Migrate LocalStorage อัตโนมัติ
+    - `SettingsModal.tsx`: อัปเดต UI Dropdown และค่า Value ให้ตรงกับ API ล่าสุด
+    - `main.js` (Root): อัปเดต Model ID เริ่มต้นและระบบ Fallback
+    - `api.js` (Video-Automation-Studio): อัปเดต Model ID ให้ใช้งานได้จริง
+- **ตัวแปรสำคัญสำหรับ Phase ถัดไป:**
+    - `geminiModel`: ต้องใช้ `gemini-3-flash-preview` หรือ `gemini-3.1-pro-exp-03-25` เท่านั้น (ห้ามใช้ชื่อสั้น)
+    - `geminiTtsModel`: `gemini-2.5-flash-preview-tts`
+- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มงานที่ **"Step 4: Visuals"** เชื่อมต่อการคิด Prompt ภาพจาก Persona ให้เข้ากับระบบ Image Generation

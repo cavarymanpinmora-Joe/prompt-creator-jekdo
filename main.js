@@ -243,14 +243,14 @@ let state = {
     // Provider settings
     aiProvider: localStorage.getItem("ai_provider") || "gemini",
     apiKey: localStorage.getItem("gemini_api_key") || "",
-    modelName: localStorage.getItem("gemini_model") || "gemini-3-flash-preview",
+    modelName: (['gemini-2.5-flash-preview-04-17', 'gemini-3.1-flash-preview', 'gemini-3-flash'].includes(localStorage.getItem("gemini_model"))) ? "gemini-3-flash-preview" : (localStorage.getItem("gemini_model") || "gemini-3-flash-preview"),
     openaiApiKey: localStorage.getItem("openai_api_key") || "",
     openaiModel: localStorage.getItem("openai_model") || "gpt-4o-mini",
     // TTS Provider settings
     ttsProvider: localStorage.getItem("tts_provider") || "gemini",
     kieApiKey: localStorage.getItem("kie_api_key") || "",
     elevenLabsApiKey: localStorage.getItem("elevenlabs_api_key") || "",
-    geminiTtsModel: localStorage.getItem("gemini_tts_model") || "gemini-2.5-flash-preview-tts",
+    geminiTtsModel: (['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts-exp'].includes(localStorage.getItem("gemini_tts_model"))) ? "gemini-2.5-flash-preview-tts" : (localStorage.getItem("gemini_tts_model") || "gemini-2.5-flash-preview-tts"),
     // Image Generation settings
     imageProvider: localStorage.getItem("image_provider") || "flux",
     fluxBaseUrl: localStorage.getItem("flux_base_url") || "",
