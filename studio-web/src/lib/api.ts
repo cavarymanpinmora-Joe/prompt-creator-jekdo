@@ -444,6 +444,9 @@ export async function generateTTS(text: string, voice: string): Promise<Blob> {
     if (s.ttsProvider === 'kie') {
         return callKieTTS(text, voice, s.kieApiKey);
     }
+    if (s.ttsProvider === 'elevenlabs') {
+        return callElevenLabsTTS(text, voice, s.elevenLabsApiKey);
+    }
     throw new Error('Unsupported TTS provider');
 }
 
@@ -487,16 +490,134 @@ async function callGeminiTTS(
     return new Blob([bytes.buffer], { type: mimeType });
 }
 
-async function callKieTTS(text: string, voice: string, apiKey: string): Promise<Blob> {
+async function callKieTTS(text: string, voiceId: string, apiKey: string): Promise<Blob> {
     if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key');
-    const res = await fetch('https://api.kie.ai/api/v1/tts/generate', {
+
+    // Split text into dialogue entries (mimicking legacy behavior)
+    const MAX_CHARS = 4500;
+    const dialogueEntries = [];
+    if (text.length <= MAX_CHARS) {
+        dialogueEntries.push({ text: text, voice: voiceId });
+    } else {
+        let remaining = text;
+        while (remaining.length > 0) {
+            if (remaining.length <= MAX_CHARS) {
+                dialogueEntries.push({ text: remaining.trim(), voice: voiceId });
+                break;
+            }
+            let splitAt = remaining.lastIndexOf('\n\n', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = remaining.lastIndexOf('\n', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = remaining.lastIndexOf('...', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = remaining.lastIndexOf('。', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = remaining.lastIndexOf('. ', MAX_CHARS);
+            if (splitAt < MAX_CHARS * 0.3) splitAt = MAX_CHARS;
+
+            dialogueEntries.push({ text: remaining.substring(0, splitAt).trim(), voice: voiceId });
+            remaining = remaining.substring(splitAt).trim();
+        }
+    }
+
+    // 1. Create task
+    const createRes = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ text, voice }),
+        body: JSON.stringify({
+            model: 'elevenlabs/text-to-dialogue-v3',
+            input: { dialogueEntries }
+        })
     });
-    if (!res.ok) throw new Error(`Kie TTS Error: ${res.status}`);
-    const buffer = await res.arrayBuffer();
-    return new Blob([buffer], { type: 'audio/wav' });
+
+    if (!createRes.ok) {
+        const errData = await createRes.json().catch(() => ({}));
+        throw new Error(errData?.message || `Kie.ai Error: ${createRes.status}`);
+    }
+
+    const createData = await createRes.json();
+    const taskId = createData?.data?.id || createData?.data?.taskId || createData?.id || createData?.taskId;
+    if (!taskId) throw new Error('ไม่ได้รับ taskId จาก Kie.ai');
+
+    // Helper to find audio URL recursively
+    const findAudioUrl = (obj: any, depth = 0): string | null => {
+        if (!obj || typeof obj !== 'object' || depth > 5) return null;
+        for (const key of ['url', 'audio_url', 'download_url', 'file_url', 'media_url', 'output_url']) {
+            if (typeof obj[key] === 'string' && obj[key].startsWith('http')) return obj[key];
+        }
+        for (const key of ['results', 'output', 'result', 'data']) {
+            if (typeof obj[key] === 'string' && obj[key].startsWith('http')) return obj[key];
+            if (Array.isArray(obj[key]) && obj[key].length > 0) {
+                if (typeof obj[key][0] === 'string' && obj[key][0].startsWith('http')) return obj[key][0];
+                const nested = findAudioUrl(obj[key][0], depth + 1);
+                if (nested) return nested;
+            }
+            if (typeof obj[key] === 'object' && obj[key] !== null && !Array.isArray(obj[key])) {
+                const nested = findAudioUrl(obj[key], depth + 1);
+                if (nested) return nested;
+            }
+        }
+        return null;
+    };
+
+    // 2. Poll for result
+    for (let i = 0; i < 100; i++) {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        const statusRes = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
+            headers: { Authorization: `Bearer ${apiKey}` }
+        });
+        if (!statusRes.ok) continue;
+
+        const statusData = await statusRes.json();
+        const taskObj = statusData?.data || statusData;
+        const rawStatus = taskObj?.state || taskObj?.status || '';
+        const taskStatus = rawStatus.toString().toLowerCase().trim();
+
+        if (taskStatus === 'success') {
+            let outputUrl: string | null = null;
+            try {
+                if (taskObj?.resultJson) {
+                    const parsed = typeof taskObj.resultJson === 'string' ? JSON.parse(taskObj.resultJson) : taskObj.resultJson;
+                    if (parsed?.resultUrls?.length > 0) outputUrl = parsed.resultUrls[0];
+                }
+            } catch (e) { /* silent */ }
+
+            if (!outputUrl) outputUrl = findAudioUrl(statusData);
+            if (!outputUrl) throw new Error('SUCCESS แต่ไม่พบ URL ไฟล์เสียงจาก Kie.ai');
+
+            const audioResponse = await fetch(outputUrl);
+            if (!audioResponse.ok) throw new Error('ดาวน์โหลดเสียงจาก Kie.ai ล้มเหลว');
+            return await audioResponse.blob();
+        } else if (taskStatus === 'fail' || taskStatus === 'failed' || taskStatus === 'error') {
+            throw new Error(taskObj?.failMsg || taskObj?.error || taskObj?.message || 'Kie.ai task failed');
+        }
+    }
+    throw new Error('Kie.ai: หมดเวลาสร้างเสียง (timeout)');
+}
+
+async function callElevenLabsTTS(text: string, voiceId: string, apiKey: string): Promise<Blob> {
+    if (!apiKey) throw new Error('กรุณาใส่ ElevenLabs API Key');
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+        method: 'POST',
+        headers: {
+            'Accept': 'audio/mpeg',
+            'xi-api-key': apiKey,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            text: text,
+            model_id: "eleven_v3",
+            voice_settings: { stability: 0.5, similarity_boost: 0.75 }
+        })
+    });
+
+    if (!res.ok) {
+        let errMsg = `ElevenLabs Error: ${res.status}`;
+        try {
+            const errData = await res.json();
+            if (errData.detail?.message) errMsg = errData.detail.message;
+            else if (errData.detail) errMsg = typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail);
+        } catch (e) { /* silent */ }
+        throw new Error(errMsg);
+    }
+    return await res.blob();
 }
 
 // Helper: Convert raw PCM (L16) data to WAV format with proper headers

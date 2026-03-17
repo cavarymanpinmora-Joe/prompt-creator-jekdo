@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Mic, Loader2, ArrowLeft, ArrowRight, Volume2, Copy, Download, Upload, Sparkles, MessageSquareQuote } from "lucide-react";
-import { useStudioStore, usePersonaStore } from "@/lib/store";
+import { useStudioStore, usePersonaStore, useSettingsStore, ELEVENLABS_V3_VOICES, TTS_TONE_PRESETS } from "@/lib/store";
 import { generateTTS, generateVoiceToneRecommendation } from "@/lib/api";
 
 const GEMINI_VOICES = [
@@ -20,10 +20,12 @@ export default function VoicePage() {
     const {
         parsedChunks, updateChunk, setStep,
         voiceTone, setVoiceTone, scriptText,
+        tonePreset, setTonePreset,
         selectedVoice, setSelectedVoice,
         recommendedVoiceLabel, setRecommendedVoiceLabel
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
+    const { ttsProvider, elevenLabsApiKey, kieApiKey } = useSettingsStore();
 
     // State initialization
     const [generatingAll, setGeneratingAll] = useState(false);
@@ -31,6 +33,17 @@ export default function VoicePage() {
     const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [loadingIdx, setLoadingIdx] = useState<number | null>(null);
     const [error, setError] = useState("");
+
+    // Auto-select valid default voice when TTS Provider changes
+    useEffect(() => {
+        if (ttsProvider === 'gemini') {
+            const isGeminiVoice = GEMINI_VOICES.some(v => v.id === selectedVoice);
+            if (!isGeminiVoice) setSelectedVoice('Kore');
+        } else {
+            const isElevenLabsVoice = ELEVENLABS_V3_VOICES.some(v => v.id === selectedVoice);
+            if (!isElevenLabsVoice) setSelectedVoice('UgBBYS2sOqTuMpoF3BR0'); // Default to Mark
+        }
+    }, [ttsProvider, selectedVoice, setSelectedVoice]);
 
     async function generateVoiceForChunk(idx: number) {
         const chunk = parsedChunks[idx];
@@ -125,19 +138,53 @@ export default function VoicePage() {
                 </div>
 
                 <div className="mb-4">
-                    <label className="block text-sm text-slate-400 mb-2">เลือกเสียงพากย์</label>
+                    <label className="block text-sm text-slate-400 mb-2 flex justify-between items-center">
+                        <span>เลือกเสียงพากย์</span>
+                        <span className="text-xs text-purple-400 font-mono tracking-wider bg-purple-500/10 px-2 py-0.5 rounded-full">
+                            Provider: {ttsProvider.toUpperCase()}
+                        </span>
+                    </label>
+
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                        <select
-                            value={selectedVoice}
-                            onChange={(e) => setSelectedVoice(e.target.value)}
-                            className="w-full sm:w-auto min-w-[300px] bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-purple-500/50"
-                        >
-                            {GEMINI_VOICES.map((v) => (
-                                <option key={v.id} value={v.id}>{v.label}</option>
-                            ))}
-                        </select>
-                        {/* Recommended Voice Badge */}
-                        {recommendedVoiceLabel && (
+                        {ttsProvider === 'gemini' ? (
+                            <select
+                                value={selectedVoice}
+                                onChange={(e) => setSelectedVoice(e.target.value)}
+                                className="w-full sm:w-auto min-w-[300px] bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-purple-500/50"
+                            >
+                                {GEMINI_VOICES.map((v) => (
+                                    <option key={v.id} value={v.id}>{v.label}</option>
+                                ))}
+                            </select>
+                        ) : (
+                            <select
+                                value={selectedVoice}
+                                onChange={(e) => setSelectedVoice(e.target.value)}
+                                className="w-full sm:w-auto min-w-[300px] bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-purple-500/50"
+                            >
+                                <optgroup label="⭐ แนะนำ">
+                                    {ELEVENLABS_V3_VOICES.filter(v => v.category === '⭐ แนะนำ').map(v => (
+                                        <option key={v.id} value={v.id}>{v.name} — {v.desc} ({v.gender})</option>
+                                    ))}
+                                </optgroup>
+                                <optgroup label="🔥 Popular">
+                                    {ELEVENLABS_V3_VOICES.filter(v => v.category === '🔥 Popular').map(v => (
+                                        <option key={v.id} value={v.id}>{v.name} — {v.desc} ({v.gender})</option>
+                                    ))}
+                                </optgroup>
+                            </select>
+                        )}
+
+                        {/* Warnings for missing API keys */}
+                        {ttsProvider === 'elevenlabs' && !elevenLabsApiKey && (
+                            <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ กรุณาตั้งค่า ElevenLabs API Key ใน Settings</span>
+                        )}
+                        {ttsProvider === 'kie' && !kieApiKey && (
+                            <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ กรุณาตั้งค่า Kie.ai API Key ใน Settings</span>
+                        )}
+
+                        {/* Recommended Voice Badge (Only logic for Gemini currently recommends it this way) */}
+                        {ttsProvider === 'gemini' && recommendedVoiceLabel && (
                             <div className="px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center gap-1.5 shadow-[0_0_10px_rgba(59,130,246,0.2)]">
                                 <Sparkles size={12} />
                                 {recommendedVoiceLabel}
@@ -175,31 +222,34 @@ export default function VoicePage() {
             </div>
 
             {/* Tone Generator Panel (Moved below TTS) */}
-            <div className="glass-card p-6 border-l-4 border-l-blue-500">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
-                    <h2 className="text-md font-semibold flex items-center gap-2 text-blue-100">
-                        <MessageSquareQuote size={18} className="text-blue-400" />
-                        โทนเสียง (Voice Tone Prompt)
-                    </h2>
-                    <button
-                        onClick={handleGenerateTone}
-                        disabled={isGeneratingTone || !scriptText}
-                        className="px-4 py-2 rounded-xl text-sm font-medium bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/40 transition-all flex items-center gap-2 disabled:opacity-50"
-                    >
-                        {isGeneratingTone ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                        AI แนะนำเสียง + โทนพากย์
-                    </button>
+            {ttsProvider === 'gemini' && (
+                <div className="glass-card p-6 border-l-4 border-l-blue-500">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
+                        <h2 className="text-md font-semibold flex items-center gap-2 text-blue-100">
+                            <MessageSquareQuote size={18} className="text-blue-400" />
+                            โทนเสียง (Voice Tone Prompt)
+                        </h2>
+
+                        <button
+                            onClick={handleGenerateTone}
+                            disabled={isGeneratingTone || !scriptText}
+                            className="px-4 py-2 rounded-xl text-sm font-medium bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/40 transition-all flex items-center gap-2 disabled:opacity-50"
+                        >
+                            {isGeneratingTone ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                            AI แนะนำเสียง + โทนพากย์
+                        </button>
+                    </div>
+                    <div>
+                        <label className="block text-xs text-white/40 uppercase tracking-widest font-bold mb-2">แก้ไข Tone Prompt ได้อิสระ</label>
+                        <textarea
+                            value={voiceTone}
+                            onChange={(e) => setVoiceTone(e.target.value)}
+                            placeholder="คลิก 'AI แนะนำ' ด้านบนเพื่อค้นหาเสียงที่เข้ากับช่องของคุณ หรือพิมพ์คำสั่งเสียงพากย์ของคุณเองที่นี่..."
+                            className="w-full h-24 bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white/90 focus:outline-none focus:border-blue-500/50 resize-none shadow-inner"
+                        />
+                    </div>
                 </div>
-                <div>
-                    <label className="block text-xs text-white/40 uppercase tracking-widest font-bold mb-2">แก้ไข Tone Prompt ได้อิสระ</label>
-                    <textarea
-                        value={voiceTone}
-                        onChange={(e) => setVoiceTone(e.target.value)}
-                        placeholder="คลิก 'AI แนะนำ' ด้านบนเพื่อค้นหาเสียงที่เข้ากับช่องของคุณ หรือพิมพ์คำสั่งเสียงพากย์ของคุณเองที่นี่..."
-                        className="w-full h-24 bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white/90 focus:outline-none focus:border-blue-500/50 resize-none shadow-inner"
-                    />
-                </div>
-            </div>
+            )}
 
             {/* Per-scene chunks */}
             {parsedChunks.length === 0 ? (

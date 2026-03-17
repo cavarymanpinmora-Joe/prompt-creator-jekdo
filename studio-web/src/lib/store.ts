@@ -55,6 +55,31 @@ export interface StudioPersonaData {
 }
 export type StudioPersonaMap = Record<string, StudioPersonaData>;
 
+// --- Legacy Constants ---
+export const ELEVENLABS_V3_VOICES = [
+    // ⭐ เสียงแนะนำ
+    { id: 'UgBBYS2sOqTuMpoF3BR0', name: 'Mark', gender: 'ชาย', desc: 'สบาย, เป็นธรรมชาติ', category: '⭐ แนะนำ' },
+    { id: 'ZthjuvLPty3kTMaNKVKb', name: 'Peter', gender: 'ชาย', desc: 'มั่นใจ, น่าเชื่อถือ, เล่าเรื่อง', category: '⭐ แนะนำ' },
+    { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', gender: 'ชาย', desc: 'สดใส, โซเชียลมีเดีย', category: '⭐ แนะนำ' },
+    // 🔥 Popular (Kie.ai)
+    { id: 'tnSpp4vdxKPjI9w0GnoV', name: 'Hope', gender: 'หญิง', desc: 'ร่าเริง, สดใส', category: '🔥 Popular' },
+    { id: 'MnUw1cSnpiLoLhpd3Hqp', name: 'Heather Rey', gender: 'หญิง', desc: 'รีบๆ, เป็นมิตร', category: '🔥 Popular' },
+    { id: 'kPzsL2i3teMYv0FxEYQ6', name: 'Brittney', gender: 'หญิง', desc: 'โซเชียล, สนุก, วัยรุ่น', category: '🔥 Popular' },
+    { id: 'IjnA9kwZJHJ20Fp7Vmy6', name: 'Matthew', gender: 'ชาย', desc: 'สบาย, เป็นมิตร, เนียน', category: '🔥 Popular' },
+    { id: 'KoQQbl9zjAdLgKZjm8Ol', name: 'Pro Narrator', gender: 'ชาย', desc: 'เล่าเรื่องน่าเชื่อ', category: '🔥 Popular' },
+    { id: 'hpp4J3VqNfWAUOO0d1Us', name: 'Bella', gender: 'หญิง', desc: 'มืออาชีพ, สดใส, อบอุ่น', category: '🔥 Popular' },
+    { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', gender: 'ชาย', desc: 'ดุดัน, หนักแน่น', category: '🔥 Popular' },
+    { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian', gender: 'ชาย', desc: 'ทุ้ม, อบอุ่น, ปลอบโยน', category: '🔥 Popular' },
+    { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', gender: 'หญิง', desc: 'สนุก, สดใส, อบอุ่น', category: '🔥 Popular' }
+];
+
+export const TTS_TONE_PRESETS = {
+    storytelling: `Speak in a captivating storytelling tone. Use dramatic pauses for suspense, vary your pace — slow down at emotional moments and speed up during action. Your voice should feel like a narrator drawing the listener into an immersive story. Add subtle warmth and mystery to your delivery.`,
+    motivational: `Speak with powerful, confident energy. Your voice should be bold and commanding, emphasizing key phrases with extra conviction. Vary between intense, punchy delivery and brief pauses to let powerful statements land. Sound like a leader inspiring their audience to take action NOW.`,
+    horror: `Speak in a low, eerie, unsettling tone. Use long dramatic pauses before shocking moments. Whisper at tense moments and slightly raise your voice at jump-scare points. Your delivery should create a creeping sense of dread, like telling a ghost story around a campfire at midnight.`,
+    educational: `Speak clearly and articulately with a friendly, approachable teacher's voice. Maintain a steady, moderate pace. Emphasize key terms and concepts naturally. Your tone should convey expertise while remaining warm and easy to follow, like a favorite professor explaining a fascinating topic.`
+};
+
 // ── Settings (persisted to localStorage) ──────────────────────────────────
 
 interface SettingsState {
@@ -449,6 +474,8 @@ interface StudioState {
     // Step 3 — Voice / TTS
     voiceTone: string;
     setVoiceTone: (v: string) => void;
+    tonePreset: string;
+    setTonePreset: (v: string) => void;
     selectedVoice: string;
     setSelectedVoice: (v: string) => void;
     recommendedVoiceLabel: string;
@@ -490,6 +517,8 @@ export const useStudioStore = create<StudioState>((set) => ({
 
     voiceTone: '',
     setVoiceTone: (v) => set({ voiceTone: v }),
+    tonePreset: '',
+    setTonePreset: (v) => set({ tonePreset: v }),
     selectedVoice: 'Kore',
     setSelectedVoice: (v) => set({ selectedVoice: v }),
     recommendedVoiceLabel: '',
