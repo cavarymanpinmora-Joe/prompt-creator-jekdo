@@ -40,9 +40,9 @@
 ---
 
 ## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-17)
-- **สถานะ:** 🛠️ แก้ไขปัญหา Gemini 404 Error และระบบ JSON Persona เรียบร้อยแล้ว
+- **สถานะ:** 🛠️ แก้ไขปัญหา Gemini 404 Error, ระบบ JSON Persona และแก้ Syntax Error ใน `api.ts` เรียบร้อยแล้ว (Web กลับมาใช้งานได้ปกติ)
 - **สรุปไฟล์ที่แก้ไข:**
-    - `api.ts` (studio-web): เพิ่มระบบ Retry 3 ครั้ง และแก้ Prompt Conflict เรื่องชื่อช่องที่มี "!"
+    - `api.ts` (studio-web): เพิ่มระบบ Retry 3 ครั้ง, แก้ Prompt Conflict เรื่องชื่อช่อง และ **แก้ไข Syntax Error** จากการ Inject Code ผิดตำแหน่ง
     - `store.ts` (studio-web): แก้ Default Model IDs และระบบ Migrate LocalStorage อัตโนมัติ
     - `SettingsModal.tsx`: อัปเดต UI Dropdown และค่า Value ให้ตรงกับ API ล่าสุด
     - `main.js` (Root): อัปเดต Model ID เริ่มต้นและระบบ Fallback
