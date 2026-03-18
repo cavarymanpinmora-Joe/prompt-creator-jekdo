@@ -12,10 +12,6 @@ export default function VisualsPage() {
     const { imageProvider, fluxModel, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const [aspect, setAspect] = useState("16:9");
-    const [localProvider, setLocalProvider] = useState<'flux' | 'kie' | 'google'>(imageProvider);
-    const [localFluxModel, setLocalFluxModel] = useState(fluxModel);
-    const [localKieModel, setLocalKieModel] = useState(kieImageModel);
-    const [localGoogleModel, setLocalGoogleModel] = useState(googleImageModel);
     const [generatingAll, setGeneratingAll] = useState(false);
     const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
@@ -82,12 +78,6 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
     async function handleGenerateImage(chunkIdx: number, cueIdx?: number) {
         setGeneratingIdx(cueIdx !== undefined ? `${chunkIdx}-${cueIdx}` : `${chunkIdx}-default`);
         setError("");
-        setSettings({
-            imageProvider: localProvider,
-            fluxModel: localFluxModel,
-            kieImageModel: localKieModel,
-            googleImageModel: localGoogleModel
-        });
         try {
             let prompt = cueIdx !== undefined ? parsedChunks[chunkIdx].visualCues?.[cueIdx]?.prompt : parsedChunks[chunkIdx].imagePrompt;
             if (!prompt) {
@@ -173,9 +163,9 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                 <div className="flex-1 min-w-[200px]">
                     <label className="block text-xs text-slate-400 mb-1">เลือกค่าย (Provider)</label>
                     <select
-                        value={localProvider}
-                        onChange={(e) => setLocalProvider(e.target.value as 'flux' | 'kie' | 'google')}
-                        className="w-full mb-3"
+                        value={imageProvider}
+                        onChange={(e) => setSettings({ imageProvider: e.target.value as 'flux' | 'kie' | 'google' })}
+                        className="w-full mb-3 bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
                     >
                         <option value="google">🔷 Google AI</option>
                         <option value="kie">🟣 Kie.ai</option>
@@ -183,43 +173,36 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                     </select>
 
                     <label className="block text-xs text-slate-400 mb-1">ผู้ช่วยถ่ายภาพ (AI Model)</label>
-                    {localProvider === 'flux' && (
+                    {imageProvider === 'flux' && (
                         <select
-                            value={localFluxModel}
-                            onChange={(e) => setLocalFluxModel(e.target.value)}
+                            value={fluxModel}
+                            onChange={(e) => setSettings({ fluxModel: e.target.value })}
                             className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
                         >
                             <option value="flux">FLUX (เร็ว & เนียน)</option>
                             <option value="phoenix">Phoenix (Cinematic)</option>
                         </select>
                     )}
-                    {localProvider === 'kie' && (
+                    {imageProvider === 'kie' && (
                         <select
-                            value={localKieModel}
-                            onChange={(e) => setLocalKieModel(e.target.value)}
+                            value={kieImageModel}
+                            onChange={(e) => setSettings({ kieImageModel: e.target.value })}
                             className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
                         >
                             <option value="nano-banana-2">nano-banana-2</option>
                             <option value="gpt-image-1.5">GPT-Image-1.5</option>
                         </select>
                     )}
-                    {localProvider === 'google' && (
+                    {imageProvider === 'google' && (
                         <select
-                            value={localGoogleModel}
-                            onChange={(e) => setLocalGoogleModel(e.target.value)}
+                            value={googleImageModel}
+                            onChange={(e) => setSettings({ googleImageModel: e.target.value })}
                             className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
                         >
                             <option value="gemini-3.1-flash-image-preview">nano-banana-2</option>
                         </select>
                     )}
                 </div>
-                {localProvider !== imageProvider && (
-                    <div className="flex items-end pb-0.5">
-                        <span className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-lg">
-                            ⚠️ ต่างจาก Settings ({MODEL_LABELS[imageProvider]})
-                        </span>
-                    </div>
-                )}
             </div>
 
             {/* DNA Cover Upload */}

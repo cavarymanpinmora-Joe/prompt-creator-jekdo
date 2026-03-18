@@ -138,6 +138,11 @@ export const useSettingsStore = create<SettingsState>()(
                 if (obsoleteTtsModels.includes(merged.geminiTtsModel)) {
                     merged.geminiTtsModel = 'gemini-2.5-flash-preview-tts';
                 }
+
+                if (merged.googleImageModel === 'nano-banana-2' || merged.googleImageModel === 'gpt-image' || !merged.googleImageModel) {
+                    merged.googleImageModel = 'gemini-3.1-flash-image-preview';
+                }
+
                 return merged;
             }
         }

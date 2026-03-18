@@ -40,12 +40,15 @@
 ---
 
 ## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-18)
-- **สถานะ:** ✅ เสร็จสิ้น **Step 1-4 Performance & Logic Refinement**, อัปเกรดระบบ **Auto Persona Generation** ด้วยกลไก **Static Rule Injection** เพื่อป้องกัน AI รวบเนื้อหากฎกติกา (B-Roll, TTS, On-Screen Text) พร้อมเริ่ม Step 5: Export อย่างเต็มรูปแบบ
-- **สรุปไฟล์ที่แก้ไข:**
-    - `studio-web/src/lib/api.ts`: สั่งทำลายกลไกการสรุปความของ AI โดยการฝัง `[STRICT VERBATIM RULE]` และล็อคกฎสำคัญแบบคำต่อคำ 100% ครบทั้ง 3 Persona Boxes
-    - `AI_PROJECT_CONTEXT.md`: อัปเดตบันทึกเทคนิคและการวิเคราะห์ปัญหา AI Summarization
-- **ตัวแปรสำคัญสำหรับ Phase ถัดไป:**
-    - `rolePrompt` (Box 1): เก็บกฎ B-Roll และ TTS ที่สมบูรณ์ (หัวใจของ Step 2-3)
-    - `packagingPrompt` (Box 3): แหล่งข้อมูล Image Prompt Template และ YouTube Metadata (หัวใจของ Step 4-5)
-    - `parsedChunks`: ข้อมูลรวมบทพูดและ Image URLs ที่จะนำไปบรรจุลง `script.json` ใน Step 5
-- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มงานที่ **"Step 5: Export (Asset Packaging)"** โดยการนำโครงสร้างจาก Box 3 มาคิดชื่อคลิป/Description และแพ็กไฟล์ Asset (Voice + Image + Script) ลง ZIP เพื่อส่งให้ Cloud Engine ใน Phase 3
+- **สถานะ:** ✅ เสร็จสิ้น **Step 4: Visuals** พร้อมระบบ **DNA Cover Upload** และแก้ปัญหา **State Persistence** ในหน้า Voice เรียบร้อยแล้ว กำลังเตรียมตัวเข้าสู่ Step 5: Export
+- **สรุปไฟล์ที่แก้ไขวันนี้:**
+    - `studio-web/src/lib/store.ts`: เพิ่ม `dnaCoverUrl`, แก้ไข Logic Persistence ของเสียง และอัปเดตโมเดล Google Image
+    - `studio-web/src/lib/api.ts`: เสริมความแกร่งให้ `STRICT VERBATIM RULE` และปรับปรุง Kie.ai taskId Rendering
+    - `studio-web/src/app/studio/visuals/page.tsx`: ระบบอัปโหลด DNA Cover และเชื่อม Logic คิด Image Prompt จาก Persona
+    - `studio-web/src/app/studio/voice/page.tsx`: แก้ไขปัญหาเสียงหายเมื่อเปลี่ยนหน้า (State Persistence) และปรับปรุง UI
+- **ตัวแปรสำคัญสำหรับงานถัดไป (Step 5: Export):**
+    - `parsedChunks`: อาร์เรย์หลักที่เก็บทั้ง Script, AudioUrl และ ImageUrl (หัวใจของการ Export)
+    - `packagingPrompt` (Box 3): เทมเพลตสำหรับสร้างชื่อคลิป (Titles) และคำบรรยาย (Description)
+    - `dnaCoverUrl`: ภาพพื้นหลังสำหรับ Layer 0 ของ Engine Render
+- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มพัฒนา **Step 5: Export** โดยสร้างระบบรวบรวมข้อมูลจาก `parsedChunks` และ `packagingPrompt` เพื่อแพ็กเป็น ZIP ไฟล์ พร้อม `script.json` สำหรับ Cloud Engine
+
