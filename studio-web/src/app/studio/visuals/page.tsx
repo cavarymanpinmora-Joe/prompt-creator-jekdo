@@ -15,8 +15,6 @@ export default function VisualsPage() {
     const { imageProvider, fluxModel, fluxBaseUrl, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const [aspect, setAspect] = useState("16:9");
-    const [generatingAll, setGeneratingAll] = useState(false);
-    const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
     const [error, setError] = useState("");
     const [generatingAll, setGeneratingAll] = useState(false);
