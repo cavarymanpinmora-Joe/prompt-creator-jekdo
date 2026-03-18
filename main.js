@@ -1740,25 +1740,26 @@ async function generateKieTTS(text, voiceId) {
         body: JSON.stringify({
             model: 'elevenlabs/text-to-dialogue-v3',
             input: {
-                dialogue: dialogueEntries,
-                stability: 0.5
+                stability: 0.5,
+                dialogue: dialogueEntries
             }
         })
     });
 
+    const createText = await createResponse.text();
+    let createData = {};
+    try { createData = JSON.parse(createText); } catch (e) { }
+    console.log('[Kie.ai] Create Task Response Raw:', createText);
+
     if (!createResponse.ok) {
-        const errData = await createResponse.json().catch(() => ({}));
-        throw new Error(errData?.message || `Kie.ai Error: ${createResponse.status}`);
+        throw new Error(createData?.error?.message || createData?.message || createData?.msg || `Kie.ai Error: ${createResponse.status}`);
     }
 
-    const createData = await createResponse.json();
-    console.log('[Kie.ai] Create Task Response:', JSON.stringify(createData, null, 2));
-
     // The create response usually has the task ID in data.id or data.taskId or id
-    const taskId = createData?.data?.id || createData?.data?.taskId || createData?.id || createData?.taskId;
+    const taskId = createData?.data?.id || createData?.data?.taskId || createData?.id || createData?.taskId || createData?.task_id;
     if (!taskId) {
-        console.error("[Kie.ai] Cannot find taskId in response:", createData);
-        throw new Error('ไม่ได้รับ taskId จาก Kie.ai');
+        console.error("[Kie.ai] Cannot find taskId in response:", createText);
+        throw new Error('ไม่ได้รับ taskId จาก Kie.ai: ' + (createText.length > 200 ? createText.substring(0, 200) + '...' : createText));
     }
     console.log('[Kie.ai] Task ID:', taskId);
 
@@ -4768,8 +4769,17 @@ ${lengthInstruction}
         // Store script
         studioState.scriptText = result;
 
-        // Parse chunks
-        studioState.parsedChunks = parseScriptChunks(result);
+        // Parse chunks and map to existing to preserve state
+        const newChunks = parseScriptChunks(result);
+        const oldChunks = studioState.parsedChunks || [];
+
+        studioState.parsedChunks = newChunks.map((newChunk, i) => {
+            const oldChunk = oldChunks[i];
+            if (oldChunk && oldChunk.text === newChunk.text && oldChunk.cue === newChunk.cue) {
+                return oldChunk;
+            }
+            return newChunk;
+        });
 
         // Display result
         const scriptResult = document.getElementById('studioScriptResult');

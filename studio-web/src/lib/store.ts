@@ -18,6 +18,8 @@ export interface SceneChunk {
     audioFilename?: string;
     audioDuration?: number;
     visualCues?: VisualCue[];
+    imageUrl?: string;        // Default image URL for this chunk
+    imagePrompt?: string;     // Default image prompt for this chunk
 }
 
 export interface IdeaCard {
@@ -117,7 +119,7 @@ export const useSettingsStore = create<SettingsState>()(
             fluxBaseUrl: '',
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),
-        { 
+        {
             name: 'studio-settings',
             merge: (persistedState: any, currentState) => {
                 const merged = { ...currentState, ...persistedState };

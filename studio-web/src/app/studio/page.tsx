@@ -203,10 +203,37 @@ export default function IdeatorPage() {
         try {
             const ideatorSystem = currentPersona?.ideatorPrompt || "คุณคือผู้เชี่ยวชาญคิดหัวข้อคลิป YouTube";
 
-            const prompt = `[SYSTEM] ${ideatorSystem}
-[USER] ${ideaInput}
-[REQUIREMENT] ความยาว: ${length} นาที
-[OUTPUT FORMAT] ตอบเป็น JSON array ONLY ไม่มีข้อความอื่น:
+            const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
+                '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
+                '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
+                '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
+                '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
+                '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
+                '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+            };
+
+            const len = LENGTH_MAP[length];
+            const lengthInstruction = len
+                ? `ความยาวที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`
+                : "ความยาวที่ต้องการ: ไม่ระบุ";
+
+            const prompt = `[SYSTEM INSTRUCTION]
+${ideatorSystem}
+
+[USER REQUEST]
+${ideaInput}
+
+[REQUIREMENT]
+${lengthInstruction}
+⚠️ สำคัญมาก:
+- คลิปนี้ต้องมีความยาว ${len ? len.label : 'ไม่ระบุ'} เท่านั้น
+- โปรดคิดหัวข้อและวางโครงสร้างที่มีขอบเขตเหมาะสมกับความยาวนี้
+- ${len && len.min <= 4000 ? 'สำหรับคลิปสั้น ให้เลือกหัวข้อที่กระชับ มีประเด็นชัดเจน ไม่กว้างเกินไป เน้น 2-4 ประเด็นหลัก (Sub-points)' : 'สำหรับคลิปยาว สามารถเลือกหัวข้อที่มีความลึกและหลากหลายมุมมองได้'}
+- บังคับใช้เงื่อนไข [Length vs Points Rule] (กฎบังคับโครงสร้างตายตัว) ตามที่กำหนดในกล่องบทบาท Ideator ของคุณอย่างเคร่งครัด
+- หัวข้อต้องสามารถนำไปเขียนสคริปต์ให้ได้ความยาวประมาณ ${len ? len.min.toLocaleString() + '-' + len.max.toLocaleString() : '4,000-5,000'} ตัวอักษร โดยไม่ต้องยืดเนื้อหา
+
+[OUTPUT FORMAT] 
+ตอบเป็น JSON array ONLY ไม่มีข้อความอื่น:
 [{"title":"...","description":"...","hook":"..."}]
 ทุกอย่างเป็นภาษาไทย โดยวิเคราะห์เนื้อหาให้ตอบสนองตาม System ที่ตั้งไว้`;
 

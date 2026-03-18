@@ -1,0 +1,76 @@
+﻿
+  -            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768' };
+  -            const size = sizeMap[aspect] || '1024x1024';
+> -            const res = await fetch('https://api.kie.ai/v1/images/generations', {
+  +
+  +            // Handle GPT Image specific aspect ratios mapping
+  +            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768', '2:3': 
+'1024x1536', '3:2': '1536x1024' };
+  +            const size = sizeMap[finalAspect] || '1024x1024';
+> +            const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
+                   method: 'POST',
+                   headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${kieKey}` },
+  +                await new Promise(r => setTimeout(r, 3000));
+  +                pollAttempts++;
+> +                const pollRes = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
+  +                    headers: { 'Authorization': `Bearer ${kieKey}` }
+  +                });
+  -            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768' };
+  -            const size = sizeMap[aspect] || '1024x1024';
+> -            const res = await fetch('https://api.kie.ai/v1/images/generations', {
+  +
+  +            // Handle GPT Image specific aspect ratios mapping
+  +            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768', '2:3': 
+'1024x1536', '3:2': '1536x1024' };
+  +            const size = sizeMap[finalAspect] || '1024x1024';
+> +            const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
+                   method: 'POST',
+                   headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${kieKey}` },
+  +                await new Promise(r => setTimeout(r, 3000));
+  +                pollAttempts++;
+> +                const pollRes = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
+  +                    headers: { 'Authorization': `Bearer ${kieKey}` }
+  +                });
+               const size = sizeMap[aspect] || '1024x1024';
+  -
+>              const res = await fetch('https://api.kie.ai/v1/images/generations', {
+                   method: 'POST',
+  -                headers: {
+  +            const sizeMap = { '1:1': '1024x1024', '9:16': '768x1344', '16:9': '1344x768' };
+  +            const size = sizeMap[aspect] || '1024x1024';
+> +            const res = await fetch('https://api.kie.ai/v1/images/generations', {
+  +                method: 'POST',
+  +                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${kieKey}` },
+  +            const size = sizeMap[aspect] || '1024x1024';
+  +
+> +            const res = await fetch('https://api.kie.ai/v1/images/generations', {
+  +                method: 'POST',
+  +                headers: {
+           await new Promise(resolve => setTimeout(resolve, 3000));
+   
+> -        const statusResponse = await fetch(`https://api.kie.ai/api/v1/jobs/getTask?taskId=${taskId}`, {
+> +        const statusResponse = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
+               headers: { 'Authorization': `Bearer ${apiKey}` }
+           });
+  +
+       // Create task
+>      const createResponse = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
+           method: 'POST',
+  @@ -1367,7 +1394,7 @@ async function generateKieTTS(text, voiceId) {
+  +        await new Promise(resolve => setTimeout(resolve, 3000));
+   
+>          const statusResponse = await fetch(`https://api.kie.ai/api/v1/jobs/getTask?taskId=${taskId}`, {
+               headers: { 'Authorization': `Bearer ${apiKey}` }
+  
+  +
+  +    // Create task
+> +    const createResponse = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
+  +        method: 'POST',
+  +        headers: {
+  +        await new Promise(resolve => setTimeout(resolve, 2000));
+  +
+> +        const statusResponse = await fetch(`https://api.kie.ai/api/v1/jobs/getTask?taskId=${taskId}`, {
+  +            headers: { 'Authorization': `Bearer ${apiKey}` }
+  +        });
+
+

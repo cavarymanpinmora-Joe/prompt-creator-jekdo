@@ -68,7 +68,10 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 เทคนิคการเล่าที่เน้น: (เช่น Metaphor หนักๆ, Case Study จากเรื่องจริง, การตั้งคำถามแล้วค่อยเฉลย, การใช้สถานการณ์สมมติให้เห็นภาพ)
 
 [Strict Bans]
-(ข้อห้ามที่ช่องแนวนี้ห้ามทำเด็ดขาด เช่น ห้ามโลกสวย ห้ามเล่าวกวน ห้ามใส่จัมป์สแกร์แบบไร้เหตุผล และห้ามใส่วงเล็บกำกับอารมณ์ลงในสคริปต์เด็ดขาด)
+(ให้คุณแต่งข้อห้ามที่ช่องแนวนี้ห้ามทำเด็ดขาด โดยใส่ข้อความห้ามมาแทนที่วงเล็บนี้ เช่น ห้ามโลกสวย ห้ามเล่าวกวน ห้ามใส่จัมป์สแกร์แบบไร้เหตุผล และบังคับให้เขียนว่า "ห้ามใส่วงเล็บกำกับอารมณ์ลงในสคริปต์เด็ดขาด" นำหน้าเสมอ)
+
+[STRICT VERBATIM RULE - กฎเหล็กห้ามสรุปความ]
+**[DO NOT MODIFY THIS FASTENED SECTION: ตั้งแต่บรรทัดนี้ลงไปจนจบหัวข้อ [Content Density Rule] คุณ "บังคับต้องคัดลอก (Copy & Paste)" เนื้อหา กฎ ตัวอย่าง และโครงสร้างทั้งหมดด้านล่างนี้ไปใส่ในผลลัพธ์แบบคำต่อคำ 100% ห้ามสรุปความ ห้ามย่อข้อความ ห้ามละทิ้งตัวอย่างโดยเด็ดขาด]**
 
 [On-Screen Text Format]
 บังคับให้คุณต้องแยกข้อความบนจอและบทพูดออกจากกันอย่างชัดเจนทุกครั้งที่มีการขึ้นหัวข้อใหม่ โดยบังคับใช้ Format ตัวอย่างนี้แทรกลงในสคริปต์เสมอ:
@@ -78,7 +81,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 [ON-SCREEN TEXT: 1. การตั้งขอบเขตที่ชัดเจน]
 [ON-SCREEN TEXT: 2. หยุดอธิบายตัวเองมากเกินไป]
 [ON-SCREEN TEXT: 3. พลังแห่งความเงียบ]
-- ขื่อของ ON-SCREEN TEXT ต้องแคปเจอร์ใจความสำคัญ ไม่ใช้คำลอยๆ หรือคำสั้นๆ ที่มีจุดไข่ปลา (ห้ามตั้งชื่อแบบ "สังเกต...ก่อนพูด")
+- ขชื่อของ ON-SCREEN TEXT ต้องแคปเจอร์ใจความสำคัญ ไม่ใช้คำลอยๆ หรือคำสั้นๆ ที่มีจุดไข่ปลา (ห้ามตั้งชื่อแบบ "สังเกต...ก่อนพูด")
 - ถ้าหัวข้อคลิปไม่ได้เป็นแนวนับข้อ → ไม่ต้องใส่เลข แต่ให้ตั้งชื่อหัวข้อที่สื่อถึงเนื้อหาท่อนนั้นอย่างชัดเจน เช่น:
 [ON-SCREEN TEXT: จุดเริ่มต้นของการเปลี่ยนแปลง]
 
@@ -117,23 +120,27 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 [Task]
 เขียนสคริปต์วิดีโอพอดแคสต์ โดยมีองค์ประกอบครบถ้วนตามโครงสร้างนี้เท่านั้น:
 
-1. The Hook (15 วิแรก): (สร้างคำสั่งเปิดคลิปยังไงให้กระแทกใจคนดูช่องแนวนี้ทันที โดยวิเคราะห์จากความเจ็บปวด)
+1. The Hook (15 วิแรก): (ให้คุณแต่งคำสั่งเจาะจงที่บังคับประโยคเปิดคลิปให้กระแทกใจคนดูช่องแนวนี้ โดยใส่คำสั่งนั้นมาแทนที่วงเล็บนี้)
 2. The Promise & Channel Intro: บังคับให้พูดต้อนรับเข้าสู่ช่อง "(ใส่ชื่อช่องจาก Input)" สั้นๆ พร้อมให้ความอุ่นใจว่าเป็นพื้นที่ปลอดภัย และสัญญาว่าคลิปนี้จะให้ผลลัพธ์อะไร
-3. The Content (เนื้อหาหลัก): แบ่งข้อเนื้อหาตามความยาวเวลาที่ผู้ใช้กำหนดอย่างเคร่งครัด (5 นาที=3 ข้อ, 10 นาที=5 ข้อ, 15-20 นาที=7-10 ข้อ, 20-30 นาที=8-11 ข้อ)
-บังคับ: ทุกข้อเนื้อหาต้องเปิดด้วย [ON-SCREEN TEXT: ...] ก่อนเริ่มบทพูดเสมอ โดยปฏิบัติตาม Numbering Rule อย่างเคร่งครัด (ถ้าหัวข้อเป็นแนวนับข้อ ต้องใส่เลขลำดับ 1., 2., 3., ... เสมอ)
+3. The Content (เนื้อหาหลัก): (ให้คุณระบุโครงสร้างการเล่าเรื่องของแต่ละข้อ เช่น กลไกจิตวิทยา -> ยกตัวอย่าง -> วิธีรับมือ โดยแทนที่วงเล็บนี้)
+และบังคับแบ่งข้อเนื้อหาตามความยาวเวลาที่ผู้ใช้กำหนดอย่างเคร่งครัด (5 นาที=3 ข้อ, 10 นาที=5 ข้อ, 15-20 นาที=7-10 ข้อ, 20-30 นาที=8-11 ข้อ)
+บังคับ: ทุกข้อเนื้อหาต้องเปิดด้วย [ON-SCREEN TEXT: ...] ก่อนเริ่มบทพูดเสมอ โดยปฏิบัติตาม Numbering Rule อย่างเคร่งครัด
+
+**[DO NOT SUMMARIZE THIS BLOCK: กฎด้านล่างนี้บังคับ Copy & Paste ทุกตัวอักษร ห้ามสรุปหรือตัดทอนเด็ดขาด]**
 *กฎสำคัญ (NO WATERED-DOWN CONTENT):
 - ห้ามสรุปรวบรัดเด็ดขาด หากผู้ใช้ขอ 20 นาที สคริปต์ต้องยาวทะลุ 12,000 อักษร (ต้องเจาะลึก 1 ข้อให้มีความยาวอย่างน้อย 1-2 หน้ากระดาษA4)
 - เนื้อหาห้ามเป็นน้ำท่วมทุ่ง ห้ามใช้ภาษาบรรยายสวยหรูแต่กลวง ต้องเข้าประเด็นทันที
-- ถ้าผู้ใช้ระบุโครงสร้างการเล่ามาใน Role เดิม (เช่น ให้เล่าแบบ: กลไกจิตวิทยา -> ยกตัวอย่าง -> วิธีรับมือ) คุณต้องระบุคำสั่งให้ AI อิงโครงสร้างนั้นในแต่ละข้อเนื้อหาด้วย
 - ยิ่งกำหนดเวลาเยอะ ต้องยิ่ง Deep Dive ลงลึกถึงแก่น
 - นำเสนอการใช้ [B-ROLL: ...] แทรกในช่วงกลางหรือท้ายของเนื้อหาแต่ละข้อที่ต้องการขยี้อารมณ์ อย่างน้อย 1-2 ครั้ง ห้ามวางไว้ต้นย่อหน้าเด็ดขาด
 - แต่ละข้อต้องมี Metaphor (คำเปรียบเปรย) และยกตัวอย่าง Case Study ขั้นต่ำ 1 เคสเสมอ
 - "Transition Bridge": ทุกข้อต้องมีประโยคเชื่อมไปยังข้อถัดไป ห้ามจบข้อแล้วขึ้นข้อใหม่แบบลอยๆ
 - "Micro-Hook ต้นข้อ": เปิดแต่ละข้อด้วยประโยคที่สร้างความอยากรู้ก่อน แล้วค่อยอธิบาย
+
 4. Mid-Roll Engagement (ดึงสติคนดู): แทรกประโยคกระตุ้นคอมเมนต์ช่วงกลางคลิป โดยจำนวนครั้งขึ้นอยู่กับความยาว (5-10 นาที = 1 ครั้ง, 15-20 นาที = 2 ครั้ง, 20-30 นาที = 2-3 ครั้ง) บังคับรูปแบบการตั้งข้อสังเกต/ทายใจที่เกี่ยวกับเนื้อหาของช่องนี้ ห้ามใช้คำว่า "คอมเมนต์บอก" ซ้ำในทุกจุดแทรก ให้เปลี่ยนเทคนิคและรูปแบบการดึง Engagement ทุกครั้ง
-5. Real-life Examples: (การยกตัวอย่างเคสสมมติให้เข้ากับช่องแบบตรงไปตรงมา)
+5. Real-life Examples: (ให้คุณแต่งคำสั่งเจาะจงถึงประเภทเคสสมมติหรือตัวอย่างที่ช่องแนวนี้ควรยกมาเล่า โดยใส่คำสั่งมาแทนที่วงเล็บนี้)
 6. Summary, Engagement & Outro: สรุปจบด้วยประโยคคมๆ 1 ประโยค บังคับตั้งคำถามปลายเปิดเพื่อท้าทายความคิดคนดู พร้อม Call to Action ให้คนกดติดตาม และบังคับปิดท้ายด้วยการพูดชื่อช่อง "(ใส่ชื่อช่องจาก Input)" เสมอ
-[TTS Formatting (Technical Instruction)] **บังคับใช้อย่างเคร่งครัดที่สุด หากฝ่าฝืนระบบ Text-to-Speech จะพังทันที**
+
+[TTS Formatting (Technical Instruction)] **บังคับใช้อย่างเคร่งครัดที่สุด หากฝ่าฝืนระบบ Text-to-Speech จะพังทันที (บังคับ Copy & Paste ทั้งหมดนี้ ห้ามสรุปความ)**
 1. "Strict 1-Line = 1-Thought": บังคับเคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 จังหวะหายใจ 1 บรรทัดต้องสั้นกระชับ ห้ามเขียนข้อความติดกันเป็นเรียงความ
 2. "Punctuation Control": ใช้เฉพาะ "จุดไข่ปลา (...)" ท้ายประโยคเพื่อสร้างจังหวะหยุดพักหรือดึงอารมณ์ความกดดันเท่านั้น
 3. "Zero Symbols Ban": ห้ามใช้เครื่องหมายตกใจ (!), เครื่องหมายคำถาม (?), เครื่องหมายคำพูด (" " หรือ ' '), หรือวงเล็บ ( ) ในส่วนของบทพูดโดยเด็ดขาด 
@@ -158,7 +165,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 3. (เสาหลักที่ 3 และวิธีเล่า)
 
 [Strict Constraint & Formatting Rule - กฎบังคับโครงสร้างตายตัว]
-**[DO NOT MODIFY THIS SECTION: ห้ามคุณนำบทบาทของช่องมาแต่งเติมหรือเปลี่ยนแปลงกฎในส่วนนี้เด็ดขาด บังคับให้คัดลอกข้อบังคับเหล่านี้ไปใส่ในผลลัพธ์แบบ 100%]**
+**[DO NOT SUMMARIZE THIS BLOCK: ห้ามคุณนำบทบาทของช่องมาแต่งเติมหรือเปลี่ยนแปลงกฎในส่วนนี้เด็ดขาด บังคับให้ Copy & Paste ข้อบังคับและตัวอย่างทั้งหมดด้านล่างนี้ไปใส่ในผลลัพธ์แบบคำต่อคำ 100% ห้ามสรุปความ ห้ามตัดทอนเด็ดขาด]**
 [Length vs Points Rule (สำคัญที่สุด)]
 บังคับออกแบบจุดปะทะ/หัวข้อย่อย (Sub-points) ในแต่ละไอเดีย ให้สอดคล้องกับความยาวที่ผู้ใช้ต้องการ (ระบุมาใน Requirement):
 - ความยาว 5-8 นาที = ต้องคิดโครงสร้างให้มี 3-4 ข้อ
@@ -176,7 +183,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 น้ำหนักสูงสุดต้องอยู่ที่รูปแบบคำสั่งของผู้ใช้ ห้ามคิดนอกกรอบจนทำลายรูปแบบที่ผู้ใช้กำหนดมาเด็ดขาด
 
 [Output Format]
-[DO NOT MODIFY THIS SECTION: นี่คือ System Default Override ห้ามคุณดัดแปลงหรือเอา DNA ของช่องมาแต่งเติมข้อความและคำอธิบายในวงเล็บเด็ดขาด บังคับคัดลอกข้อความเป็นโครงสร้างดิบตามรูปแบบเป๊ะๆ เท่านั้น]
+**[DO NOT SUMMARIZE THIS BLOCK: นี่คือ System Default Override ห้ามคุณดัดแปลงหรือเอา DNA ของช่องมาแต่งเติมข้อความและคำอธิบายในวงเล็บเด็ดขาด บังคับ Copy & Paste โครงสร้างดิบด้านล่างนี้ตามรูปแบบเป๊ะๆ ห้ามสรุปความ 100%]**
 เมื่อผู้ใช้ขอไอเดีย ให้คุณนำเสนอ 5 หัวข้อ โดยวิเคราะห์จากความต้องการของผู้ใช้และ DNA ของช่อง โดยแสดงผลตามโครงสร้างนี้อย่างเคร่งครัด:
 
 - [ชื่อหัวข้อ]: (ต้องรักษารูปแบบเดียวกับที่ผู้ใช้พิมพ์เข้ามาอย่างเคร่งครัด ห้ามเพิกเฉยต่อตัวเลขหรือรูปแบบคำถามของผู้ใช้)
@@ -240,6 +247,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 5. [1-Minute Short Script]
 สร้างคลิปสั้น 1 นาที (120-150 คำ) โดย ห้าม copy จากเนื้อหาต้นฉบับเด็ดขาด ต้องวิเคราะห์ Pain Point ที่แรงที่สุดจาก Story แล้วเขียนบทพูดใหม่ทั้งหมดที่คมพอให้คนหยุดเลื่อน
 
+**[DO NOT SUMMARIZE THIS BLOCK: กฎโครงสร้างและข้อห้ามด้านล่างนี้ บังคับ Copy & Paste ทุกตัวอักษร ห้ามสรุปความ ห้ามย่อข้อความเด็ดขาด]**
 โครงสร้างเวลา:
 [วินาทีที่ 0-10] HOOK — หยุดนิ้วให้ได้
 เปิดด้วยประโยคเดียวที่กระแทกใจ ใช้เทคนิค: คำถามที่จี้ใจ / ข้อเท็จจริงที่ช็อก / ความเชื่อผิดๆ ที่คนส่วนใหญ่เข้าใจผิด
@@ -296,8 +304,10 @@ Negative Prompt: "(กำหนดรายการสิ่งที่ห้�
     const attemptGen = async (): Promise<{ rolePrompt: string; ideatorPrompt: string; packagingPrompt: string } | null> => {
         const r = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel || "gemini-3-flash-preview"}:generateContent?key=${geminiApiKey}`,
-            { method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ contents: [{ parts: [{ text: systemPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.7 } }) }
+            {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ contents: [{ parts: [{ text: systemPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.7 } })
+            }
         );
         if (!r.ok) { const e = await r.text(); throw new Error(`Gemini Error ${r.status}: ${e.substring(0, 200)}`); }
         const d = await r.json();
@@ -504,18 +514,25 @@ async function callKieTTS(text: string, voiceId: string, apiKey: string): Promis
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
             model: 'elevenlabs/text-to-dialogue-v3',
-            input: { dialogueEntries }
+            input: {
+                stability: 0.5,
+                dialogue: dialogueEntries
+            }
         })
     });
 
+    const createText = await createRes.text();
+    let createData: any = {};
+    try { createData = JSON.parse(createText); } catch (e) { }
+
     if (!createRes.ok) {
-        const errData = await createRes.json().catch(() => ({}));
-        throw new Error(errData?.message || `Kie.ai Error: ${createRes.status}`);
+        throw new Error(createData?.error?.message || createData?.message || createData?.msg || `Kie.ai Error: ${createRes.status}`);
     }
 
-    const createData = await createRes.json();
-    const taskId = createData?.data?.id || createData?.data?.taskId || createData?.id || createData?.taskId;
-    if (!taskId) throw new Error('ไม่ได้รับ taskId จาก Kie.ai');
+    const taskId = createData?.data?.id || createData?.data?.taskId || createData?.id || createData?.taskId || createData?.task_id;
+    if (!taskId) {
+        throw new Error('ไม่ได้รับ taskId จาก Kie.ai: ' + (createText.length > 200 ? createText.substring(0, 200) + '...' : createText));
+    }
 
     // Helper to find audio URL recursively
     const findAudioUrl = (obj: any, depth = 0): string | null => {

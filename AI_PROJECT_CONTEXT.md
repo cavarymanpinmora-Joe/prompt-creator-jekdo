@@ -7,10 +7,10 @@
 ## 🛠️ Phase 2: Finalize Studio Steps (เป้าหมายคืนนี้)
 - [x] **Step 1: Ideator & Persona** (เสร็จแล้ว)
 - [x] **Step 2: Script Generator** (เสร็จแล้ว)
-- [x] **Step 3: Voice (TTS)** (เสร็จแล้ว - กู้ Kie/ElevenLabs คืนชีพแล้ว)
-- [ ] **Step 4: Visuals (Image Generation)**
-    - [ ] เชื่อม Logic คิด Prompt ภาพกับ Persona Box 3 (Image Prompt Index)
-    - [ ] ตรวจสอบระบบ Generate All และภาพลง State ให้ครบ
+- [x] **Step 3: Voice (TTS)** (เสร็จแล้ว - แก้ปัญหา Kie.ai taskId และ State Persistence)
+- [x] **Step 4: Visuals (Image Generation)** (เสร็จแล้ว)
+    - [x] เชื่อม Logic คิด Prompt ภาพกับ Persona Box 3 (Image Prompt Index)
+    - [x] ตรวจสอบระบบ Generate All และภาพลง State ให้ครบ
 - [ ] **Step 5: Export (Asset Packaging)**
     - [ ] ปรับโครงสร้าง `script.json` ให้ตรงตาม Engine Render
     - [ ] ระบบคิดชื่อคลิป/Description (Packaging Box 3)
@@ -39,15 +39,13 @@
 
 ---
 
-## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-17)
-- **สถานะ:** 🛠️ แก้ไขปัญหา Gemini 404 Error, ระบบ JSON Persona และแก้ Syntax Error ใน `api.ts` เรียบร้อยแล้ว (Web กลับมาใช้งานได้ปกติ)
+## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-18)
+- **สถานะ:** ✅ เสร็จสิ้น **Step 1-4 Performance & Logic Refinement**, อัปเกรดระบบ **Auto Persona Generation** ด้วยกลไก **Static Rule Injection** เพื่อป้องกัน AI รวบเนื้อหากฎกติกา (B-Roll, TTS, On-Screen Text) พร้อมเริ่ม Step 5: Export อย่างเต็มรูปแบบ
 - **สรุปไฟล์ที่แก้ไข:**
-    - `api.ts` (studio-web): เพิ่มระบบ Retry 3 ครั้ง, แก้ Prompt Conflict เรื่องชื่อช่อง และ **แก้ไข Syntax Error** จากการ Inject Code ผิดตำแหน่ง
-    - `store.ts` (studio-web): แก้ Default Model IDs และระบบ Migrate LocalStorage อัตโนมัติ
-    - `SettingsModal.tsx`: อัปเดต UI Dropdown และค่า Value ให้ตรงกับ API ล่าสุด
-    - `main.js` (Root): อัปเดต Model ID เริ่มต้นและระบบ Fallback
-    - `api.js` (Video-Automation-Studio): อัปเดต Model ID ให้ใช้งานได้จริง
+    - `studio-web/src/lib/api.ts`: สั่งทำลายกลไกการสรุปความของ AI โดยการฝัง `[STRICT VERBATIM RULE]` และล็อคกฎสำคัญแบบคำต่อคำ 100% ครบทั้ง 3 Persona Boxes
+    - `AI_PROJECT_CONTEXT.md`: อัปเดตบันทึกเทคนิคและการวิเคราะห์ปัญหา AI Summarization
 - **ตัวแปรสำคัญสำหรับ Phase ถัดไป:**
-    - `geminiModel`: ต้องใช้ `gemini-3-flash-preview` หรือ `gemini-3.1-pro-exp-03-25` เท่านั้น (ห้ามใช้ชื่อสั้น)
-    - `geminiTtsModel`: `gemini-2.5-flash-preview-tts`
-- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มงานที่ **"Step 4: Visuals"** เชื่อมต่อการคิด Prompt ภาพจาก Persona ให้เข้ากับระบบ Image Generation
+    - `rolePrompt` (Box 1): เก็บกฎ B-Roll และ TTS ที่สมบูรณ์ (หัวใจของ Step 2-3)
+    - `packagingPrompt` (Box 3): แหล่งข้อมูล Image Prompt Template และ YouTube Metadata (หัวใจของ Step 4-5)
+    - `parsedChunks`: ข้อมูลรวมบทพูดและ Image URLs ที่จะนำไปบรรจุลง `script.json` ใน Step 5
+- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มงานที่ **"Step 5: Export (Asset Packaging)"** โดยการนำโครงสร้างจาก Box 3 มาคิดชื่อคลิป/Description และแพ็กไฟล์ Asset (Voice + Image + Script) ลง ZIP เพื่อส่งให้ Cloud Engine ใน Phase 3

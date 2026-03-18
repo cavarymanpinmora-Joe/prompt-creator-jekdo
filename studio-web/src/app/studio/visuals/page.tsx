@@ -2,14 +2,15 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Image as ImageIcon, Loader2, ArrowLeft, ArrowRight, Upload, X, Wand2 } from "lucide-react";
-import { useStudioStore, useSettingsStore } from "@/lib/store";
+import { Image as ImageIcon, Loader2, ArrowLeft, ArrowRight, Upload, X, Wand2, Copy } from "lucide-react";
+import { useStudioStore, useSettingsStore, usePersonaStore } from "@/lib/store";
 import { callAI, generateImage } from "@/lib/api";
 
 export default function VisualsPage() {
     const router = useRouter();
-    const { parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue, setStep } = useStudioStore();
+    const { parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue, updateChunk, setStep } = useStudioStore();
     const { imageProvider, setSettings } = useSettingsStore();
+    const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const [aspect, setAspect] = useState("16:9");
     const [localProvider, setLocalProvider] = useState<'flux' | 'kie' | 'google'>(imageProvider);
     const [generatingAll, setGeneratingAll] = useState(false);
@@ -21,8 +22,8 @@ export default function VisualsPage() {
     // Label lookup for model names
     const MODEL_LABELS: Record<string, string> = {
         google: '🔷 Google AI — Nano Banana 2',
-        kie:    '🟣 Kie.ai — nano-banana-2',
-        flux:   '⚡ Flux — Dev / Phoenix (Cloudflare)',
+        kie: '🟣 Kie.ai — nano-banana-2',
+        flux: '⚡ Flux — Dev / Phoenix (Cloudflare)',
     };
 
     function handleDnaUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -32,31 +33,60 @@ export default function VisualsPage() {
         setDnaCover(file, url);
     }
 
-    async function generatePromptForChunk(chunkIdx: number): Promise<string> {
+    async function generatePromptForChunk(chunkIdx: number, cueIdx?: number): Promise<string> {
         const chunk = parsedChunks[chunkIdx];
-        const prompt = await callAI(`สร้าง image prompt ภาษาอังกฤษสำหรับฉากนี้ (ไม่เกิน 150 คำ):
-ชื่อฉาก: ${chunk.cue}
-เนื้อหา: ${chunk.text}
-สไตล์: cinematic, professional, dramatic lighting
-ตอบเฉพาะ prompt เท่านั้น`);
+
+        if (cueIdx !== undefined) {
+            const cue = chunk.visualCues?.[cueIdx];
+            if (cue?.prompt) return cue.prompt.trim();
+        } else {
+            if (chunk.imagePrompt) return chunk.imagePrompt.trim();
+        }
+
+        const persona = studioPersonas[activeStudioPersona];
+        const promptTemplate = persona?.packagingPrompt || "";
+
+        // Try to extract Section 6 (Image Prompt) from Box 3
+        const promptMatch = promptTemplate.match(/Image Prompt:\s*"(.*?)"/s);
+        const negativeMatch = promptTemplate.match(/Negative Prompt:\s*"(.*?)"/s);
+        const imageGuideline = promptMatch ? promptMatch[1] : "cinematic, professional, dramatic lighting, 8k";
+        const negativeGuideline = negativeMatch ? negativeMatch[1] : "";
+
+        const prompt = await callAI(`[TASK] สร้าง image prompt ภาษาอังกฤษเพียง 1 ประโยค (ไม่เกิน 100 คำ) สำหรับฉากวิดีโอ โดยอิงจากเนื้อหาและสไตล์ของช่อง
+[ฉาก]: ${chunk.cue}
+[เนื้อหาบทพูด]: ${chunk.text}
+[สไตล์ของช่อง (DNA)]: ${imageGuideline}
+${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]: ${negativeGuideline}` : ""}
+
+[คำแนะนำพิเศษ]:
+- ห้ามมีตัวอักษรหรือข้อความในภาพ
+- ตอบกลับเฉพาะตัว Text ของ prompt เท่านั้น ห้ามเกริ่นนำ
+- เน้นความต่อเนื่องของสไตล์ตาม DNA`);
         return prompt.trim();
     }
 
-    async function handleGenerateImage(chunkIdx: number) {
-        setGeneratingIdx(`${chunkIdx}`);
+    async function handleGenerateImage(chunkIdx: number, cueIdx?: number) {
+        setGeneratingIdx(cueIdx !== undefined ? `${chunkIdx}-${cueIdx}` : `${chunkIdx}-default`);
         setError("");
-        // Temporarily set imageProvider to localProvider for this call
         setSettings({ imageProvider: localProvider });
         try {
-            let prompt = parsedChunks[chunkIdx].visualCues?.[0]?.prompt;
+            let prompt = cueIdx !== undefined ? parsedChunks[chunkIdx].visualCues?.[cueIdx]?.prompt : parsedChunks[chunkIdx].imagePrompt;
             if (!prompt) {
-                prompt = await generatePromptForChunk(chunkIdx);
-                updateVisualCue(chunkIdx, 0, { prompt });
+                prompt = await generatePromptForChunk(chunkIdx, cueIdx);
+                if (cueIdx !== undefined) {
+                    updateVisualCue(chunkIdx, cueIdx, { prompt });
+                } else {
+                    updateChunk(chunkIdx, { imagePrompt: prompt });
+                }
             }
             const imageUrl = await generateImage(prompt, aspect);
-            updateVisualCue(chunkIdx, 0, { imageUrl });
+            if (cueIdx !== undefined) {
+                updateVisualCue(chunkIdx, cueIdx, { imageUrl });
+            } else {
+                updateChunk(chunkIdx, { imageUrl });
+            }
         } catch (e: unknown) {
-            setError(`Scene ${chunkIdx + 1}: ${e instanceof Error ? e.message : String(e)}`);
+            setError(`Scene ${chunkIdx + 1}${cueIdx !== undefined ? `.${cueIdx + 1}` : ''}: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
             setGeneratingIdx(null);
         }
@@ -64,14 +94,48 @@ export default function VisualsPage() {
 
     async function generateAll() {
         setGeneratingAll(true); setError("");
-        const total = parsedChunks.length;
+        // Count total cues across all chunks
+        const allCues: { cIdx: number; vIdx?: number }[] = [];
+        parsedChunks.forEach((chunk, cIdx) => {
+            if (chunk.visualCues && chunk.visualCues.length > 0) {
+                chunk.visualCues.forEach((_, vIdx) => {
+                    allCues.push({ cIdx, vIdx });
+                });
+            } else {
+                allCues.push({ cIdx, vIdx: undefined });
+            }
+        });
+
+        const total = allCues.length;
         for (let i = 0; i < total; i++) {
+            const { cIdx, vIdx } = allCues[i];
             setGeneratingProgress({ current: i + 1, total });
-            await handleGenerateImage(i);
+            await handleGenerateImage(cIdx, vIdx);
         }
         setGeneratingAll(false);
         setGeneratingProgress(null);
     }
+
+    const handleCopyPrompt = async (promptText: string) => {
+        try {
+            await navigator.clipboard.writeText(promptText || "");
+        } catch (err) { }
+    };
+
+    const handleUploadFile = (chunkIdx: number, cueIdx: number | undefined, event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const dataUrl = e.target?.result as string;
+            if (cueIdx !== undefined) {
+                updateVisualCue(chunkIdx, cueIdx, { imageUrl: dataUrl });
+            } else {
+                updateChunk(chunkIdx, { imageUrl: dataUrl });
+            }
+        };
+        reader.readAsDataURL(file);
+    };
 
     return (
         <div className="step-panel space-y-6 pt-4">
@@ -146,47 +210,119 @@ export default function VisualsPage() {
             {error && <p className="text-red-400 text-sm">{error}</p>}
 
 
-            {/* Per-scene cards */}
+            {/* Per-scene cards - New Horizontal Design */}
             {parsedChunks.length === 0 ? (
                 <div className="glass-card p-8 text-center text-slate-500">← กรุณากลับไปสร้างบทที่ กล่อง 2 ก่อน</div>
             ) : (
                 <div className="space-y-4">
-                    {parsedChunks.map((chunk, i) => {
-                        const cue = chunk.visualCues?.[0];
-                        const loading = generatingIdx === `${i}`;
-                        return (
-                            <div key={i} className="glass-card p-4">
-                                <div className="flex items-start gap-3">
-                                    {/* Image preview */}
-                                    <div className="w-24 h-16 rounded-lg overflow-hidden bg-black/40 border border-white/10 flex-shrink-0 flex items-center justify-center">
-                                        {cue?.imageUrl
-                                            ? <img src={cue.imageUrl} alt={chunk.cue} className="w-full h-full object-cover" />
-                                            : loading
-                                                ? <Loader2 size={18} className="text-slate-500 animate-spin" />
-                                                : <ImageIcon size={18} className="text-white/20" />}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <span className="text-xs font-bold text-amber-400">[{chunk.cue}]</span>
-                                        <textarea
-                                            rows={2}
-                                            value={cue?.prompt || ""}
-                                            onChange={(e) => updateVisualCue(i, 0, { prompt: e.target.value })}
-                                            placeholder="Image prompt (แก้ไขได้)"
-                                            className="mt-1 text-xs"
-                                        />
-                                        <button
-                                            onClick={() => handleGenerateImage(i)}
-                                            disabled={!!generatingIdx}
-                                            className="mt-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-600/20 border border-amber-500/30 text-amber-300 hover:bg-amber-600/40 transition-all flex items-center gap-1"
-                                        >
-                                            {loading ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
-                                            {loading ? "กำลังสร้าง..." : "สร้างภาพ"}
-                                        </button>
-                                    </div>
-                                </div>
+                    {parsedChunks.map((chunk, i) => (
+                        <div key={i} className="bg-[#12121a]/60 border border-white/5 rounded-xl overflow-hidden backdrop-blur-sm">
+                            <div className="px-5 py-3.5 bg-black/40 border-b border-white/5 flex items-center justify-between">
+                                <span className="text-sm font-semibold text-amber-200 flex items-center gap-2">
+                                    <span className="text-amber-400">🎬</span> จาก {String(i).padStart(2, '0')}: {chunk.cue}
+                                </span>
                             </div>
-                        );
-                    })}
+
+                            <div className="divide-y divide-white/5">
+                                {(chunk.visualCues && chunk.visualCues.length > 0) ? (
+                                    chunk.visualCues.map((cue, j) => {
+                                        const loading = generatingIdx === `${i}-${j}`;
+                                        const label = `B-ROLL ${j + 1}: ${cue.triggerText ? cue.triggerText.substring(0, 30) + '...' : 'ฉากประกอบ'}`;
+                                        const hasImage = !!cue.imageUrl;
+
+                                        return (
+                                            <div key={j} className="flex flex-wrap items-center gap-4 py-3 px-5 hover:bg-white/[0.02] transition-colors">
+                                                <div className="flex items-center gap-3 w-4/12 min-w-[200px]">
+                                                    <div className="w-8 h-8 rounded shrink-0 bg-black/60 flex items-center justify-center overflow-hidden border border-white/10">
+                                                        {hasImage ? (
+                                                            <img src={cue.imageUrl} alt="" className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <ImageIcon size={14} className="text-white/20" />
+                                                        )}
+                                                    </div>
+                                                    <span className="text-xs font-medium text-slate-300 truncate" title={label}>{label}</span>
+                                                </div>
+
+                                                <div className="w-2/12 min-w-[100px]">
+                                                    <span className={`text-[10px] ${hasImage ? 'text-green-400' : 'text-slate-500'}`}>
+                                                        {hasImage ? '✅ สร้างแล้ว' : 'ยังไม่ได้สร้างภาพ'}
+                                                    </span>
+                                                </div>
+
+                                                <div className="flex items-center gap-2 flex-1 justify-end min-w-[280px]">
+                                                    <button
+                                                        onClick={() => handleGenerateImage(i, j)}
+                                                        disabled={loading || !!generatingIdx}
+                                                        className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 disabled:opacity-50 transition-colors shrink-0"
+                                                    >
+                                                        {loading ? <Loader2 size={12} className="animate-spin text-amber-400" /> : <Wand2 size={12} />}
+                                                        สร้างภาพ
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleCopyPrompt(cue.prompt || "")}
+                                                        className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 transition-colors shrink-0"
+                                                    >
+                                                        <Copy size={12} /> Copy Prompt
+                                                    </button>
+                                                    <label className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                                                        <Upload size={12} /> อัพโหลดภาพ
+                                                        <input type="file" className="hidden" accept="image/*" onChange={(e) => handleUploadFile(i, j, e)} />
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                ) : (
+                                    (() => {
+                                        const loading = generatingIdx === `${i}-default`;
+                                        const hasImage = !!chunk.imageUrl;
+                                        return (
+                                            <div className="flex flex-wrap items-center gap-4 py-3 px-5 hover:bg-white/[0.02] transition-colors relative">
+                                                <div className="absolute left-0 top-0 bottom-0 w-1 bg-amber-500/30" />
+                                                <div className="flex items-center gap-3 w-4/12 min-w-[200px]">
+                                                    <div className="w-8 h-8 rounded shrink-0 bg-black/60 flex items-center justify-center overflow-hidden border border-amber-500/20">
+                                                        {hasImage ? (
+                                                            <img src={chunk.imageUrl} alt="" className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <ImageIcon size={14} className="text-amber-500/40" />
+                                                        )}
+                                                    </div>
+                                                    <span className="text-xs font-medium text-amber-500/80 truncate">ภาพบรรยากาศหลัก (DNA Cover Fallback)</span>
+                                                </div>
+
+                                                <div className="w-2/12 min-w-[100px]">
+                                                    <span className={`text-[10px] ${hasImage ? 'text-green-400' : 'text-slate-500'}`}>
+                                                        {hasImage ? '✅ สร้างแล้ว' : 'ยังไม่ได้สร้างภาพ'}
+                                                    </span>
+                                                </div>
+
+                                                <div className="flex items-center gap-2 flex-1 justify-end min-w-[280px]">
+                                                    <button
+                                                        onClick={() => handleGenerateImage(i, undefined)}
+                                                        disabled={loading || !!generatingIdx}
+                                                        className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 disabled:opacity-50 transition-colors shrink-0"
+                                                    >
+                                                        {loading ? <Loader2 size={12} className="animate-spin text-amber-400" /> : <Wand2 size={12} />}
+                                                        สร้างภาพ
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleCopyPrompt(chunk.imagePrompt || "")}
+                                                        className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 transition-colors shrink-0"
+                                                    >
+                                                        <Copy size={12} /> Copy Prompt
+                                                    </button>
+                                                    <label className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                                                        <Upload size={12} /> อัพโหลดภาพ
+                                                        <input type="file" className="hidden" accept="image/*" onChange={(e) => handleUploadFile(i, undefined, e)} />
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        );
+                                    })()
+                                )}
+                            </div>
+                        </div>
+                    ))}
                 </div>
             )}
 

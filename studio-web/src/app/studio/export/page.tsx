@@ -36,7 +36,7 @@ export default function ExportPage() {
     const [generatingPkg, setGeneratingPkg] = useState(false);
 
     const audioCount = parsedChunks.filter((c) => c.audioBlob).length;
-    const imageCount = parsedChunks.filter((c) => c.visualCues?.[0]?.imageUrl).length;
+    const imageCount = parsedChunks.filter((c) => c.imageUrl || c.visualCues?.some(vc => vc.imageUrl)).length;
 
     const currentStudioPersona = studioPersonas[activeStudioPersona];
     const pkgPrompt = currentStudioPersona?.packagingPrompt;
@@ -100,6 +100,14 @@ export default function ExportPage() {
                         }
                     }
                     scene.visualCues = cuesWithFiles;
+                } else if (chunk.imageUrl) {
+                    // Default fallback image
+                    const ext = chunk.imageUrl.startsWith("data:image/png") ? "png" :
+                        chunk.imageUrl.startsWith("blob:") ? "jpg" : "jpg";
+                    const fname = `scene_${i + 1}_default.${ext}`;
+                    const blob = await dataUrlToBlob(chunk.imageUrl);
+                    zip.file(fname, blob);
+                    scene.imageFile = fname;
                 }
 
                 scenes.push(scene);

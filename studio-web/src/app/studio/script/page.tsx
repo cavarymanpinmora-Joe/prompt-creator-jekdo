@@ -3,40 +3,67 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Scroll, Loader2, ArrowLeft, ArrowRight, PenLine } from "lucide-react";
-import { useStudioStore, useSettingsStore, usePersonaStore } from "@/lib/store";
+import { useStudioStore, useSettingsStore, usePersonaStore, SceneChunk, VisualCue } from "@/lib/store";
 import { callAI } from "@/lib/api";
 
 // Parse script into scene chunks by [ON-SCREEN TEXT] markers
-function parseScript(text: string) {
-    const chunks: { cue: string; text: string }[] = [];
+function parseScript(text: string): SceneChunk[] {
+    const chunks: SceneChunk[] = [];
 
     // Improved Regex: Handle variations like "[ON-SCREEN TEXT]", "ON-SCREEN TEXT:", "[ON-SCREEN TEXT:]"
-    // It looks for "ON-SCREEN TEXT" optionally wrapped in brackets and optionally followed by a colon.
     const regex = /(?:\[?ON-SCREEN TEXT\]?:?)\s*(.+?)(?=(?:\[?ON-SCREEN TEXT\]?:?)|$)/gis;
 
     let match;
     while ((match = regex.exec(text)) !== null) {
         const full = match[1].trim();
-        const lines = full.split(/\n/).filter(Boolean);
-        // Clean up the cue by removing any lingering brackets or colons that might have slipped through
-        let cue = lines[0] || "";
-        cue = cue.replace(/^\[?ON-SCREEN TEXT\]?:?\s*/i, '').trim();
+        const allLines = full.split(/\n/);
 
-        // Filter out any lines that look like [B-ROLL: ...] so TTS doesn't read them
-        const bodyLines = lines.slice(1).filter(line => !line.match(/\[B-ROLL:/i));
-        const body = bodyLines.join("\n").trim();
+        // Header
+        let cue = (allLines[0] || "").replace(/^\[?ON-SCREEN TEXT\]?:?\s*/i, '').trim();
 
-        if (cue || body) chunks.push({ cue, text: body });
+        // Body (all remaining lines)
+        const rawBody = allLines.slice(1).join("\n").trim();
+
+        // 🔹 Extract B-Rolls
+        const visualCues: VisualCue[] = [];
+        const brollRegex = /\[B-ROLL:\s*(.*?)\]/gi;
+        let brollMatch;
+        while ((brollMatch = brollRegex.exec(rawBody)) !== null) {
+            // Find text context (last 40 chars before tag) for triggering
+            const contextStart = Math.max(0, brollMatch.index - 40);
+            const triggerText = rawBody.substring(contextStart, brollMatch.index).trim();
+
+            visualCues.push({
+                prompt: brollMatch[1].trim(),
+                triggerText: triggerText
+            });
+        }
+
+        // 🔹 Strip B-Roll tags from the text for TTS
+        const cleanText = rawBody.replace(/\[B-ROLL:.*?\]/gi, "").replace(/\n\s*\n/g, "\n").trim();
+
+        if (cue || cleanText) {
+            chunks.push({
+                cue,
+                text: cleanText,
+                visualCues: visualCues
+            });
+        }
     }
-    if (chunks.length === 0) {
-        chunks.push({ cue: "Full Script (No Markers Found)", text: text.trim() });
+
+    if (chunks.length === 0 && text.trim()) {
+        chunks.push({
+            cue: "Full Script",
+            text: text.trim().replace(/\[B-ROLL:.*?\]/gi, ""),
+            visualCues: []
+        });
     }
     return chunks;
 }
 
 export default function ScriptPage() {
     const router = useRouter();
-    const { topicInput, setTopicInput, scriptText, setScriptText, setParsedChunks, setStep, length } = useStudioStore();
+    const { topicInput, setTopicInput, scriptText, setScriptText, parsedChunks, setParsedChunks, setStep, length } = useStudioStore();
     const { geminiApiKey } = useSettingsStore();
     const { studioPersonas, activeStudioPersona, setActiveStudioPersona } = usePersonaStore();
 
@@ -51,10 +78,6 @@ export default function ScriptPage() {
         if (!geminiApiKey) return setError("กรุณาใส่ Gemini API Key");
         setError(""); setLoading(true);
         try {
-            const systemBlock = currentPersona?.rolePrompt
-                ? `[SYSTEM INSTRUCTION]\n${currentPersona.rolePrompt}\n\n`
-                : `[SYSTEM INSTRUCTION]\nคุณคือ Storyteller ผู้เชี่ยวชาญสร้างสคริปต์ YouTube\n\n`;
-
             // Map minutes to character ranges (from main.js legacy)
             const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
                 '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
@@ -69,27 +92,29 @@ export default function ScriptPage() {
                 lengthInstruction = `ความยาวรดับที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`;
             }
 
-            const prompt = `${systemBlock}หัวข้อ: ${topicInput}
+            const systemPrompt = currentPersona?.rolePrompt || '';
+            const userPrompt = `${topicInput}
 
-[Content Density Rule]
-อัตราส่วนเนื้อหาต่อเวลา:
-- 1 นาที = ประมาณ 140-160 คำ (ภาษาไทย) หรือประมาณ 500 ตัวอักษร
-- หากผู้ใช้กำหนดเวลา 10 นาที = สคริปต์ต้องมีประมาณ 1,400-1,600 คำ
-- บังคับความยาวขั้นต่ำตาม Requirement (สำคัญมาก ห้ามเขียนน้อยกว่านี้เด็ดขาด):
-  * ${lengthInstruction}
-  (หากเนื้อหาสั้นเกินไป ให้บังคับขยายความโดยเพิ่ม Case Study เชิงลึก, ผลกระทบระยะยาว, หรือแตกประเด็นย่อยในแต่ละข้อให้ละเอียดยิบ)
-- ห้ามเขียนสั้นกว่าเกณฑ์ขั้นต่ำเด็ดขาด และห้ามยืดเยื้อจนเกินเกณฑ์สูงสุด
+=== กฎเรื่องความยาว (STRICT LENGTH RULES) ===
+${lengthInstruction}
+⚠️ กฎสำคัญมาก:
+- ความยาวสคริปต์ทั้งหมดต้องอยู่ระหว่าง ${LENGTH_MAP[length]?.min.toLocaleString() || '4,000'}-${LENGTH_MAP[length]?.max.toLocaleString() || '5,000'} ตัวอักษรเท่านั้น
+- ห้ามเกิน ${LENGTH_MAP[length]?.max.toLocaleString() || '5,000'} ตัวอักษรโดยเด็ดขาด
+- ถ้าเนื้อหายาวเกิน ให้ตัดให้สั้นลง กระชับขึ้น
+- นับจำนวนตัวอักษรก่อนส่งผลลัพธ์ ถ้าเกินให้ย่อลงทันที
+=== จบกฎเรื่องความยาว ===
 
-สร้างสคริปต์ภาษาไทยที่สมบูรณ์ โดยแบ่งฉากตามลักษณะหัวข้อหลักเท่านั้นด้วยรูปแบบ:
-[ON-SCREEN TEXT]: ชื่อหัวข้อหลัก
-(เนื้อหาพากย์ของหัวข้อนั้นๆ รวมกันเป็นก้อนเดียว ห้ามซอยย่อย)
+สิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา
+(เนื้อหาพากย์ของหัวข้อนั้นๆ รวมกันเป็นก้อนเดียว ห้ามซอยย่อยเป็นฉากเล็กๆ แต่สามารถแทรก [B-ROLL: ...] ไว้ระหว่างบรรทัดได้ตามปกติ)`;
 
-เขียนเป็นภาษาไทยที่เป็นธรรมชาติสำหรับ YouTube`;
+            const prompt = systemPrompt
+                ? `${systemPrompt}\n\n---\n\n${userPrompt}`
+                : userPrompt;
 
             const result = await callAI(prompt);
             setScriptText(result);
             const chunks = parseScript(result);
-            setParsedChunks(chunks.map((c) => ({ ...c, visualCues: [{ prompt: "" }] })));
+            setParsedChunks(chunks);
         } catch (e: unknown) {
             setError(`เกิดข้อผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -99,8 +124,16 @@ export default function ScriptPage() {
 
     function goNext() {
         if (!scriptText) return;
-        const chunks = parseScript(scriptText);
-        setParsedChunks(chunks.map((c) => ({ ...c, visualCues: [{ prompt: "" }] })));
+        const newChunks = parseScript(scriptText);
+        // Preserve existing chunks if text is exactly the same to prevent losing audio/image state
+        const updatedChunks = newChunks.map((newChunk, i) => {
+            const oldChunk = parsedChunks[i];
+            if (oldChunk && oldChunk.text === newChunk.text && oldChunk.cue === newChunk.cue) {
+                return oldChunk;
+            }
+            return newChunk;
+        });
+        setParsedChunks(updatedChunks);
         setStep(3);
         router.push("/studio/voice");
     }
