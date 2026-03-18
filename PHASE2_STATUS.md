@@ -43,12 +43,22 @@
 
 ---
 
-## 🏗️ แผนงานต่อไป (Phase 3)
+## 🏗️ แผนงานต่อไป (Phase 3: Cloud Rendering Engine)
 
-เมื่อ Phase 2 สิ้นสุดลง (Done) ระบบพร้อมสำหรับ Phase 3 แล้ว:
-1. การตรวจสอบความลื่นไหลของ Workflow ตั้งแต่ต้นจนจบ (End-to-End Testing)
-2. การปรับปรุง UI/UX ให้ Premium และ Mobile Responsive มากขึ้น
-3. รอสรุป Requirement ของ Phase 3 จากผู้ใช้
+เมื่อ Phase 2 (Studio Web) สิ้นสุดลง เป้าหมายคือการย้ายระบบ Render จาก Desktop ขึ้นสู่ Cloud:
+
+1. **GCP Server Infrastructure:** 
+   - ติดตั้ง Node.js 22 + FFmpeg บน Ubuntu Server (GCP)
+   - ตั้งค่า Redis เพื่อจัดการระบบ Queue (BullMQ)
+2. **Cloud Rendering API:** 
+   - Port โค้ด `engine.js` จาก Desktop มาเป็น Node.js Backend
+   - ระบบรับไฟล์ ZIP (Package Assets) และประมวลผลวิดีโอในคิว
+3. **Studio Integration:**
+   - ปรับแต่งหน้า Export ให้ส่งไฟล์ ZIP ไปยัง Cloud Rendering API แทนการดาวน์โหลด
+   - ระบบ Tracking Status (Queueing... Rendering... Ready for Download)
+
+---
+*หมายเหตุ: งาน Fashion Engine (/fashion) จะยังคงถูกระงับไว้ตามความต้องการลาสุด*
 
 ```bash
 # ปัจจุบันใช้ Branch

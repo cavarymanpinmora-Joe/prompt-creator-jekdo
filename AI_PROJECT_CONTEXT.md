@@ -18,17 +18,17 @@
 
 ---
 
-## ☁️ Phase 3: Cloud Rendering Engine (แผนพรุ่งนี้)
-- [ ] **GCP Server Setup**
-    - [ ] ติดตั้ง Express.js + Node.js 22 บน Server
-    - [ ] ลง FFmpeg และ Redis
-- [ ] **Rendering API Development**
-    - [ ] Port โค้ด `engine.js` จาก Desktop มาเป็น Cloud Engine
-    - [ ] เซตระบบ Queue (Bull/Redis) รับงาน Render
-- [ ] **Full Integration**
-    - [ ] ปรับ Web ให้ส่ง ZIP ไปที่ Server แทนการโหลดลงเครื่อง
-    - [ ] ระบบเช็ค Status (Rendering... 50%... Done)
-    - [ ] ระบบรับ Link Download วิดีโอ MP4
+## ☁️ Phase 3: Cloud Rendering Engine (GCP Backend)
+- [ ] **Infrastructure Setup (GCP)**
+    - [ ] เตรียม Server: Ubuntu 24.04 (IP: 34.87.54.169)
+    - [ ] ติดตั้ง Node.js 22 + FFmpeg
+    - [ ] ตั้งค่า Redis (BullMQ Queue) สำหรับจัดการงาน Render
+- [ ] **Rendering Backend Development**
+    - [ ] Port logic จาก `engine.js` (Desktop) มาเป็น Node.js Backend
+    - [ ] ระบบประมวลผลวิดีโอจากไฟล์ ZIP (Assets)
+- [ ] **Web Integration**
+    - [ ] ปรับหน้า Export ให้ส่ง ZIP ไปยัง Server แทนการดาวน์โหลด
+    - [ ] ระบบเช็ค Status และรับ Link Download วิดีโอ (MP4)
 
 ---
 
