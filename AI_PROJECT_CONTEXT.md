@@ -40,12 +40,13 @@
 ---
 
 ## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-18)
-- **สถานะ:** ✅ เสร็จสิ้น **Step 4: Visuals** พร้อมระบบ **DNA Cover Upload** และแก้ปัญหา **State Persistence** ในหน้า Voice เรียบร้อยแล้ว กำลังเตรียมตัวเข้าสู่ Step 5: Export
-- **สรุปไฟล์ที่แก้ไขวันนี้:**
-    - `studio-web/src/lib/store.ts`: เพิ่ม `dnaCoverUrl`, แก้ไข Logic Persistence ของเสียง และอัปเดตโมเดล Google Image
-    - `studio-web/src/lib/api.ts`: เสริมความแกร่งให้ `STRICT VERBATIM RULE` และปรับปรุง Kie.ai taskId Rendering
-    - `studio-web/src/app/studio/visuals/page.tsx`: ระบบอัปโหลด DNA Cover และเชื่อม Logic คิด Image Prompt จาก Persona
-    - `studio-web/src/app/studio/voice/page.tsx`: แก้ไขปัญหาเสียงหายเมื่อเปลี่ยนหน้า (State Persistence) และปรับปรุง UI
+- **สถานะ:** ✅ เสร็จสิ้น **Step 4: Visuals** อย่างสมบูรณ์ พร้อมระบบ UI ที่ดียิ่งขึ้น (Lightbox, Thumbnail Removal) และแก้ปัญหา **Flux Base URL** สำหรับ Phoenix เรียบร้อยแล้ว พร้อมเข้าสู่ Step 5: Export
+- **สรุปไฟล์ที่แก้ไขล่าสุด (Session นี้):**
+    - `studio-web/src/app/studio/visuals/page.tsx`: 
+        - ปรับพรีวิว DNA Cover และ B-Roll ให้ใหญ่ขึ้น 30%
+        - เพิ่มระบบ Click to Enlarge (Lightbox Modal) สำหรับดูรายละเอียดภาพ
+        - เพิ่มปุ่ม X (Inline) บนภาพเพื่อลบทิ้ง (ลดความรกของ UI)
+        - เพิ่มช่องกรอก `Flux Base URL` เพื่อรองรับโมเดล Phoenix
 - **ตัวแปรสำคัญสำหรับงานถัดไป (Step 5: Export):**
     - `parsedChunks`: อาร์เรย์หลักที่เก็บทั้ง Script, AudioUrl และ ImageUrl (หัวใจของการ Export)
     - `packagingPrompt` (Box 3): เทมเพลตสำหรับสร้างชื่อคลิป (Titles) และคำบรรยาย (Description)

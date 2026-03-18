@@ -9,7 +9,7 @@ import { callAI, generateImage } from "@/lib/api";
 export default function VisualsPage() {
     const router = useRouter();
     const { parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue, updateChunk, setStep } = useStudioStore();
-    const { imageProvider, fluxModel, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
+    const { imageProvider, fluxModel, fluxBaseUrl, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const [aspect, setAspect] = useState("16:9");
     const [generatingAll, setGeneratingAll] = useState(false);
@@ -17,6 +17,7 @@ export default function VisualsPage() {
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
     const [error, setError] = useState("");
     const [activeChunks, setActiveChunks] = useState<boolean[]>([]);
+    const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
 
     useEffect(() => {
         setActiveChunks(prev => {
@@ -183,6 +184,18 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                             <option value="phoenix">Phoenix (Cinematic)</option>
                         </select>
                     )}
+                    {imageProvider === 'flux' && (
+                        <div className="mt-3">
+                            <label className="block text-[10px] text-slate-500 mb-1">Flux Base URL (สำหรับ Phoenix)</label>
+                            <input 
+                                type="text" 
+                                value={fluxBaseUrl} 
+                                onChange={(e) => setSettings({ fluxBaseUrl: e.target.value })}
+                                placeholder="https://your-flux-api.com"
+                                className="w-full bg-[#0d1117] border border-slate-700/50 rounded-lg px-3 py-1.5 text-xs text-amber-200/80 placeholder:text-slate-600 focus:border-amber-500/50 outline-none transition-colors"
+                            />
+                        </div>
+                    )}
                     {imageProvider === 'kie' && (
                         <select
                             value={kieImageModel}
@@ -211,20 +224,22 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                     <span>🧬</span> อัพโหลด DNA Cover Image (พื้นหลัง Layer 0)
                 </h3>
                 <div className="flex items-center gap-4">
-                    <div className="w-32 h-20 rounded-lg overflow-hidden bg-black/30 border border-white/10 flex-shrink-0 flex items-center justify-center">
+                    <div className="w-40 h-24 rounded-lg overflow-hidden bg-black/30 border border-white/10 flex-shrink-0 flex items-center justify-center relative group">
                         {dnaCoverUrl
-                            ? <img src={dnaCoverUrl} alt="DNA Cover" className="w-full h-full object-cover" />
+                            ? (
+                                <>
+                                    <img src={dnaCoverUrl} alt="DNA Cover" className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setEnlargedImage(dnaCoverUrl)} />
+                                    <button onClick={(e) => { e.stopPropagation(); setDnaCover(null, null); }} className="absolute top-1 right-1 bg-red-500/80 hover:bg-red-500 text-white rounded-md p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-md backdrop-blur-sm">
+                                        <X size={14} />
+                                    </button>
+                                </>
+                            )
                             : <ImageIcon size={24} className="text-white/20" />}
                     </div>
                     <div className="flex flex-col gap-2">
                         <button onClick={() => dnaInputRef.current?.click()} className="px-4 py-2 rounded-lg text-sm font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-2">
                             <Upload size={14} /> อัพโหลดภาพปก DNA
                         </button>
-                        {dnaCoverUrl && (
-                            <button onClick={() => setDnaCover(null, null)} className="px-4 py-2 rounded-lg text-xs text-red-400 border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 transition-all flex items-center gap-2">
-                                <X size={12} /> ลบ
-                            </button>
-                        )}
                     </div>
                 </div>
                 <input ref={dnaInputRef} type="file" accept="image/*" className="hidden" onChange={handleDnaUpload} />
@@ -284,15 +299,20 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
 
                                         return (
                                             <div key={j} className="flex flex-wrap items-center gap-4 py-3 px-5 hover:bg-white/[0.02] transition-colors">
-                                                <div className="flex items-center gap-3 w-4/12 min-w-[200px]">
-                                                    <div className="w-8 h-8 rounded shrink-0 bg-black/60 flex items-center justify-center overflow-hidden border border-white/10">
+                                                <div className="flex items-center gap-4 w-5/12 min-w-[280px]">
+                                                    <div className="w-40 h-24 rounded-lg shrink-0 bg-black/60 flex items-center justify-center overflow-hidden border border-white/10 relative group">
                                                         {hasImage ? (
-                                                            <img src={cue.imageUrl} alt="" className="w-full h-full object-cover" />
+                                                            <>
+                                                                <img src={cue.imageUrl} alt="" className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setEnlargedImage(cue.imageUrl!)} />
+                                                                <button onClick={(e) => { e.stopPropagation(); updateVisualCue(i, j, { imageUrl: undefined }); }} className="absolute top-1 right-1 bg-red-500/80 hover:bg-red-500 text-white rounded-md p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-md backdrop-blur-sm">
+                                                                    <X size={14} />
+                                                                </button>
+                                                            </>
                                                         ) : (
-                                                            <ImageIcon size={14} className="text-white/20" />
+                                                            <ImageIcon size={24} className="text-white/20" />
                                                         )}
                                                     </div>
-                                                    <span className="text-xs font-medium text-slate-300 truncate" title={label}>{label}</span>
+                                                    <span className="text-sm font-medium text-slate-300 line-clamp-3" title={label}>{label}</span>
                                                 </div>
 
                                                 <div className="w-2/12 min-w-[100px]">
@@ -331,15 +351,20 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                         return (
                                             <div className="flex flex-wrap items-center gap-4 py-3 px-5 hover:bg-white/[0.02] transition-colors relative">
                                                 <div className="absolute left-0 top-0 bottom-0 w-1 bg-amber-500/30" />
-                                                <div className="flex items-center gap-3 w-4/12 min-w-[200px]">
-                                                    <div className="w-8 h-8 rounded shrink-0 bg-black/60 flex items-center justify-center overflow-hidden border border-amber-500/20">
+                                                <div className="flex items-center gap-4 w-5/12 min-w-[280px]">
+                                                    <div className="w-40 h-24 rounded-lg shrink-0 bg-black/60 flex items-center justify-center overflow-hidden border border-amber-500/20 relative group">
                                                         {hasImage ? (
-                                                            <img src={chunk.imageUrl} alt="" className="w-full h-full object-cover" />
+                                                            <>
+                                                                <img src={chunk.imageUrl} alt="" className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setEnlargedImage(chunk.imageUrl!)} />
+                                                                <button onClick={(e) => { e.stopPropagation(); updateChunk(i, { imageUrl: undefined }); }} className="absolute top-1 right-1 bg-red-500/80 hover:bg-red-500 text-white rounded-md p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-md backdrop-blur-sm">
+                                                                    <X size={14} />
+                                                                </button>
+                                                            </>
                                                         ) : (
-                                                            <ImageIcon size={14} className="text-amber-500/40" />
+                                                            <ImageIcon size={24} className="text-amber-500/40" />
                                                         )}
                                                     </div>
-                                                    <span className="text-xs font-medium text-amber-500/80 truncate">ภาพบรรยากาศหลัก (DNA Cover Fallback)</span>
+                                                    <span className="text-sm font-medium text-amber-500/80 line-clamp-2">ภาพบรรยากาศหลัก (DNA Cover Fallback)</span>
                                                 </div>
 
                                                 <div className="w-2/12 min-w-[100px]">
@@ -387,6 +412,28 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                     ถัดไป: ส่งออก <ArrowRight size={14} />
                 </button>
             </div>
+
+            {/* Image Modal Lightbox */}
+            {enlargedImage && (
+                <div 
+                    className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm transition-all"
+                    onClick={() => setEnlargedImage(null)}
+                >
+                    <div className="relative max-w-6xl max-h-[90vh] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+                        <img 
+                            src={enlargedImage} 
+                            alt="Enlarged view" 
+                            className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl border border-white/10" 
+                        />
+                        <button 
+                            onClick={() => setEnlargedImage(null)}
+                            className="absolute -top-4 -right-4 bg-red-500 text-white rounded-full p-2 hover:bg-red-600 shadow-xl border border-white/20 transition-transform hover:scale-105"
+                        >
+                            <X size={20} />
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
