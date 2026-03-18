@@ -122,7 +122,7 @@ export const useSettingsStore = create<SettingsState>()(
             fluxBaseUrl: '',
             fluxModel: 'flux',
             kieImageModel: 'nano-banana-2',
-            googleImageModel: 'nano-banana-2',
+            googleImageModel: 'gemini-3.1-flash-image-preview',
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),
         {

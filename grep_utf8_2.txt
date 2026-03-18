@@ -1,0 +1,95 @@
+const GEMINI_TTS_VOICES = [
+aiProvider: localStorage.getItem("ai_provider") || "gemini",
+apiKey: localStorage.getItem("gemini_api_key") || "",
+modelName: (['gemini-2.5-flash-preview-04-17', 'gemini-3.1-flash-preview', 'gemini-3-flash'].includes(localStorage.getItem("gemini_model"))) ? "gemini-3-flash-preview" : (localStorage.getItem("gemini_model") || "gemini-3-flash-preview"),
+ttsProvider: localStorage.getItem("tts_provider") || "gemini",
+geminiTtsModel: (['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts-exp'].includes(localStorage.getItem("gemini_tts_model"))) ? "gemini-2.5-flash-preview-tts" : (localStorage.getItem("gemini_tts_model") || "gemini-2.5-flash-preview-tts"),
+googleImageModel: localStorage.getItem("google_image_model") || "gemini-3.1-flash-image-preview",
+personas: JSON.parse(localStorage.getItem("gemini_personas") || "{}"),
+storyPersonas: JSON.parse(localStorage.getItem("gemini_story_personas") || "{}"),
+packagingPersonas: JSON.parse(localStorage.getItem("gemini_packaging_personas") || "[]"),
+assistantPersonas: JSON.parse(localStorage.getItem("gemini_ast_personas") || "{}")
+providerGemini: document.getElementById('providerGemini'),
+geminiSettingsGroup: document.getElementById('geminiSettingsGroup'),
+// Gemini fields
+ttsProviderGemini: document.getElementById('ttsProviderGemini'),
+geminiTtsSettingsGroup: document.getElementById('geminiTtsSettingsGroup'),
+geminiTtsModelSelect: document.getElementById('geminiTtsModelSelect'),
+els.geminiSettingsGroup.style.display = 'none';
+els.providerGemini.checked = true;
+els.geminiTtsSettingsGroup.style.display = 'none';
+els.geminiTtsSettingsGroup.style.display = 'none';
+els.ttsProviderGemini.checked = true;
+els.geminiTtsSettingsGroup.style.display = 'block';
+// Restore Gemini TTS model
+els.geminiTtsModelSelect.value = state.geminiTtsModel;
+localStorage.setItem("gemini_personas", JSON.stringify(state.personas));
+localStorage.setItem("gemini_story_personas", JSON.stringify(state.storyPersonas));
+els.geminiSettingsGroup.style.display = isOpenAI ? 'none' : 'block';
+// Gemini toggle key visibility
+// Save Gemini settings
+const geminiKey = els.apiKeyInput.value.trim();
+state.apiKey = geminiKey;
+localStorage.setItem("gemini_api_key", geminiKey);
+localStorage.setItem("gemini_model", state.modelName);
+// Save Gemini TTS model
+state.geminiTtsModel = els.geminiTtsModelSelect.value;
+localStorage.setItem("gemini_tts_model", state.geminiTtsModel);
+localStorage.removeItem("gemini_api_key");
+els.geminiTtsSettingsGroup.style.display = (!isKie && !isElevenLabs) ? 'block' : 'none';
+const providerLabel = state.aiProvider === 'openai' ? 'OpenAI' : 'Gemini';
+// Hide Tone UI for non-Gemini providers
+// Gemini TTS voices
+GEMINI_TTS_VOICES.forEach(v => {
+els.studioVoiceProviderHint.textContent = '🔷 Gemini TTS · เปลี่ยนได้ใน Settings';
+// Check if Gemini API key is set
+els.studioVoiceProviderHint.innerHTML = '⚠️ กรุณาตั้งค่า Gemini API Key ใน <a href="#" onclick="els.settingsModal.style.display=\'block\'; return false;" style="color:#c4b5fd; text-decoration:underline;">Settings</a>';
+// Show Tone UI for Gemini (default to current preset state)
+const voiceList = (isElevenLabsFamily ? ELEVENLABS_V3_VOICES : GEMINI_TTS_VOICES);
+1. A "tone_prompt" — A detailed English instruction (2-3 sentences) describing exactly how the TTS voice should speak this script. Include pace, emotion, energy level, pauses, and delivery style. This instruction will be prepended to the text sent to Gemini TTS. It MUST align with the Channel Brand Identity.
+// Generate TTS via Gemini API
+async function generateGeminiTTS(text, voiceName) {
+if (!apiKey) throw new Error('กรุณาตั้งค่า Gemini API Key ใน Settings');
+const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.geminiTtsModel}:generateContent?key=${apiKey}`, {
+throw new Error(errData?.error?.message || `Gemini TTS Error: ${response.status}`);
+if (!audioData) throw new Error('ไม่ได้รับข้อมูลเสียงจาก Gemini');
+audioBlob = await generateGeminiTTS(ttsText, voiceId);
+if (state.ttsProvider === 'gemini' && !state.apiKey) {
+return showToast('กรุณาตั้งค่า Gemini API Key ใน Settings', 'error');
+return await callGemini(prompt);
+return await callGeminiWithImages(prompt, images);
+// --- Gemini Implementations ---
+async function callGemini(prompt) {
+async function callGeminiWithImages(prompt, images) {
+"gemini_tts": {
+- gemini_tts.voiceName: suggest a Gemini TTS voice name (e.g. Journey, Aoede, Puck, Charon, Kore, Fenrir) base on the story's actual vibe.
+- gemini_tts.tone_direction: short description of the recommended speaking style (must be tailored to the story's actual content and vibe)
+// Gemini TTS Section
+if (vr.gemini_tts) {
+vrHtml += `<div class="pkg-sub" style="margin-top: 15px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.1);"><strong><i class="fa-solid fa-wand-magic-sparkles"></i> Gemini TTS</strong></div>`;
+if (vr.gemini_tts.voiceName) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-user-astronaut"></i> Recommended Voice</div><div class="pkg-value">${vr.gemini_tts.voiceName}</div></div>`;
+if (vr.gemini_tts.tone_direction) vrHtml += `<div class="pkg-field"><div class="pkg-label"><i class="fa-solid fa-comment-dots"></i> Tone Direction</div><div class="pkg-value">${vr.gemini_tts.tone_direction}</div></div>`;
+if (vr.gemini_tts) {
+lines.push('--- Gemini TTS ---');
+if (vr.gemini_tts.voiceName) lines.push('Recommended Voice: ' + vr.gemini_tts.voiceName);
+if (vr.gemini_tts.tone_direction) lines.push('Tone Direction: ' + vr.gemini_tts.tone_direction);
+localStorage.setItem("gemini_packaging_personas", JSON.stringify(state.packagingPersonas));
+- Gemini TTS (เลือก 1 เสียง):
+[รายชื่อเสียงของ Gemini] ผู้ชาย: Charon (ทุ้ม/มีพลัง), Fenrir (ดุดัน/จริงจัง), Puck (ตัวตลก/มีพลัง) | ผู้หญิง: Aoede (นุ่มนวล/เป็นธรรมชาติ), Kore (สดใส/น่าฟัง)
+localStorage.setItem("gemini_ast_personas", JSON.stringify(state.assistantPersonas));
+<option value="nano-banana-2" selected>nano-banana-2 (Kie.ai)</option>
+<option value="gemini-3.1-flash-image-preview" selected>🍌 Nano Banana 2 (Gemini 3.1 Flash Image)</option>
+const result = await callGemini(aiPrompt);
+} else if (model === 'nano-banana-2' || model === 'gpt-image') {
+const kieModel = model === 'nano-banana-2' ? 'nano-banana-2' : 'gpt-image/1.5-text-to-image';
+} else if (model === 'gemini-3.1-flash-image-preview') {
+if (!googleKey) { showToast('⚠️ กรุณาใส่ Gemini API Key ในหน้า Settings ก่อน', 'error'); return; }
+// Nano Banana 2 (Gemini Flash Image) via generateContent
+const geminiRes = await fetch(
+if (!geminiRes.ok) {
+const errText = await geminiRes.text();
+throw new Error(`Nano Banana 2 API Error ${geminiRes.status}: ${errText.substring(0, 200)}`);
+const geminiData = await geminiRes.json();
+const part = geminiData.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+} else if (model === 'nano-banana-2' || model === 'gpt-image') {
+const kieModel = model === 'nano-banana-2' ? 'nano-banana-2' : 'gpt-image/1.5-text-to-image';

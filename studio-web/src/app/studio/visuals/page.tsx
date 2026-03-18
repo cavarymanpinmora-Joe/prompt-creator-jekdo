@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Image as ImageIcon, Loader2, ArrowLeft, ArrowRight, Upload, X, Wand2, Copy } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore } from "@/lib/store";
@@ -20,6 +20,17 @@ export default function VisualsPage() {
     const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
     const [error, setError] = useState("");
+    const [activeChunks, setActiveChunks] = useState<boolean[]>([]);
+
+    useEffect(() => {
+        setActiveChunks(prev => {
+            if (prev.length === parsedChunks.length) return prev;
+            const next = [...prev];
+            while (next.length < parsedChunks.length) next.push(true);
+            return next;
+        });
+    }, [parsedChunks.length]);
+
     const dnaInputRef = useRef<HTMLInputElement>(null);
 
     // Label lookup for model names
@@ -105,6 +116,8 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
         // Count total cues across all chunks
         const allCues: { cIdx: number; vIdx?: number }[] = [];
         parsedChunks.forEach((chunk, cIdx) => {
+            if (activeChunks[cIdx] === false) return; // Skip deactivated scenes
+
             if (chunk.visualCues && chunk.visualCues.length > 0) {
                 chunk.visualCues.forEach((_, vIdx) => {
                     allCues.push({ cIdx, vIdx });
@@ -257,9 +270,26 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                     {parsedChunks.map((chunk, i) => (
                         <div key={i} className="bg-[#12121a]/60 border border-white/5 rounded-xl overflow-hidden backdrop-blur-sm">
                             <div className="px-5 py-3.5 bg-black/40 border-b border-white/5 flex items-center justify-between">
-                                <span className="text-sm font-semibold text-amber-200 flex items-center gap-2">
-                                    <span className="text-amber-400">🎬</span> จาก {String(i).padStart(2, '0')}: {chunk.cue}
+                                <span className={activeChunks[i] !== false ? "text-sm font-semibold text-amber-200 flex items-center gap-2" : "text-sm font-semibold text-slate-500 flex items-center gap-2"}>
+                                    <span className={activeChunks[i] !== false ? "text-amber-400" : "text-slate-600"}>🎬</span> ฉาก {String(i).padStart(2, '0')}: {chunk.cue}
                                 </span>
+
+                                <label className="flex items-center cursor-pointer">
+                                    <div className="relative">
+                                        <input
+                                            type="checkbox"
+                                            className="sr-only"
+                                            checked={activeChunks[i] !== false}
+                                            onChange={(e) => {
+                                                const next = [...activeChunks];
+                                                next[i] = e.target.checked;
+                                                setActiveChunks(next);
+                                            }}
+                                        />
+                                        <div className={`block w-10 h-6 rounded-full transition-colors ${activeChunks[i] !== false ? 'bg-[#c084fc]' : 'bg-[#1e1e2d] border border-white/10'}`}></div>
+                                        <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${activeChunks[i] !== false ? 'translate-x-4' : ''}`}></div>
+                                    </div>
+                                </label>
                             </div>
 
                             <div className="divide-y divide-white/5">

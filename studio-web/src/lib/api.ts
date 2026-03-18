@@ -712,7 +712,16 @@ async function callKieImage(prompt: string, aspect: string, apiKey: string, mode
         const pData = await poll.json();
         const status = (pData.data?.state || '').toUpperCase();
         if (status === 'SUCCESS') {
-            const url = pData.data?.resultUrls?.[0] || pData.data?.imageUrl;
+            let url = null;
+            if (pData.data?.resultUrls?.[0]) url = pData.data.resultUrls[0];
+            else if (pData.data?.imageUrl) url = pData.data.imageUrl;
+            else if (pData.data?.resultJson) {
+                try {
+                    const rj = typeof pData.data.resultJson === 'string' ? JSON.parse(pData.data.resultJson) : pData.data.resultJson;
+                    if (rj?.resultUrls?.[0]) url = rj.resultUrls[0];
+                    if (!url && typeof rj === 'string' && rj.startsWith('http')) url = rj;
+                } catch (e) { }
+            }
             if (url) return url;
         }
         if (status === 'FAILED') throw new Error('Kie.ai render failed');
