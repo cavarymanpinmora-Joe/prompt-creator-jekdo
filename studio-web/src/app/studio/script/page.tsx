@@ -92,7 +92,13 @@ export default function ScriptPage() {
                 lengthInstruction = `ความยาวรดับที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`;
             }
 
-            const systemPrompt = currentPersona?.rolePrompt || '';
+            // 🔹 Silently filter out any meta-instructions that might confuse the Script Generator
+            // These tags force the Auto Persona to copy rules, but if left here, Step 2 AI copies rules instead of writing the script!
+            const rawSystemPrompt = currentPersona?.rolePrompt || '';
+            const systemPrompt = rawSystemPrompt
+                .replace(/\[STRICT VERBATIM RULE.*?ห้ามสรุปความ\]/gi, "")
+                .replace(/\*\*\[DO NOT MODIFY THIS FASTENED SECTION.*?\]\*\*/gi, "")
+                .replace(/\*\*\[DO NOT SUMMARIZE THIS BLOCK.*?\]\*\*/gi, "");
             const userPrompt = `${topicInput}
 
 === กฎเรื่องความยาว (STRICT LENGTH RULES) ===
