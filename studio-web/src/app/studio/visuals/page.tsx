@@ -343,19 +343,7 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                                     <span className="text-sm font-medium text-slate-300 line-clamp-3" title={label}>{label}</span>
                                                 </div>
 
-                                                <div className="w-2/12 min-w-[140px] flex items-center gap-3">
-                                                    <label className="flex items-center cursor-pointer">
-                                                        <div className="relative">
-                                                            <input
-                                                                type="checkbox"
-                                                                className="sr-only"
-                                                                checked={activeCues[`${i}-${j}`] !== false}
-                                                                onChange={(e) => setActiveCues(prev => ({ ...prev, [`${i}-${j}`]: e.target.checked }))}
-                                                            />
-                                                            <div className={`block w-8 h-4.5 rounded-full transition-colors ${activeCues[`${i}-${j}`] !== false ? 'bg-[#c084fc]' : 'bg-[#1e1e2d] border border-white/10'}`}></div>
-                                                            <div className={`absolute left-1 top-[2px] bg-white w-3.5 h-3.5 rounded-full transition-transform ${activeCues[`${i}-${j}`] !== false ? 'translate-x-[14px]' : ''}`}></div>
-                                                        </div>
-                                                    </label>
+                                                <div className="w-2/12 min-w-[100px]">
                                                     <span className={`text-[10px] ${hasImage ? 'text-green-400' : 'text-slate-500'}`}>
                                                         {hasImage ? '✅ สร้างแล้ว' : 'ยังไม่ได้สร้าง'}
                                                     </span>
@@ -379,6 +367,21 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                                     <label className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                                                         <Upload size={12} /> อัพโหลดภาพ
                                                         <input type="file" className="hidden" accept="image/*" onChange={(e) => handleUploadFile(i, j, e)} />
+                                                    </label>
+                                                    
+                                                    <div className="w-px h-6 bg-white/10 mx-1"></div>
+                                                    
+                                                    <label className="flex items-center cursor-pointer ml-1" title="เปิด/ปิดการสร้างภาพนี้">
+                                                        <div className="relative">
+                                                            <input
+                                                                type="checkbox"
+                                                                className="sr-only"
+                                                                checked={activeCues[`${i}-${j}`] !== false}
+                                                                onChange={(e) => setActiveCues(prev => ({ ...prev, [`${i}-${j}`]: e.target.checked }))}
+                                                            />
+                                                            <div className={`block w-8 h-4.5 rounded-full transition-colors ${activeCues[`${i}-${j}`] !== false ? 'bg-[#c084fc]' : 'bg-[#1e1e2d] border border-white/10'}`}></div>
+                                                            <div className={`absolute left-1 top-[2px] bg-white w-3.5 h-3.5 rounded-full transition-transform ${activeCues[`${i}-${j}`] !== false ? 'translate-x-[14px]' : ''}`}></div>
+                                                        </div>
                                                     </label>
                                                 </div>
                                             </div>
@@ -407,19 +410,7 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                                     <span className="text-sm font-medium text-amber-500/80 line-clamp-2">ภาพบรรยากาศหลัก (DNA Cover Fallback)</span>
                                                 </div>
 
-                                                <div className="w-2/12 min-w-[140px] flex items-center gap-3">
-                                                    <label className="flex items-center cursor-pointer">
-                                                        <div className="relative">
-                                                            <input
-                                                                type="checkbox"
-                                                                className="sr-only"
-                                                                checked={activeCues[`${i}-default`] !== false}
-                                                                onChange={(e) => setActiveCues(prev => ({ ...prev, [`${i}-default`]: e.target.checked }))}
-                                                            />
-                                                            <div className={`block w-8 h-4.5 rounded-full transition-colors ${activeCues[`${i}-default`] !== false ? 'bg-[#c084fc]' : 'bg-[#1e1e2d] border border-white/10'}`}></div>
-                                                            <div className={`absolute left-1 top-[2px] bg-white w-3.5 h-3.5 rounded-full transition-transform ${activeCues[`${i}-default`] !== false ? 'translate-x-[14px]' : ''}`}></div>
-                                                        </div>
-                                                    </label>
+                                                <div className="w-2/12 min-w-[100px]">
                                                     <span className={`text-[10px] ${hasImage ? 'text-green-400' : 'text-slate-500'}`}>
                                                         {hasImage ? '✅ สร้างแล้ว' : 'ยังไม่ได้สร้าง'}
                                                     </span>
@@ -443,6 +434,21 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                                     <label className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                                                         <Upload size={12} /> อัพโหลดภาพ
                                                         <input type="file" className="hidden" accept="image/*" onChange={(e) => handleUploadFile(i, undefined, e)} />
+                                                    </label>
+                                                    
+                                                    <div className="w-px h-6 bg-white/10 mx-1"></div>
+                                                    
+                                                    <label className="flex items-center cursor-pointer ml-1" title="เปิด/ปิดการสร้างภาพนี้">
+                                                        <div className="relative">
+                                                            <input
+                                                                type="checkbox"
+                                                                className="sr-only"
+                                                                checked={activeCues[`${i}-default`] !== false}
+                                                                onChange={(e) => setActiveCues(prev => ({ ...prev, [`${i}-default`]: e.target.checked }))}
+                                                            />
+                                                            <div className={`block w-8 h-4.5 rounded-full transition-colors ${activeCues[`${i}-default`] !== false ? 'bg-[#c084fc]' : 'bg-[#1e1e2d] border border-white/10'}`}></div>
+                                                            <div className={`absolute left-1 top-[2px] bg-white w-3.5 h-3.5 rounded-full transition-transform ${activeCues[`${i}-default`] !== false ? 'translate-x-[14px]' : ''}`}></div>
+                                                        </div>
                                                     </label>
                                                 </div>
                                             </div>
