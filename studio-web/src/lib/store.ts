@@ -99,6 +99,9 @@ interface SettingsState {
     // Image
     imageProvider: 'flux' | 'kie' | 'google';
     fluxBaseUrl: string;
+    fluxModel: string;
+    kieImageModel: string;
+    googleImageModel: string;
     // Setters
     setSettings: (s: Partial<SettingsState>) => void;
 }
@@ -117,6 +120,9 @@ export const useSettingsStore = create<SettingsState>()(
             geminiTtsModel: 'gemini-2.5-flash-preview-tts',
             imageProvider: 'flux',
             fluxBaseUrl: '',
+            fluxModel: 'flux',
+            kieImageModel: 'nano-banana-2',
+            googleImageModel: 'nano-banana-2',
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),
         {

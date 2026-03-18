@@ -9,10 +9,13 @@ import { callAI, generateImage } from "@/lib/api";
 export default function VisualsPage() {
     const router = useRouter();
     const { parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue, updateChunk, setStep } = useStudioStore();
-    const { imageProvider, setSettings } = useSettingsStore();
+    const { imageProvider, fluxModel, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const [aspect, setAspect] = useState("16:9");
     const [localProvider, setLocalProvider] = useState<'flux' | 'kie' | 'google'>(imageProvider);
+    const [localFluxModel, setLocalFluxModel] = useState(fluxModel);
+    const [localKieModel, setLocalKieModel] = useState(kieImageModel);
+    const [localGoogleModel, setLocalGoogleModel] = useState(googleImageModel);
     const [generatingAll, setGeneratingAll] = useState(false);
     const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
@@ -68,7 +71,12 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
     async function handleGenerateImage(chunkIdx: number, cueIdx?: number) {
         setGeneratingIdx(cueIdx !== undefined ? `${chunkIdx}-${cueIdx}` : `${chunkIdx}-default`);
         setError("");
-        setSettings({ imageProvider: localProvider });
+        setSettings({
+            imageProvider: localProvider,
+            fluxModel: localFluxModel,
+            kieImageModel: localKieModel,
+            googleImageModel: localGoogleModel
+        });
         try {
             let prompt = cueIdx !== undefined ? parsedChunks[chunkIdx].visualCues?.[cueIdx]?.prompt : parsedChunks[chunkIdx].imagePrompt;
             if (!prompt) {
@@ -142,24 +150,55 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
             {/* Settings bar */}
             <div className="glass-card p-4 flex gap-4 flex-wrap">
                 <div className="flex-1 min-w-[180px]">
-                    <label className="block text-xs text-slate-400 mb-1">สัดส่วนภาพ</label>
+                    <label className="block text-xs text-slate-400 mb-1">สัดส่วนภาพ (Aspect Ratio)</label>
                     <select value={aspect} onChange={(e) => setAspect(e.target.value)}>
                         <option value="1:1">Square (1:1)</option>
                         <option value="9:16">Vertical (9:16) - Shorts</option>
-                        <option value="16:9">Horizontal (16:9) - YouTube</option>
+                        <option value="16:9">Horizontal (16:9) - YouTube (Flux/Kie)</option>
                     </select>
                 </div>
                 <div className="flex-1 min-w-[200px]">
-                    <label className="block text-xs text-slate-400 mb-1">Image Model</label>
+                    <label className="block text-xs text-slate-400 mb-1">เลือกค่าย (Provider)</label>
                     <select
                         value={localProvider}
                         onChange={(e) => setLocalProvider(e.target.value as 'flux' | 'kie' | 'google')}
-                        className="w-full"
+                        className="w-full mb-3"
                     >
-                        <option value="google">🔷 Google AI — Nano Banana 2</option>
-                        <option value="kie">🟣 Kie.ai — nano-banana-2</option>
-                        <option value="flux">⚡ Flux — Dev / Phoenix</option>
+                        <option value="google">🔷 Google AI</option>
+                        <option value="kie">🟣 Kie.ai</option>
+                        <option value="flux">⚡ Flux / Phoenix</option>
                     </select>
+
+                    <label className="block text-xs text-slate-400 mb-1">ผู้ช่วยถ่ายภาพ (AI Model)</label>
+                    {localProvider === 'flux' && (
+                        <select
+                            value={localFluxModel}
+                            onChange={(e) => setLocalFluxModel(e.target.value)}
+                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
+                        >
+                            <option value="flux">FLUX (เร็ว & เนียน)</option>
+                            <option value="phoenix">Phoenix (Cinematic)</option>
+                        </select>
+                    )}
+                    {localProvider === 'kie' && (
+                        <select
+                            value={localKieModel}
+                            onChange={(e) => setLocalKieModel(e.target.value)}
+                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
+                        >
+                            <option value="nano-banana-2">nano-banana-2</option>
+                            <option value="gpt-image-1.5">GPT-Image-1.5</option>
+                        </select>
+                    )}
+                    {localProvider === 'google' && (
+                        <select
+                            value={localGoogleModel}
+                            onChange={(e) => setLocalGoogleModel(e.target.value)}
+                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
+                        >
+                            <option value="gemini-3.1-flash-image-preview">nano-banana-2</option>
+                        </select>
+                    )}
                 </div>
                 {localProvider !== imageProvider && (
                     <div className="flex items-end pb-0.5">

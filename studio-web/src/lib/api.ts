@@ -658,17 +658,19 @@ export async function generateImage(prompt: string, aspect: string): Promise<str
     const s = useSettingsStore.getState();
 
     if (s.imageProvider === 'google') {
-        return callGoogleImage(prompt, aspect, s.geminiApiKey);
+        const model = s.googleImageModel || 'gemini-3.1-flash-image-preview';
+        return callGoogleImage(prompt, aspect, s.geminiApiKey, model);
     }
     if (s.imageProvider === 'kie') {
-        return callKieImage(prompt, aspect, s.kieApiKey);
+        const model = s.kieImageModel || 'nano-banana-2';
+        return callKieImage(prompt, aspect, s.kieApiKey, model);
     }
-    return callFluxImage(prompt, aspect, s.fluxBaseUrl);
+    const model = s.fluxModel || 'flux';
+    return callFluxImage(prompt, aspect, s.fluxBaseUrl, model);
 }
 
-async function callGoogleImage(prompt: string, aspect: string, apiKey: string): Promise<string> {
+async function callGoogleImage(prompt: string, aspect: string, apiKey: string, model: string): Promise<string> {
     if (!apiKey) throw new Error('กรุณาใส่ Gemini API Key');
-    const model = 'gemini-3.1-flash-image-preview';
     const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
         {
@@ -689,12 +691,12 @@ async function callGoogleImage(prompt: string, aspect: string, apiKey: string): 
     return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
 }
 
-async function callKieImage(prompt: string, aspect: string, apiKey: string): Promise<string> {
+async function callKieImage(prompt: string, aspect: string, apiKey: string, model: string): Promise<string> {
     if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key');
     const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ model: 'nano-banana-2', input: { prompt, aspect_ratio: aspect } }),
+        body: JSON.stringify({ model: model, input: { prompt, aspect_ratio: aspect } }),
     });
     if (!res.ok) throw new Error(`Kie Image Error: ${res.status}`);
     const data = await res.json();
@@ -718,7 +720,7 @@ async function callKieImage(prompt: string, aspect: string, apiKey: string): Pro
     throw new Error('Kie.ai timeout');
 }
 
-async function callFluxImage(prompt: string, aspect: string, baseUrl: string): Promise<string> {
+async function callFluxImage(prompt: string, aspect: string, baseUrl: string, model: string): Promise<string> {
     if (!baseUrl) throw new Error('กรุณาตั้งค่า Flux Base URL');
     const dims: Record<string, [number, number]> = {
         '1:1': [1024, 1024],
@@ -726,7 +728,13 @@ async function callFluxImage(prompt: string, aspect: string, baseUrl: string): P
         '16:9': [1344, 768],
     };
     const [w, h] = dims[aspect] || [1024, 1024];
-    const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/flux`, {
+
+    let endpoint = `${baseUrl.replace(/\/+$/, '')}/api/flux`;
+    if (model === 'phoenix') {
+        endpoint = `${baseUrl.replace(/\/+$/, '')}/phoenix`;
+    }
+
+    const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt, width: w, height: h, steps: 4 }),
