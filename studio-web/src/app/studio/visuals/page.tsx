@@ -17,6 +17,7 @@ export default function VisualsPage() {
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
     const [error, setError] = useState("");
     const [activeChunks, setActiveChunks] = useState<boolean[]>([]);
+    const [activeCues, setActiveCues] = useState<Record<string, boolean>>({});
     const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
 
     useEffect(() => {
@@ -26,7 +27,30 @@ export default function VisualsPage() {
             while (next.length < parsedChunks.length) next.push(true);
             return next;
         });
-    }, [parsedChunks.length]);
+
+        setActiveCues(prev => {
+            const next = { ...prev };
+            let changed = false;
+            parsedChunks.forEach((chunk, cIdx) => {
+                if (chunk.visualCues && chunk.visualCues.length > 0) {
+                    chunk.visualCues.forEach((_, vIdx) => {
+                        const key = `${cIdx}-${vIdx}`;
+                        if (next[key] === undefined) {
+                            next[key] = true;
+                            changed = true;
+                        }
+                    });
+                } else {
+                    const key = `${cIdx}-default`;
+                    if (next[key] === undefined) {
+                        next[key] = true;
+                        changed = true;
+                    }
+                }
+            });
+            return changed ? next : prev;
+        });
+    }, [parsedChunks]);
 
     const dnaInputRef = useRef<HTMLInputElement>(null);
 
@@ -111,10 +135,14 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
 
             if (chunk.visualCues && chunk.visualCues.length > 0) {
                 chunk.visualCues.forEach((_, vIdx) => {
-                    allCues.push({ cIdx, vIdx });
+                    if (activeCues[`${cIdx}-${vIdx}`] !== false) {
+                        allCues.push({ cIdx, vIdx });
+                    }
                 });
             } else {
-                allCues.push({ cIdx, vIdx: undefined });
+                if (activeCues[`${cIdx}-default`] !== false) {
+                    allCues.push({ cIdx, vIdx: undefined });
+                }
             }
         });
 
@@ -298,7 +326,7 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                         const hasImage = !!cue.imageUrl;
 
                                         return (
-                                            <div key={j} className="flex flex-wrap items-center gap-4 py-3 px-5 hover:bg-white/[0.02] transition-colors">
+                                            <div key={j} className={`flex flex-wrap items-center gap-4 py-3 px-5 transition-all ${activeCues[`${i}-${j}`] === false ? 'opacity-40 grayscale bg-black/20' : 'hover:bg-white/[0.02]'}`}>
                                                 <div className="flex items-center gap-4 w-5/12 min-w-[280px]">
                                                     <div className="w-40 h-24 rounded-lg shrink-0 bg-black/60 flex items-center justify-center overflow-hidden border border-white/10 relative group">
                                                         {hasImage ? (
@@ -315,9 +343,21 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                                     <span className="text-sm font-medium text-slate-300 line-clamp-3" title={label}>{label}</span>
                                                 </div>
 
-                                                <div className="w-2/12 min-w-[100px]">
+                                                <div className="w-2/12 min-w-[140px] flex items-center gap-3">
+                                                    <label className="flex items-center cursor-pointer">
+                                                        <div className="relative">
+                                                            <input
+                                                                type="checkbox"
+                                                                className="sr-only"
+                                                                checked={activeCues[`${i}-${j}`] !== false}
+                                                                onChange={(e) => setActiveCues(prev => ({ ...prev, [`${i}-${j}`]: e.target.checked }))}
+                                                            />
+                                                            <div className={`block w-8 h-4.5 rounded-full transition-colors ${activeCues[`${i}-${j}`] !== false ? 'bg-[#c084fc]' : 'bg-[#1e1e2d] border border-white/10'}`}></div>
+                                                            <div className={`absolute left-1 top-[2px] bg-white w-3.5 h-3.5 rounded-full transition-transform ${activeCues[`${i}-${j}`] !== false ? 'translate-x-[14px]' : ''}`}></div>
+                                                        </div>
+                                                    </label>
                                                     <span className={`text-[10px] ${hasImage ? 'text-green-400' : 'text-slate-500'}`}>
-                                                        {hasImage ? '✅ สร้างแล้ว' : 'ยังไม่ได้สร้างภาพ'}
+                                                        {hasImage ? '✅ สร้างแล้ว' : 'ยังไม่ได้สร้าง'}
                                                     </span>
                                                 </div>
 
@@ -349,7 +389,7 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                         const loading = generatingIdx === `${i}-default`;
                                         const hasImage = !!chunk.imageUrl;
                                         return (
-                                            <div className="flex flex-wrap items-center gap-4 py-3 px-5 hover:bg-white/[0.02] transition-colors relative">
+                                            <div className={`flex flex-wrap items-center gap-4 py-3 px-5 transition-all relative ${activeCues[`${i}-default`] === false ? 'opacity-40 grayscale bg-black/20' : 'hover:bg-white/[0.02]'}`}>
                                                 <div className="absolute left-0 top-0 bottom-0 w-1 bg-amber-500/30" />
                                                 <div className="flex items-center gap-4 w-5/12 min-w-[280px]">
                                                     <div className="w-40 h-24 rounded-lg shrink-0 bg-black/60 flex items-center justify-center overflow-hidden border border-amber-500/20 relative group">
@@ -367,9 +407,21 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                                     <span className="text-sm font-medium text-amber-500/80 line-clamp-2">ภาพบรรยากาศหลัก (DNA Cover Fallback)</span>
                                                 </div>
 
-                                                <div className="w-2/12 min-w-[100px]">
+                                                <div className="w-2/12 min-w-[140px] flex items-center gap-3">
+                                                    <label className="flex items-center cursor-pointer">
+                                                        <div className="relative">
+                                                            <input
+                                                                type="checkbox"
+                                                                className="sr-only"
+                                                                checked={activeCues[`${i}-default`] !== false}
+                                                                onChange={(e) => setActiveCues(prev => ({ ...prev, [`${i}-default`]: e.target.checked }))}
+                                                            />
+                                                            <div className={`block w-8 h-4.5 rounded-full transition-colors ${activeCues[`${i}-default`] !== false ? 'bg-[#c084fc]' : 'bg-[#1e1e2d] border border-white/10'}`}></div>
+                                                            <div className={`absolute left-1 top-[2px] bg-white w-3.5 h-3.5 rounded-full transition-transform ${activeCues[`${i}-default`] !== false ? 'translate-x-[14px]' : ''}`}></div>
+                                                        </div>
+                                                    </label>
                                                     <span className={`text-[10px] ${hasImage ? 'text-green-400' : 'text-slate-500'}`}>
-                                                        {hasImage ? '✅ สร้างแล้ว' : 'ยังไม่ได้สร้างภาพ'}
+                                                        {hasImage ? '✅ สร้างแล้ว' : 'ยังไม่ได้สร้าง'}
                                                     </span>
                                                 </div>
 
