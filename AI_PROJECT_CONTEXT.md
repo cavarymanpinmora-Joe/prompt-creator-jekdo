@@ -11,10 +11,10 @@
 - [x] **Step 4: Visuals (Image Generation)** (เสร็จแล้ว)
     - [x] เชื่อม Logic คิด Prompt ภาพกับ Persona Box 3 (Image Prompt Index)
     - [x] ตรวจสอบระบบ Generate All และภาพลง State ให้ครบ
-- [ ] **Step 5: Export (Asset Packaging)**
-    - [ ] ปรับโครงสร้าง `script.json` ให้ตรงตาม Engine Render
-    - [ ] ระบบคิดชื่อคลิป/Description (Packaging Box 3)
-    - [ ] รวมไฟล์ DNA Cover ลง ZIP
+- [x] **Step 5: Export (Asset Packaging)** (เสร็จแล้ว)
+    - [x] ปรับโครงสร้าง `script.json` ให้ตรงตาม Engine Render (รองรับ B-Roll Filter)
+    - [x] ระบบคิดชื่อคลิป/Description (Packaging Box 3)
+    - [x] รวมไฟล์ DNA Cover ลง ZIP
 
 ---
 
@@ -32,7 +32,18 @@
 
 ---
 
-## 🌍 Phase 4: Production & Scaling
+## 🎬 Phase 4: YouTube & Social Integration (One-Click Upload)
+- [ ] **YouTube Data API Setup**
+    - [ ] ตั้งค่า OAuth คัดกรองสิทธิ์อัปโหลดวิดีโอ
+    - [ ] ระบบจัดการ Token (Refresh Token) สำหรับผู้ใช้แต่ละคน
+- [ ] **Automated Uploading**
+    - [ ] ส่งไฟล์วิดีโอจาก Cloud Storage ขึ้น YouTube โดยตรง
+    - [ ] ตั้งค่า Title, Description, Tags ตามที่ AI Packaging คิดไว้ให้สอดคล้อง
+    - [ ] ระบบเลือก Privacy (Private/Unlisted/Public) และการตั้งเวลา (Schedule)
+
+---
+
+## 🌍 Phase 5: Production & Scaling (เดิมคือ Phase 4)
 - [ ] Deploy Frontend ขึ้น Vercel
 - [ ] เชื่อม Domain จริง
 - [ ] ระบบจัดการ Storage สำหรับเก็บวิดีโอที่ Render เสร็จ
@@ -40,16 +51,13 @@
 ---
 
 ## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-18)
-- **สถานะ:** ✅ เสร็จสิ้น **Step 4: Visuals** อย่างสมบูรณ์ พร้อมระบบ UI ที่ดียิ่งขึ้น (Lightbox, Thumbnail Removal) และแก้ปัญหา **Flux Base URL** สำหรับ Phoenix เรียบร้อยแล้ว พร้อมเข้าสู่ Step 5: Export
+- **สถานะ:** ✅ เสร็จสิ้น **Step 5: Export** เรียบร้อยแล้ว ระบบสามารถแพ็กไฟล์ ZIP ที่แม่นยำตามการเลือกเปิด/ปิดฉากของผู้ใช้ พร้อมเข้าสู่ Phase 3: Cloud Rendering
 - **สรุปไฟล์ที่แก้ไขล่าสุด (Session นี้):**
-    - `studio-web/src/app/studio/visuals/page.tsx`: 
-        - ปรับพรีวิว DNA Cover และ B-Roll ให้ใหญ่ขึ้น 30%
-        - เพิ่มระบบ Click to Enlarge (Lightbox Modal) สำหรับดูรายละเอียดภาพ
-        - เพิ่มปุ่ม X (Inline) บนภาพเพื่อลบทิ้ง (ลดความรกของ UI)
-        - เพิ่มช่องกรอก `Flux Base URL` เพื่อรองรับโมเดล Phoenix
-- **ตัวแปรสำคัญสำหรับงานถัดไป (Step 5: Export):**
-    - `parsedChunks`: อาร์เรย์หลักที่เก็บทั้ง Script, AudioUrl และ ImageUrl (หัวใจของการ Export)
-    - `packagingPrompt` (Box 3): เทมเพลตสำหรับสร้างชื่อคลิป (Titles) และคำบรรยาย (Description)
-    - `dnaCoverUrl`: ภาพพื้นหลังสำหรับ Layer 0 ของ Engine Render
-- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มพัฒนา **Step 5: Export** โดยสร้างระบบรวบรวมข้อมูลจาก `parsedChunks` และ `packagingPrompt` เพื่อแพ็กเป็น ZIP ไฟล์ พร้อม `script.json` สำหรับ Cloud Engine
+    - `studio-web/src/lib/store.ts`: เพิ่ม `activeChunks` และ `activeCues` เพื่อบันทึกสถานะการเปิด/ปิดฉากแบบข้ามหน้าได้
+    - `studio-web/src/app/studio/visuals/page.tsx`: ปรับปรุงให้ใช้ State จาก Store แทน Local State เพื่อความต่อเนื่อง
+    - `studio-web/src/app/studio/export/page.tsx`: ปรับปรุง Logic การสร้าง ZIP ให้กรองฉาก (Scene) และ B-Roll ที่ผู้ใช้ปิดไว้ออกโดยอัตโนมัติ
+- **ตัวแปรสำคัญสำหรับงานถัดไป (Phase 3: Cloud Rendering):**
+    - `script.json`: ใบสั่งงานมาตรฐานที่จะถูกส่งเข้า Backend
+    - `packaging.txt`: ข้อมูล Metadata สำหรับเตรียมอัปโหลดใน Phase 4
+- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มเตรียมโครงสร้างสำหรับ **Phase 3: Cloud Rendering Engine** โดยโฟกัสไปที่ระบบ BullMQ และระบบประมวลผลวิดีโอจากไฟล์ ZIP
 

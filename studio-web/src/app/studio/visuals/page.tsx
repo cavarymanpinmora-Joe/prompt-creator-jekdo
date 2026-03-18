@@ -8,7 +8,10 @@ import { callAI, generateImage } from "@/lib/api";
 
 export default function VisualsPage() {
     const router = useRouter();
-    const { parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue, updateChunk, setStep } = useStudioStore();
+    const { 
+        parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue, 
+        updateChunk, setStep, activeChunks, setActiveChunks, activeCues, setActiveCues 
+    } = useStudioStore();
     const { imageProvider, fluxModel, fluxBaseUrl, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const [aspect, setAspect] = useState("16:9");
@@ -16,8 +19,8 @@ export default function VisualsPage() {
     const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
     const [error, setError] = useState("");
-    const [activeChunks, setActiveChunks] = useState<boolean[]>([]);
-    const [activeCues, setActiveCues] = useState<Record<string, boolean>>({});
+    const [generatingAll, setGeneratingAll] = useState(false);
+    const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
 
     useEffect(() => {

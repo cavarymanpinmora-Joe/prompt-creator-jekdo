@@ -516,6 +516,10 @@ interface StudioState {
     dnaCoverFile: File | null;
     dnaCoverUrl: string | null;
     setDnaCover: (file: File | null, url: string | null) => void;
+    activeChunks: boolean[];
+    setActiveChunks: (v: boolean[]) => void;
+    activeCues: Record<string, boolean>;
+    setActiveCues: (v: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>)) => void;
     updateVisualCue: (chunkIdx: number, cueIdx: number, data: Partial<VisualCue>) => void;
 
     // Step 5 — Export
@@ -563,6 +567,12 @@ export const useStudioStore = create<StudioState>((set) => ({
     dnaCoverFile: null,
     dnaCoverUrl: null,
     setDnaCover: (file, url) => set({ dnaCoverFile: file, dnaCoverUrl: url }),
+    activeChunks: [],
+    setActiveChunks: (v) => set({ activeChunks: v }),
+    activeCues: {},
+    setActiveCues: (v) => set((s) => ({
+        activeCues: typeof v === 'function' ? v(s.activeCues) : v
+    })),
     updateVisualCue: (chunkIdx, cueIdx, data) =>
         set((s) => {
             const chunks = [...s.parsedChunks];

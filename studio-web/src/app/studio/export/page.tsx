@@ -26,7 +26,10 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 
 export default function ExportPage() {
     const router = useRouter();
-    const { parsedChunks, dnaCoverFile, dnaCoverUrl, scriptText, setStep, packagingText, setPackagingText } = useStudioStore();
+    const { 
+        parsedChunks, dnaCoverFile, dnaCoverUrl, scriptText, setStep, 
+        packagingText, setPackagingText, activeChunks, activeCues 
+    } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const { geminiApiKey, openaiApiKey, aiProvider } = useSettingsStore();
 
@@ -67,6 +70,8 @@ export default function ExportPage() {
             const scenes = [];
 
             for (let i = 0; i < parsedChunks.length; i++) {
+                if (activeChunks[i] === false) continue; // Skip deactivated scenes
+
                 const chunk = parsedChunks[i];
                 const scene: Record<string, unknown> = {
                     id: i + 1,
@@ -87,6 +92,8 @@ export default function ExportPage() {
                 if (chunk.visualCues && chunk.visualCues.length > 0) {
                     const cuesWithFiles = [];
                     for (let j = 0; j < chunk.visualCues.length; j++) {
+                        if (activeCues[`${i}-${j}`] === false) continue; // Skip deactivated cues
+
                         const cue = chunk.visualCues[j];
                         if (cue.imageUrl) {
                             const ext = cue.imageUrl.startsWith("data:image/png") ? "png" :
@@ -100,7 +107,7 @@ export default function ExportPage() {
                         }
                     }
                     scene.visualCues = cuesWithFiles;
-                } else if (chunk.imageUrl) {
+                } else if (chunk.imageUrl && activeCues[`${i}-default`] !== false) {
                     // Default fallback image
                     const ext = chunk.imageUrl.startsWith("data:image/png") ? "png" :
                         chunk.imageUrl.startsWith("blob:") ? "jpg" : "jpg";
