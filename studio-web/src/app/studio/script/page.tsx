@@ -10,19 +10,29 @@ import { callAI } from "@/lib/api";
 function parseScript(text: string): SceneChunk[] {
     const chunks: SceneChunk[] = [];
 
-    // Improved Regex: Handle variations like "[ON-SCREEN TEXT]", "ON-SCREEN TEXT:", "[ON-SCREEN TEXT:]"
-    const regex = /(?:\[?ON-SCREEN TEXT\]?:?)\s*(.+?)(?=(?:\[?ON-SCREEN TEXT\]?:?)|$)/gis;
+    // Split by ON-SCREEN TEXT marker (handling variations)
+    const blocks = text.split(/\[?ON-SCREEN TEXT\]?:?/i);
 
-    let match;
-    while ((match = regex.exec(text)) !== null) {
-        const full = match[1].trim();
-        const allLines = full.split(/\n/);
+    for (let i = 0; i < blocks.length; i++) {
+        const block = blocks[i].trim();
+        if (!block) continue;
 
-        // Header
-        let cue = (allLines[0] || "").replace(/^\[?ON-SCREEN TEXT\]?:?\s*/i, '').trim();
+        let cue = "";
+        let rawBody = "";
 
-        // Body (all remaining lines)
-        const rawBody = allLines.slice(1).join("\n").trim();
+        // If it's the very first block and the original text didn't start with the marker...
+        // This captures the "Hook" or "Intro" text that comes before the first explicit marker
+        if (i === 0 && !/^[\s]*\[?ON-SCREEN TEXT\]?:?/i.test(text)) {
+            cue = "Intro / Hook";
+            rawBody = block;
+        } else {
+            // It's a normal block that came after a marker
+            const lines = block.split(/\n/);
+            cue = lines[0].trim();
+            // Clean up trailing brackets if they leaked into the cue e.g "1. Intro]"
+            cue = cue.replace(/\]$/, '').trim();
+            rawBody = lines.slice(1).join("\n").trim();
+        }
 
         // 🔹 Extract B-Rolls
         const visualCues: VisualCue[] = [];
@@ -58,6 +68,7 @@ function parseScript(text: string): SceneChunk[] {
             visualCues: []
         });
     }
+
     return chunks;
 }
 
