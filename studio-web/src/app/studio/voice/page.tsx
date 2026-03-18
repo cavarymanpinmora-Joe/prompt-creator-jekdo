@@ -25,7 +25,7 @@ export default function VoicePage() {
         recommendedVoiceLabel, setRecommendedVoiceLabel
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
-    const { ttsProvider, elevenLabsApiKey, kieApiKey } = useSettingsStore();
+    const { ttsProvider, elevenLabsApiKey, kieApiKey, setSettings } = useSettingsStore();
 
     // State initialization
     const [generatingAll, setGeneratingAll] = useState(false);
@@ -137,20 +137,25 @@ export default function VoicePage() {
                     )}
                 </div>
 
-                <div className="mb-4">
-                    <label className="block text-sm text-slate-400 mb-2 flex justify-between items-center">
-                        <span>เลือกเสียงพากย์</span>
-                        <span className="text-xs text-purple-400 font-mono tracking-wider bg-purple-500/10 px-2 py-0.5 rounded-full">
-                            Provider: {ttsProvider.toUpperCase()}
-                        </span>
-                    </label>
+                <div className="mb-6 flex gap-4 flex-wrap">
+                    <div className="flex-1 min-w-[200px]">
+                        <label className="block text-xs text-slate-400 mb-1">เลือกค่าย (Provider)</label>
+                        <select
+                            value={ttsProvider}
+                            onChange={(e) => setSettings({ ttsProvider: e.target.value as 'gemini' | 'kie' | 'elevenlabs' })}
+                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500/50 mb-3"
+                        >
+                            <option value="gemini">🔷 Gemini</option>
+                            <option value="kie">🟣 Kie.ai</option>
+                            <option value="elevenlabs">🟢 ElevenLabs</option>
+                        </select>
 
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                        <label className="block text-xs text-slate-400 mb-1">เสียงผู้ช่วยนักพากย์ (Voice Model)</label>
                         {ttsProvider === 'gemini' ? (
                             <select
                                 value={selectedVoice}
                                 onChange={(e) => setSelectedVoice(e.target.value)}
-                                className="w-full sm:w-auto min-w-[300px] bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-purple-500/50"
+                                className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500/50"
                             >
                                 {GEMINI_VOICES.map((v) => (
                                     <option key={v.id} value={v.id}>{v.label}</option>
@@ -160,14 +165,14 @@ export default function VoicePage() {
                             <select
                                 value={selectedVoice}
                                 onChange={(e) => setSelectedVoice(e.target.value)}
-                                className="w-full sm:w-auto min-w-[300px] bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-purple-500/50"
+                                className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500/50"
                             >
                                 <optgroup label="⭐ แนะนำ">
                                     {ELEVENLABS_V3_VOICES.filter(v => v.category === '⭐ แนะนำ').map(v => (
                                         <option key={v.id} value={v.id}>{v.name} — {v.desc} ({v.gender})</option>
                                     ))}
                                 </optgroup>
-                                <optgroup label="🔥 Popular">
+                                <optgroup label="🔥 Popular (Kie / ElevenLabs)">
                                     {ELEVENLABS_V3_VOICES.filter(v => v.category === '🔥 Popular').map(v => (
                                         <option key={v.id} value={v.id}>{v.name} — {v.desc} ({v.gender})</option>
                                     ))}
@@ -175,21 +180,21 @@ export default function VoicePage() {
                             </select>
                         )}
 
-                        {/* Warnings for missing API keys */}
-                        {ttsProvider === 'elevenlabs' && !elevenLabsApiKey && (
-                            <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ กรุณาตั้งค่า ElevenLabs API Key ใน Settings</span>
-                        )}
-                        {ttsProvider === 'kie' && !kieApiKey && (
-                            <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ กรุณาตั้งค่า Kie.ai API Key ใน Settings</span>
-                        )}
-
-                        {/* Recommended Voice Badge (Only logic for Gemini currently recommends it this way) */}
-                        {ttsProvider === 'gemini' && recommendedVoiceLabel && (
-                            <div className="px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center gap-1.5 shadow-[0_0_10px_rgba(59,130,246,0.2)]">
-                                <Sparkles size={12} />
-                                {recommendedVoiceLabel}
-                            </div>
-                        )}
+                        {/* Warnings & Badges */}
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            {ttsProvider === 'elevenlabs' && !elevenLabsApiKey && (
+                                <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ กรุณาตั้งค่า ElevenLabs API Key ใน Settings</span>
+                            )}
+                            {ttsProvider === 'kie' && !kieApiKey && (
+                                <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ กรุณาตั้งค่า Kie.ai API Key ใน Settings</span>
+                            )}
+                            {ttsProvider === 'gemini' && recommendedVoiceLabel && (
+                                <div className="px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center gap-1.5 shadow-[0_0_10px_rgba(59,130,246,0.2)]">
+                                    <Sparkles size={12} />
+                                    {recommendedVoiceLabel}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
 
