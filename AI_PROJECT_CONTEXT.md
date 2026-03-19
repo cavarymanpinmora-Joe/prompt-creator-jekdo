@@ -19,10 +19,10 @@
 ---
 
 ## ☁️ Phase 3: Cloud Rendering Engine (GCP Backend)
-- [ ] **Infrastructure Setup (GCP)**
-    - [ ] เตรียม Server: Ubuntu 24.04 (IP: 34.87.54.169)
-    - [ ] ติดตั้ง Node.js 22 + FFmpeg
-    - [ ] ตั้งค่า Redis (BullMQ Queue) สำหรับจัดการงาน Render
+- [x] **Infrastructure Setup (GCP)**
+    - [x] เตรียม Server: Ubuntu 24.04 (IP: 34.87.54.169)
+    - [x] ติดตั้ง Node.js 22 + FFmpeg
+    - [x] ตั้งค่า Redis (BullMQ Queue) สำหรับจัดการงาน Render
 - [x] **Rendering Backend Development**
     - [x] Port logic จาก `engine.js` (Desktop) มาเป็น Node.js Backend
     - [x] ระบบประมวลผลวิดีโอจากไฟล์ ZIP (Assets)
