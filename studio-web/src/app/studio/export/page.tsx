@@ -58,6 +58,7 @@ export default function ExportPage() {
     const [cloudStatus, setCloudStatus] = useState({ state: "", progress: 0, isReady: false });
     const [selectedChunkIndex, setSelectedChunkIndex] = useState<number>(0);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
+    const [importingZip, setImportingZip] = useState(false);
     const CLOUD_RENDER_API = "http://34.87.54.169:3001";
 
     // Drag state
@@ -155,6 +156,91 @@ export default function ExportPage() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = `Studio_DNA_${Date.now()}.json`; a.click();
         URL.revokeObjectURL(url);
+    }
+
+    // ── Import ZIP ───────────────────────────────────────────────────────────
+
+    async function handleImportZip(e: React.ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setImportingZip(true);
+        setError("");
+        try {
+            const zip = await JSZip.loadAsync(file);
+            const scriptJsonFile = zip.file("script.json");
+            if (!scriptJsonFile) throw new Error("ไม่พบ script.json ใน ZIP");
+            const scriptData = JSON.parse(await scriptJsonFile.async("string"));
+            if (!scriptData.scenes || !Array.isArray(scriptData.scenes)) throw new Error("รูปแบบ script.json ไม่ถูกต้อง");
+
+            // Restore text files
+            const scriptTxtFile = zip.file("script.txt");
+            if (scriptTxtFile) setScriptText(await scriptTxtFile.async("string"));
+            const pkgFile = zip.file("packaging.txt");
+            if (pkgFile) setPackagingText(await pkgFile.async("string"));
+
+            // Restore projectInfo settings
+            const pi = scriptData.projectInfo || {};
+            if (pi.subtitleFont) setSubtitleFont(pi.subtitleFont);
+            if (pi.subtitleFontSize) setSubtitleFontSize(pi.subtitleFontSize);
+            if (pi.coverDuration !== undefined) setCoverDuration(pi.coverDuration);
+            if (pi.brollDuration !== undefined) setBrollDuration(pi.brollDuration);
+            if (pi.introDuration !== undefined) setIntroDuration(pi.introDuration);
+            if (pi.outroDuration !== undefined) setOutroDuration(pi.outroDuration);
+            if (pi.bgmVolume !== undefined) setBgmVolume(pi.bgmVolume);
+
+            // Rebuild parsedChunks from scenes
+            const rebuiltChunks: Parameters<typeof setParsedChunks>[0] = [];
+            for (const scene of scriptData.scenes) {
+                const chunk: Parameters<typeof setParsedChunks>[0][0] = {
+                    cue: scene.onScreenText?.text || scene.cue || `Scene ${scene.id}`,
+                    text: scene.text || "",
+                    subtitles: scene.subtitles || [],
+                    onScreenText: scene.onScreenText || { ...DEFAULT_OST },
+                };
+                // Audio
+                if (scene.audioFile) {
+                    const af = zip.file(scene.audioFile);
+                    if (af) {
+                        const audioBlob = new Blob([await af.async("arraybuffer")], { type: "audio/wav" });
+                        chunk.audioBlob = audioBlob;
+                        chunk.audioFilename = scene.audioFile;
+                        chunk.audioUrl = URL.createObjectURL(audioBlob);
+                        chunk.audioDuration = scene.duration || 5;
+                    }
+                }
+                // Main image
+                if (scene.imageFile) {
+                    const imgF = zip.file(scene.imageFile);
+                    if (imgF) {
+                        const imgBlob = new Blob([await imgF.async("arraybuffer")], { type: "image/jpeg" });
+                        chunk.imageUrl = URL.createObjectURL(imgBlob);
+                    }
+                }
+                // B-Roll visual cues
+                if (scene.visualCues && Array.isArray(scene.visualCues)) {
+                    const cues: NonNullable<typeof chunk.visualCues> = [];
+                    for (const cue of scene.visualCues) {
+                        if (cue.imageFile) {
+                            const cf = zip.file(cue.imageFile);
+                            if (cf) {
+                                const cueBlob = new Blob([await cf.async("arraybuffer")], { type: "image/jpeg" });
+                                cues.push({ ...cue, imageUrl: URL.createObjectURL(cueBlob) });
+                            } else { cues.push(cue); }
+                        } else { cues.push(cue); }
+                    }
+                    chunk.visualCues = cues;
+                }
+                rebuiltChunks.push(chunk);
+            }
+
+            setParsedChunks(rebuiltChunks);
+            setSelectedChunkIndex(0);
+        } catch (e: unknown) {
+            setError(`ZIP Import Error: ${e instanceof Error ? e.message : String(e)}`);
+        } finally {
+            setImportingZip(false);
+            e.target.value = "";
+        }
     }
 
     function handleImportDNA(e: React.ChangeEvent<HTMLInputElement>) {
@@ -388,6 +474,11 @@ export default function ExportPage() {
                     <label className="px-3 py-1.5 bg-black/30 border border-white/10 rounded-lg text-xs text-white/70 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer">
                         <Upload size={13} /> Import DNA
                         <input type="file" accept=".json" onChange={handleImportDNA} className="hidden" />
+                    </label>
+                    <label className={`px-3 py-1.5 border border-white/10 rounded-lg text-xs flex items-center gap-1.5 transition-colors ${importingZip ? 'bg-indigo-500/20 text-indigo-300' : 'bg-indigo-600/30 text-indigo-300 hover:bg-indigo-500/40 hover:text-white'} cursor-pointer`}>
+                        {importingZip ? <Loader2 size={13} className="animate-spin" /> : <FileArchive size={13} />}
+                        {importingZip ? 'กำลังโหลด...' : 'Upload ZIP'}
+                        <input type="file" accept=".zip" onChange={handleImportZip} disabled={importingZip} className="hidden" />
                     </label>
                 </div>
             </div>
