@@ -20,6 +20,7 @@ export interface SceneChunk {
     visualCues?: VisualCue[];
     imageUrl?: string;        // Default image URL for this chunk
     imagePrompt?: string;     // Default image prompt for this chunk
+    subtitles?: { text: string; start: number; end: number }[]; // Word/Phrase level timestamps
 }
 
 export interface IdeaCard {
@@ -102,6 +103,8 @@ interface SettingsState {
     fluxModel: string;
     kieImageModel: string;
     googleImageModel: string;
+    // Whisper Engine
+    groqApiKey: string;
     // Setters
     setSettings: (s: Partial<SettingsState>) => void;
 }
@@ -123,6 +126,7 @@ export const useSettingsStore = create<SettingsState>()(
             fluxModel: 'flux',
             kieImageModel: 'nano-banana-2',
             googleImageModel: 'gemini-3.1-flash-image-preview',
+            groqApiKey: '',
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),
         {
@@ -517,12 +521,18 @@ interface StudioState {
     dnaCoverUrl: string | null;
     setDnaCover: (file: File | null, url: string | null) => void;
     activeChunks: boolean[];
-    setActiveChunks: (v: boolean[]) => void;
+    setActiveChunks: (v: boolean[] | ((prev: boolean[]) => boolean[])) => void;
     activeCues: Record<string, boolean>;
     setActiveCues: (v: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>)) => void;
     updateVisualCue: (chunkIdx: number, cueIdx: number, data: Partial<VisualCue>) => void;
 
-    // Step 5 — Export
+    // Step 5 — Export / Editor
+    bgmFile: File | null;
+    bgmUrl: string | null;
+    setBgm: (file: File | null, url: string | null) => void;
+    overlayEnabled: boolean;
+    setOverlayEnabled: (v: boolean) => void;
+
     packagingText: string;
     setPackagingText: (v: string) => void;
     isExporting: boolean;
@@ -568,7 +578,9 @@ export const useStudioStore = create<StudioState>((set) => ({
     dnaCoverUrl: null,
     setDnaCover: (file, url) => set({ dnaCoverFile: file, dnaCoverUrl: url }),
     activeChunks: [],
-    setActiveChunks: (v) => set({ activeChunks: v }),
+    setActiveChunks: (v) => set((s) => ({
+        activeChunks: typeof v === 'function' ? v(s.activeChunks) : v
+    })),
     activeCues: {},
     setActiveCues: (v) => set((s) => ({
         activeCues: typeof v === 'function' ? v(s.activeCues) : v
@@ -581,6 +593,12 @@ export const useStudioStore = create<StudioState>((set) => ({
             chunks[chunkIdx] = { ...chunks[chunkIdx], visualCues: cues };
             return { parsedChunks: chunks };
         }),
+
+    bgmFile: null,
+    bgmUrl: null,
+    setBgm: (file, url) => set({ bgmFile: file, bgmUrl: url }),
+    overlayEnabled: false,
+    setOverlayEnabled: (v) => set({ overlayEnabled: v }),
 
     packagingText: '',
     setPackagingText: (v) => set({ packagingText: v }),

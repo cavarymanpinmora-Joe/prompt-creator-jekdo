@@ -793,3 +793,87 @@ ${script.substring(0, 1500)}...
     }
 }
 
+// ── Whisper Transcription & Subtitle Alignment ────────────────────────────
+
+export async function transcribeAudio(audioBlob: Blob): Promise<any[]> {
+    const { groqApiKey } = useSettingsStore.getState();
+    if (!groqApiKey) throw new Error('กรุณาใส่ Groq API Key ในหน้า Settings เพื่อใช้งาน Whisper');
+
+    const form = new FormData();
+    form.append('file', audioBlob, 'audio.wav');
+    form.append('model', 'whisper-large-v3');
+    form.append('response_format', 'verbose_json');
+
+    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${groqApiKey}`
+        },
+        body: form
+    });
+
+    if (!res.ok) {
+        const error = await res.text();
+        throw new Error(`Groq API Error: ${error}`);
+    }
+
+    const data = await res.json();
+    return data.segments;
+}
+
+export async function refineSubtitles(originalScript: string, whisperSegments: any[]): Promise<any[]> {
+    const { geminiApiKey, geminiModel } = useSettingsStore.getState();
+    if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key');
+
+    const prompt = `
+        You are a helpful subtitle alignment tool. Your task is to align a perfectly correct ground-truth script 
+        with a rough whisper transcript that contains timestamps.
+        
+        Ground-Truth Script (The exact words to use):
+        "${originalScript}"
+
+        Whisper Transcript Data (For timestamps):
+        ${JSON.stringify(whisperSegments.map(s => ({ start: s.start, end: s.end, text: s.text })))}
+
+        Instructions:
+        1. Break the Ground-Truth Script into short, natural phrases for on-screen subtitles (e.g., 3-7 words per line).
+        2. Match these short phrases to the closest corresponding times in the Whisper Transcript Data.
+        3. Return ONLY a valid JSON array of objects.
+        4. Each object must have: 
+           - "text": the phrase (exact words from Ground-Truth Script)
+           - "start": start time in seconds (float)
+           - "end": end time in seconds (float)
+        5. Do NOT output any markdown, code blocks, or explanations. ONLY the raw JSON array.
+    `;
+
+    const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel || 'gemini-3-flash-preview'}:generateContent?key=${geminiApiKey}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    temperature: 0.1,
+                    responseMimeType: "application/json"
+                }
+            }),
+        }
+    );
+
+    if (!res.ok) {
+        const error = await res.text();
+        throw new Error(`Gemini API Error: ${error}`);
+    }
+
+    const data = await res.json();
+    const rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+
+    if (!rawJsonText) throw new Error("No response from Gemini API");
+
+    try {
+        return JSON.parse(rawJsonText);
+    } catch (e) {
+        throw new Error("Failed to parse Gemini JSON response: " + rawJsonText);
+    }
+}
