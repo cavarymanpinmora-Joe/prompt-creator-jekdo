@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
     Download, Loader2, ArrowLeft, FileArchive, CheckCircle,
-    Upload, Settings2, Wand2, Music, RefreshCw, Video, Clapperboard
+    Upload, Settings2, Wand2, Music, RefreshCw, Video, Clapperboard, Image as ImageIcon
 } from "lucide-react";
 import { useStudioStore, usePersonaStore, useSettingsStore } from "@/lib/store";
 import JSZip from "jszip";
@@ -794,6 +794,37 @@ export default function ExportPage() {
                         )}
                     </div>
 
+                    {/* ── B-Roll Layer Sub-inspector ── */}
+                    {parsedChunks[selectedChunkIndex] && (
+                        <div className="w-full bg-black/40 border border-white/5 rounded-xl p-2 flex items-center gap-3">
+                            <span className="text-[10px] text-white/50 font-medium shrink-0 flex items-center gap-1.5 ml-1"><ImageIcon size={12} /> B-Roll:</span>
+                            <div className="flex gap-2 overflow-x-auto scrollbar-none items-center">
+                                {/* DNA Cover Thumbnail */}
+                                <div onClick={() => setSelectedBrollIndex(null)}
+                                    className={`h-11 aspect-video rounded-md shrink-0 relative cursor-pointer border transition-colors ${selectedBrollIndex === null ? 'border-violet-400 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/20 hover:border-white/50'}`}>
+                                    <img src={(parsedChunks[selectedChunkIndex].imageUrl || dnaCoverUrl || '') as string} className="w-full h-full object-cover rounded-md opacity-80" />
+                                    <div className="absolute inset-0 flex items-end justify-center pointer-events-none pb-0.5">
+                                        <span className="text-[7px] font-bold text-white bg-black/60 px-1 rounded text-center leading-tight">DNA Cover</span>
+                                    </div>
+                                </div>
+
+                                {parsedChunks[selectedChunkIndex].visualCues && parsedChunks[selectedChunkIndex].visualCues!.length > 0 && (
+                                    <>
+                                        {parsedChunks[selectedChunkIndex].visualCues!.map((cue, j) => (
+                                            <div key={j} onClick={() => setSelectedBrollIndex(j)}
+                                                className={`h-11 aspect-video rounded-md shrink-0 relative cursor-pointer border transition-colors ${selectedBrollIndex === j ? 'border-violet-400 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/20 hover:border-white/50'}`}>
+                                                {cue.imageUrl ? <img src={cue.imageUrl} className="w-full h-full object-cover rounded-md opacity-80" /> : <div className="w-full h-full flex items-center justify-center text-[7px] text-white/30 bg-white/5 rounded-md">B-Roll {j + 1}</div>}
+                                                <div className="absolute inset-x-0 bottom-0 flex justify-center pointer-events-none pb-0.5">
+                                                    <span className="text-[7px] font-bold text-white bg-black/60 px-1 rounded">B-Roll {j + 1}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {/* ── Timeline ── */}
                     <div className="glass-card p-4 rounded-xl border border-white/5 bg-black/40">
                         <div className="flex items-center justify-between mb-3">
@@ -802,29 +833,18 @@ export default function ExportPage() {
                         </div>
                         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-white/10">
                             {parsedChunks.map((chunk, idx) => (
-                                <div key={idx} className={`shrink-0 flex flex-col w-40 rounded-lg border overflow-hidden transition-all ${selectedChunkIndex === idx ? 'border-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/10'}`}>
-                                    <div onClick={() => { setSelectedChunkIndex(idx); setSelectedBrollIndex(null); }} className="relative h-20 w-full cursor-pointer hover:opacity-80">
-                                        <div className="absolute inset-0" style={{ backgroundImage: `url(${chunk.imageUrl || dnaCoverUrl || ''})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: selectedChunkIndex === idx && selectedBrollIndex === null ? 1 : 0.5 }} />
-                                        <div className="absolute inset-0 p-1.5 flex flex-col justify-between pointer-events-none">
-                                            <div className="flex justify-between items-start">
-                                                <span className="text-[9px] font-bold text-white bg-black/80 px-1.5 py-0.5 rounded">Scene #{idx + 1}</span>
-                                                {chunk.subtitles && chunk.subtitles.length > 0 && (
-                                                    <span className="text-[8px] text-orange-300 bg-orange-900/80 px-1 rounded">W</span>
-                                                )}
-                                            </div>
-                                            <p className="text-[8px] text-white font-medium line-clamp-1 bg-black/70 px-1 py-0.5 rounded drop-shadow">{chunk.cue || chunk.text}</p>
+                                <div key={idx} onClick={() => { setSelectedChunkIndex(idx); setSelectedBrollIndex(null); }}
+                                    className={`shrink-0 w-28 h-16 rounded-lg border cursor-pointer relative overflow-hidden transition-all ${selectedChunkIndex === idx ? 'border-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/10 hover:border-white/25'}`}>
+                                    <div className="absolute inset-0" style={{ backgroundImage: `url(${chunk.imageUrl || dnaCoverUrl || ''})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.5 }} />
+                                    <div className="absolute inset-0 p-1.5 flex flex-col justify-between">
+                                        <div className="flex justify-between items-start">
+                                            <span className="text-[9px] font-bold text-white bg-black/60 px-1 rounded">#{idx + 1}</span>
+                                            {chunk.subtitles && chunk.subtitles.length > 0 && (
+                                                <span className="text-[8px] text-orange-300 bg-orange-900/60 px-1 rounded">W</span>
+                                            )}
                                         </div>
+                                        <p className="text-[8px] text-white/80 line-clamp-2 leading-tight drop-shadow">{chunk.cue || chunk.text}</p>
                                     </div>
-                                    {chunk.visualCues && chunk.visualCues.length > 0 && (
-                                        <div className="bg-black/60 p-1.5 flex gap-1.5 overflow-x-auto scrollbar-none h-12 w-full border-t border-white/10">
-                                            {chunk.visualCues.map((cue, j) => (
-                                                <div key={j} onClick={() => { setSelectedChunkIndex(idx); setSelectedBrollIndex(j); }}
-                                                    className={`h-full aspect-video rounded shrink-0 relative cursor-pointer border transition-colors ${selectedChunkIndex === idx && selectedBrollIndex === j ? 'border-violet-400' : 'border-white/20 hover:border-white/50'}`}>
-                                                    {cue.imageUrl ? <img src={cue.imageUrl} className="w-full h-full object-cover rounded" /> : <div className="w-full h-full flex items-center justify-center text-[7px] text-white/30 bg-white/5">B-Roll {j + 1}</div>}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
                                 </div>
                             ))}
                             {parsedChunks.length === 0 && (
