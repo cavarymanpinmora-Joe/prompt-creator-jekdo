@@ -5240,6 +5240,185 @@ async function studioDownloadZip() {
 }
 window.studioDownloadZip = studioDownloadZip;
 
+// --- Cloud Render Implementation ---
+const CLOUD_RENDER_API = 'http://34.87.54.169:3001';
+
+async function studioCloudRender() {
+    const cloudBtn = document.getElementById('studioCloudRenderBtn');
+    const originalText = cloudBtn.innerHTML;
+
+    if (Object.keys(studioState.generatedImages).length === 0 && studioState.extraImages.length === 0 && !studioState.scriptText) {
+        return showToast("⚠️ ไม่มีไฟล์ให้ส่ง Cloud Render", "error");
+    }
+
+    try {
+        cloudBtn.disabled = true;
+        cloudBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังสร้าง ZIP...';
+
+        // ─── STEP 1: Build ZIP (same logic as studioDownloadZip) ───
+        const zip = new JSZip();
+
+        if (studioState.scriptText) zip.file("script.txt", studioState.scriptText);
+
+        const topicInput = document.getElementById('studioTopicInput');
+        const projectTitle = topicInput?.value?.trim()?.substring(0, 80) || 'AI Studio Project';
+        const projectData = {
+            projectInfo: { title: projectTitle },
+            scenes: studioState.parsedChunks.map((chunk, i) => ({
+                imageFile: null, audioFile: null,
+                text: chunk.text || '', duration: 5,
+                visualCues: (chunk.visualCues || []).map(vc => ({ ...vc, imageFile: null })),
+                onScreenText: { text: chunk.onScreenText || chunk.cue || '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false }
+            }))
+        };
+
+        const fetchImageAsBlob = async (url) => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`Failed to fetch ${url}`);
+            return await response.blob();
+        };
+
+        const getAudioDuration = (blob) => new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                audioContext.decodeAudioData(e.target.result).then(buffer => {
+                    audioContext.close(); resolve(Math.round(buffer.duration * 100) / 100);
+                }).catch(() => { audioContext.close(); resolve(5); });
+            };
+            reader.onerror = () => resolve(5);
+            reader.readAsArrayBuffer(blob);
+        });
+
+        let filePromises = [];
+
+        // Scene Images
+        for (const [slotKeyStr, imageData] of Object.entries(studioState.generatedImages)) {
+            if (imageData && imageData.url) {
+                const sceneIdx = parseInt(slotKeyStr.toString().split('_')[0]);
+                const isDefault = slotKeyStr.toString().endsWith('_default');
+                const cueIdx = isDefault ? null : parseInt(slotKeyStr.toString().split('_')[1]);
+                const chunk = studioState.parsedChunks[sceneIdx] || { label: `Scene_${sceneIdx}` };
+                const safeName = chunk.label.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+                const filename = `image_${sceneIdx.toString().padStart(2, '0')}_${isDefault ? 'default' : cueIdx}_${safeName}.png`;
+                if (projectData.scenes[sceneIdx]) {
+                    if (isDefault) projectData.scenes[sceneIdx].imageFile = filename;
+                    else if (projectData.scenes[sceneIdx].visualCues?.[cueIdx]) projectData.scenes[sceneIdx].visualCues[cueIdx].imageFile = filename;
+                }
+                filePromises.push(fetchImageAsBlob(imageData.url).then(blob => zip.file(filename, blob)).catch(() => { }));
+            }
+        }
+
+        // Extra Images
+        studioState.extraImages.forEach((extra, idx) => {
+            if (extra && extra.url) {
+                const label = extra.label ? extra.label.replace(/[^a-z0-9]/gi, '_').toLowerCase() : `extra_${idx}`;
+                const filename = `image_extra_${idx.toString().padStart(2, '0')}_${label}.png`;
+                filePromises.push(fetchImageAsBlob(extra.url).then(blob => zip.file(filename, blob)).catch(() => { }));
+            }
+        });
+
+        // DNA Cover
+        if (studioState.dnaCoverImage && studioState.dnaCoverImage.url) {
+            const dnaFilename = studioState.dnaCoverImage.filename || 'cover_dna.png';
+            filePromises.push(fetchImageAsBlob(studioState.dnaCoverImage.url).then(blob => {
+                zip.file(dnaFilename, blob);
+                projectData.dnaCover = dnaFilename;
+            }).catch(() => { }));
+        }
+
+        // Audio
+        const voiceCards = document.querySelectorAll('#studioVoiceChunks .voice-chunk-card');
+        voiceCards.forEach((card, idx) => {
+            const audioUrl = card.dataset.audioUrl;
+            if (audioUrl) {
+                const title = card.querySelector('.voice-chunk-title')?.textContent || `chunk_${idx}`;
+                const safeName = title.replace(/[^a-z0-9ก-๛]/gi, '_');
+                filePromises.push(
+                    fetch(audioUrl).then(async resp => {
+                        const blob = await resp.blob();
+                        let ext = 'mp3';
+                        if (blob.type.includes('wav') || blob.type.includes('L16')) ext = 'wav';
+                        const filename = `audio_${idx.toString().padStart(2, '0')}_${safeName}.${ext}`;
+                        zip.file(filename, blob);
+                        const dur = await getAudioDuration(blob);
+                        if (projectData.scenes[idx]) { projectData.scenes[idx].audioFile = filename; projectData.scenes[idx].duration = dur; }
+                    }).catch(() => { })
+                );
+            }
+        });
+
+        await Promise.all(filePromises);
+        zip.file("script.json", JSON.stringify(projectData, null, 2));
+
+        cloudBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up fa-bounce"></i> กำลังอัพโหลดขึ้น Cloud...';
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+
+        // ─── STEP 2: Upload ZIP to Cloud API ───
+        const formData = new FormData();
+        formData.append('zipFile', zipBlob, `project_${Date.now()}.zip`);
+
+        const uploadRes = await fetch(`${CLOUD_RENDER_API}/render`, { method: 'POST', body: formData });
+        if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);
+        const uploadData = await uploadRes.json();
+        const { jobId } = uploadData;
+
+        showToast(`☁️ ส่งงานสำเร็จ! Job ID: ${jobId.substring(0, 8)}...`, "success");
+        cloudBtn.innerHTML = '<i class="fa-solid fa-satellite-dish fa-spin"></i> กำลังเรนเดอร์บน Cloud...';
+
+        // ─── STEP 3: Poll for status ───
+        const statusEl = document.getElementById('studioCloudStatus');
+        const progressEl = document.getElementById('studioCloudProgress');
+        const downloadEl = document.getElementById('studioCloudDownloadRow');
+        if (statusEl) { statusEl.style.display = 'block'; }
+
+        let done = false;
+        let attempts = 0;
+        while (!done && attempts < 360) { // max ~30 min
+            await new Promise(r => setTimeout(r, 5000));
+            attempts++;
+
+            try {
+                const statusRes = await fetch(`${CLOUD_RENDER_API}/status/${jobId}`);
+                const statusData = await statusRes.json();
+
+                const { state, progress, isReady } = statusData;
+                if (progressEl) progressEl.style.width = `${progress || 0}%`;
+                if (statusEl) statusEl.querySelector('.cloud-status-text').textContent =
+                    `สถานะ: ${state === 'active' ? 'กำลังเรนเดอร์' : state === 'waiting' ? 'รออยู่ในคิว' : state === 'completed' ? 'เสร็จสมบูรณ์' : state} — ${progress || 0}%`;
+
+                if (isReady || state === 'completed') {
+                    done = true;
+                    cloudBtn.innerHTML = '<i class="fa-solid fa-circle-check"></i> เรนเดอร์เสร็จแล้ว!';
+                    cloudBtn.style.background = 'linear-gradient(135deg, #22c55e, #16a34a)';
+                    if (downloadEl) {
+                        downloadEl.style.display = 'flex';
+                        const dlLink = document.getElementById('studioCloudDownloadLink');
+                        if (dlLink) dlLink.href = `${CLOUD_RENDER_API}/download/${jobId}`;
+                    }
+                    showToast("🎬 วิดีโอเรนเดอร์เสร็จแล้ว! กดดาวน์โหลด MP4 ด้านล่างได้เลยครับ", "success");
+                } else if (state === 'failed') {
+                    done = true;
+                    throw new Error('Cloud rendering failed: ' + (statusData.error || 'Unknown error'));
+                }
+            } catch (pollErr) {
+                if (pollErr.message.includes('Cloud rendering failed')) throw pollErr;
+                // network hiccup — retry
+            }
+        }
+
+        if (!done) throw new Error('Timeout: การเรนเดอร์ใช้เวลานานเกินไป');
+
+    } catch (error) {
+        console.error("Cloud Render Error:", error);
+        showToast("❌ Cloud Render Error: " + error.message, "error");
+        cloudBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> ลองอีกครั้ง';
+        cloudBtn.disabled = false;
+    }
+}
+window.studioCloudRender = studioCloudRender;
+
+
 // --- Studio Utility Functions ---
 function studioSyncScriptEdits() {
     const text = document.getElementById('studioScriptText')?.value;

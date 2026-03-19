@@ -1074,11 +1074,46 @@
                                     style="color: var(--text-gray); font-size: 0.9rem; line-height: 1.8;">
                                 </div>
                             </div>
+
+                            <!-- Download ZIP Button (เดิม) -->
                             <button id="studioDownloadZipBtn" class="btn-generate"
-                                style="background: linear-gradient(135deg, #10b981, #059669); max-width: 400px; margin: 0 auto;"
+                                style="background: linear-gradient(135deg, #10b981, #059669); max-width: 400px; margin: 0 auto 12px;"
                                 onclick="studioDownloadZip()" disabled>
                                 <i class="fa-solid fa-download"></i> Download All Assets (.zip)
                             </button>
+
+                            <!-- Divider -->
+                            <div style="display: flex; align-items: center; gap: 12px; max-width: 400px; margin: 0 auto 12px;">
+                                <div style="flex:1; height:1px; background: rgba(255,255,255,0.1);"></div>
+                                <span style="color: var(--text-gray); font-size: 0.8rem; opacity: 0.6;">หรือ</span>
+                                <div style="flex:1; height:1px; background: rgba(255,255,255,0.1);"></div>
+                            </div>
+
+                            <!-- Cloud Render Button (ใหม่) -->
+                            <button id="studioCloudRenderBtn" class="btn-generate"
+                                style="background: linear-gradient(135deg, #6366f1, #8b5cf6); max-width: 400px; margin: 0 auto 20px; box-shadow: 0 4px 20px rgba(139,92,246,0.35);"
+                                onclick="studioCloudRender()">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> 🚀 Cloud Render (เรนเดอร์วิดีโอ MP4)
+                            </button>
+
+                            <!-- Cloud Render Status Box -->
+                            <div id="studioCloudStatus" style="display:none; max-width: 400px; margin: 0 auto; text-align: left; background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.35); border-radius: 14px; padding: 16px;">
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                                    <i class="fa-solid fa-satellite-dish fa-spin" style="color: #818cf8;"></i>
+                                    <span class="cloud-status-text" style="color: #c7d2fe; font-size: 0.9rem;">กำลังรอเรนเดอร์...</span>
+                                </div>
+                                <!-- Progress Bar -->
+                                <div style="background: rgba(0,0,0,0.3); border-radius: 999px; height: 8px; overflow: hidden; margin-bottom: 12px;">
+                                    <div id="studioCloudProgress" style="height: 100%; width: 0%; background: linear-gradient(90deg, #6366f1, #a78bfa); border-radius: 999px; transition: width 0.5s ease;"></div>
+                                </div>
+                                <!-- Download MP4 Button (แสดงเมื่อเสร็จ) -->
+                                <div id="studioCloudDownloadRow" style="display:none;">
+                                    <a id="studioCloudDownloadLink" href="#" target="_blank"
+                                        style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: linear-gradient(135deg, #22c55e, #16a34a); color: white; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 0.95rem; box-shadow: 0 4px 15px rgba(34,197,94,0.3);">
+                                        <i class="fa-solid fa-video"></i> ดาวน์โหลด MP4
+                                    </a>
+                                </div>
+                            </div>
                         </div>
                     </section>
                     <div class="action-container">
