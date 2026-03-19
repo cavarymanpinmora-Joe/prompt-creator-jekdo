@@ -188,6 +188,19 @@ export default function ExportPage() {
             if (pi.outroDuration !== undefined) setOutroDuration(pi.outroDuration);
             if (pi.bgmVolume !== undefined) setBgmVolume(pi.bgmVolume);
 
+            // Restore DNA Cover
+            if (pi.dnaCover) {
+                const coverF = zip.file(pi.dnaCover);
+                if (coverF) {
+                    const coverType = pi.dnaCover.endsWith(".png") ? "image/png" : "image/jpeg";
+                    const coverBlob = new Blob([await coverF.async("arraybuffer")], { type: coverType });
+                    const fileObj = new File([coverBlob], pi.dnaCover, { type: coverType });
+                    useStudioStore.getState().setDnaCover(fileObj, URL.createObjectURL(coverBlob));
+                }
+            } else {
+                useStudioStore.getState().setDnaCover(null, null);
+            }
+
             // Rebuild parsedChunks from scenes
             const rebuiltChunks: Parameters<typeof setParsedChunks>[0] = [];
             for (const scene of scriptData.scenes) {
@@ -212,7 +225,8 @@ export default function ExportPage() {
                 if (scene.imageFile) {
                     const imgF = zip.file(scene.imageFile);
                     if (imgF) {
-                        const imgBlob = new Blob([await imgF.async("arraybuffer")], { type: "image/jpeg" });
+                        const imgType = scene.imageFile.endsWith(".png") ? "image/png" : "image/jpeg";
+                        const imgBlob = new Blob([await imgF.async("arraybuffer")], { type: imgType });
                         chunk.imageUrl = URL.createObjectURL(imgBlob);
                     }
                 }
@@ -223,8 +237,12 @@ export default function ExportPage() {
                         if (cue.imageFile) {
                             const cf = zip.file(cue.imageFile);
                             if (cf) {
-                                const cueBlob = new Blob([await cf.async("arraybuffer")], { type: "image/jpeg" });
-                                cues.push({ ...cue, imageUrl: URL.createObjectURL(cueBlob) });
+                                const cueType = cue.imageFile.endsWith(".png") ? "image/png" : "image/jpeg";
+                                const cueBlob = new Blob([await cf.async("arraybuffer")], { type: cueType });
+                                const cueUrl = URL.createObjectURL(cueBlob);
+                                cues.push({ ...cue, imageUrl: cueUrl });
+                                // Fallback chunk.imageUrl so canvas preview has a background
+                                if (!chunk.imageUrl) chunk.imageUrl = cueUrl;
                             } else { cues.push(cue); }
                         } else { cues.push(cue); }
                     }
