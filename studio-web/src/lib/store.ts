@@ -10,6 +10,14 @@ export interface VisualCue {
     triggerText?: string;
 }
 
+export interface OnScreenText {
+    x: number;          // % from left
+    y: number;          // % from top
+    fontSize: number;   // px
+    font: string;       // font-family
+    glowEffect: boolean;
+}
+
 export interface SceneChunk {
     cue: string;       // ON-SCREEN TEXT label
     text: string;      // Narration text
@@ -21,6 +29,7 @@ export interface SceneChunk {
     imageUrl?: string;        // Default image URL for this chunk
     imagePrompt?: string;     // Default image prompt for this chunk
     subtitles?: { text: string; start: number; end: number }[]; // Word/Phrase level timestamps
+    onScreenText?: OnScreenText;  // Per-scene text position & style
 }
 
 export interface IdeaCard {
@@ -533,6 +542,24 @@ interface StudioState {
     overlayEnabled: boolean;
     setOverlayEnabled: (v: boolean) => void;
 
+    // Global Typography
+    subtitleFont: string;
+    subtitleFontSize: number;
+    setSubtitleFont: (v: string) => void;
+    setSubtitleFontSize: (v: number) => void;
+
+    // Media Timing / Render Options
+    coverDuration: number;
+    brollDuration: number;
+    introDuration: number;
+    outroDuration: number;
+    bgmVolume: number;
+    setCoverDuration: (v: number) => void;
+    setBrollDuration: (v: number) => void;
+    setIntroDuration: (v: number) => void;
+    setOutroDuration: (v: number) => void;
+    setBgmVolume: (v: number) => void;
+
     packagingText: string;
     setPackagingText: (v: string) => void;
     isExporting: boolean;
@@ -599,6 +626,22 @@ export const useStudioStore = create<StudioState>((set) => ({
     setBgm: (file, url) => set({ bgmFile: file, bgmUrl: url }),
     overlayEnabled: false,
     setOverlayEnabled: (v) => set({ overlayEnabled: v }),
+
+    subtitleFont: 'Kanit',
+    subtitleFontSize: 36,
+    setSubtitleFont: (v) => set({ subtitleFont: v }),
+    setSubtitleFontSize: (v) => set({ subtitleFontSize: v }),
+
+    coverDuration: 4,
+    brollDuration: 30,
+    introDuration: 0,
+    outroDuration: 0,
+    bgmVolume: 15,
+    setCoverDuration: (v) => set({ coverDuration: v }),
+    setBrollDuration: (v) => set({ brollDuration: v }),
+    setIntroDuration: (v) => set({ introDuration: v }),
+    setOutroDuration: (v) => set({ outroDuration: v }),
+    setBgmVolume: (v) => set({ bgmVolume: v }),
 
     packagingText: '',
     setPackagingText: (v) => set({ packagingText: v }),

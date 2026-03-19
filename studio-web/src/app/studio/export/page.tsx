@@ -1,20 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, ArrowLeft, FileArchive, CheckCircle, Package, Upload, MonitorPlay, Settings2, Wand2, Music } from "lucide-react";
+import {
+    Download, Loader2, ArrowLeft, FileArchive, CheckCircle,
+    Upload, Settings2, Wand2, Music, RefreshCw, Video, Clapperboard
+} from "lucide-react";
 import { useStudioStore, usePersonaStore, useSettingsStore } from "@/lib/store";
 import JSZip from "jszip";
 import { callAI } from "@/lib/api";
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 async function getAudioDuration(blob: Blob): Promise<number> {
     return new Promise((resolve) => {
         const audio = new Audio();
         audio.src = URL.createObjectURL(blob);
-        audio.onloadedmetadata = () => {
-            resolve(audio.duration || 5);
-            URL.revokeObjectURL(audio.src);
-        };
+        audio.onloadedmetadata = () => { resolve(audio.duration || 5); URL.revokeObjectURL(audio.src); };
         audio.onerror = () => resolve(5);
     });
 }
@@ -24,116 +26,139 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
     return res.blob();
 }
 
+const FONT_OPTIONS = ["Kanit", "Inter", "Sarabun", "Noto Sans Thai", "Prompt", "Mitr"];
+
+const DEFAULT_OST = { x: 30, y: 40, fontSize: 48, font: "Kanit", glowEffect: false };
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
 export default function ExportPage() {
     const router = useRouter();
     const {
         parsedChunks, dnaCoverFile, dnaCoverUrl, scriptText, setStep,
         packagingText, setPackagingText, activeChunks, activeCues,
         bgmFile, setBgm, overlayEnabled, setOverlayEnabled,
-        setParsedChunks, setScriptText
+        setParsedChunks, setScriptText, updateChunk,
+        subtitleFont, subtitleFontSize, setSubtitleFont, setSubtitleFontSize,
+        coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
+        setCoverDuration, setBrollDuration, setIntroDuration, setOutroDuration, setBgmVolume,
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const { geminiApiKey, openaiApiKey, aiProvider, groqApiKey, setSettings } = useSettingsStore();
 
+    // Local UI state
     const [building, setBuilding] = useState(false);
     const [done, setDone] = useState(false);
     const [error, setError] = useState("");
     const [generatingPkg, setGeneratingPkg] = useState(false);
-
-    const [selectedChunkIndex, setSelectedChunkIndex] = useState<number>(0);
-
-    // Typography state
-    const [typoFontSize, setTypoFontSize] = useState(48);
-    const [typoColor, setTypoColor] = useState('#ffffff');
-    const [typoPosY, setTypoPosY] = useState(10);
-    const [typoShadow, setTypoShadow] = useState(true);
-    const [typoBg, setTypoBg] = useState(true);
-
     const [generatingSubs, setGeneratingSubs] = useState(false);
     const [subsProgress, setSubsProgress] = useState(0);
-
-    // Cloud Render States
     const [rendering, setRendering] = useState(false);
     const [cloudJobId, setCloudJobId] = useState("");
     const [cloudStatus, setCloudStatus] = useState({ state: "", progress: 0, isReady: false });
+    const [selectedChunkIndex, setSelectedChunkIndex] = useState<number>(0);
+    const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const CLOUD_RENDER_API = "http://34.87.54.169:3001";
 
+    // Drag state
+    const canvasRef = useRef<HTMLDivElement>(null);
+    const isDragging = useRef(false);
+    const dragStart = useRef({ mouseX: 0, mouseY: 0, ostX: 0, ostY: 0 });
+
+    // Derived helpers
     const audioCount = parsedChunks.filter((c) => c.audioBlob).length;
     const imageCount = parsedChunks.filter((c) => c.imageUrl || c.visualCues?.some(vc => vc.imageUrl)).length;
+    const currentPersona = studioPersonas[activeStudioPersona];
+    const pkgPrompt = currentPersona?.packagingPrompt;
 
-    const currentStudioPersona = studioPersonas[activeStudioPersona];
-    const pkgPrompt = currentStudioPersona?.packagingPrompt;
+    // Get/set OnScreenText for selected chunk
+    const ost = parsedChunks[selectedChunkIndex]?.onScreenText ?? { ...DEFAULT_OST };
+    function setOst(data: Partial<typeof DEFAULT_OST>) {
+        updateChunk(selectedChunkIndex, { onScreenText: { ...ost, ...data } });
+    }
+
+    // ── Drag & Drop ──────────────────────────────────────────────────────────
+
+    const handleMouseDown = useCallback((e: React.MouseEvent) => {
+        e.preventDefault();
+        isDragging.current = true;
+        dragStart.current = {
+            mouseX: e.clientX,
+            mouseY: e.clientY,
+            ostX: ost.x,
+            ostY: ost.y,
+        };
+    }, [ost]);
+
+    const handleMouseMove = useCallback((e: React.MouseEvent) => {
+        if (!isDragging.current || !canvasRef.current) return;
+        const rect = canvasRef.current.getBoundingClientRect();
+        const dx = ((e.clientX - dragStart.current.mouseX) / rect.width) * 100;
+        const dy = ((e.clientY - dragStart.current.mouseY) / rect.height) * 100;
+        const newX = Math.max(0, Math.min(90, dragStart.current.ostX + dx));
+        const newY = Math.max(0, Math.min(90, dragStart.current.ostY + dy));
+        updateChunk(selectedChunkIndex, { onScreenText: { ...ost, x: newX, y: newY } });
+    }, [ost, selectedChunkIndex, updateChunk]);
+
+    const handleMouseUp = useCallback(() => { isDragging.current = false; }, []);
+
+    // ── Sync All Text ────────────────────────────────────────────────────────
+
+    function handleSyncAllText() {
+        const scene0ost = parsedChunks[0]?.onScreenText ?? { ...DEFAULT_OST };
+        const updated = parsedChunks.map(c => ({ ...c, onScreenText: { ...scene0ost, ...c.onScreenText, x: scene0ost.x, y: scene0ost.y, fontSize: scene0ost.fontSize, font: scene0ost.font, glowEffect: scene0ost.glowEffect } }));
+        setParsedChunks(updated);
+    }
+
+    // ── Generate Subtitles ───────────────────────────────────────────────────
 
     async function handleGenerateSubtitles() {
-        if (!groqApiKey || !geminiApiKey) {
-            return setError("กรุณาใส่ Groq API Key และ Gemini API Key ใน Settings ก่อนใช้งาน Whisper");
-        }
-
-        setGeneratingSubs(true);
-        setError("");
-
+        if (!groqApiKey || !geminiApiKey) return setError("กรุณาใส่ Groq API Key และ Gemini API Key ใน Settings ก่อนใช้งาน Whisper");
+        setGeneratingSubs(true); setError("");
         try {
             const { transcribeAudio, refineSubtitles } = await import('@/lib/api');
             let processed = 0;
-
             for (let i = 0; i < parsedChunks.length; i++) {
                 const chunk = parsedChunks[i];
                 if (!chunk.audioBlob) continue;
-
-                // 1. Whisper Transcription
                 const whisperSegments = await transcribeAudio(chunk.audioBlob);
-
-                // 2. Align with Gemini
                 const refined = await refineSubtitles(chunk.text, whisperSegments);
-
-                // 3. Save to chunk
                 useStudioStore.getState().updateChunk(i, { subtitles: refined });
-
                 processed++;
                 setSubsProgress(Math.round((processed / audioCount) * 100));
             }
-
             setSubsProgress(100);
             setTimeout(() => setSubsProgress(0), 4000);
-        } catch (e: any) {
-            setError(`Subtitle Error: ${e.message}`);
-        } finally {
-            setGeneratingSubs(false);
-        }
+        } catch (e: unknown) {
+            setError(`Subtitle Error: ${e instanceof Error ? e.message : String(e)}`);
+        } finally { setGeneratingSubs(false); }
     }
+
+    // ── DNA Export / Import ──────────────────────────────────────────────────
 
     function handleExportDNA() {
         if (parsedChunks.length === 0) return setError("ไม่มีข้อมูลให้ Export DNA");
-
-        const dnaData = {
-            projectInfo: { title: "Studio_Project", version: 1 },
-            scriptText,
-            packagingText,
-            overlayEnabled,
-            bgmUrl: !!bgmFile,
+        const s = useStudioStore.getState();
+        const dna = {
+            projectInfo: { version: 2 },
+            scriptText, packagingText, overlayEnabled,
+            subtitleFont: s.subtitleFont, subtitleFontSize: s.subtitleFontSize,
+            coverDuration: s.coverDuration, brollDuration: s.brollDuration,
+            introDuration: s.introDuration, outroDuration: s.outroDuration, bgmVolume: s.bgmVolume,
             chunks: parsedChunks.map(c => ({
-                cue: c.cue,
-                text: c.text,
-                imageUrl: c.imageUrl,
-                imagePrompt: c.imagePrompt,
-                subtitles: c.subtitles,
-                visualCues: c.visualCues
+                cue: c.cue, text: c.text, imageUrl: c.imageUrl,
+                imagePrompt: c.imagePrompt, subtitles: c.subtitles,
+                visualCues: c.visualCues, onScreenText: c.onScreenText,
             }))
         };
-
-        const blob = new Blob([JSON.stringify(dnaData, null, 2)], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify(dna, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Studio_DNA_${Date.now()}.json`;
-        a.click();
+        const a = document.createElement('a'); a.href = url; a.download = `Studio_DNA_${Date.now()}.json`; a.click();
         URL.revokeObjectURL(url);
     }
 
     function handleImportDNA(e: React.ChangeEvent<HTMLInputElement>) {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
+        const file = e.target.files?.[0]; if (!file) return;
         const reader = new FileReader();
         reader.onload = (ev) => {
             try {
@@ -143,152 +168,59 @@ export default function ExportPage() {
                     if (data.scriptText) setScriptText(data.scriptText);
                     if (data.packagingText) setPackagingText(data.packagingText);
                     if (typeof data.overlayEnabled === 'boolean') setOverlayEnabled(data.overlayEnabled);
+                    if (data.subtitleFont) setSubtitleFont(data.subtitleFont);
+                    if (data.subtitleFontSize) setSubtitleFontSize(data.subtitleFontSize);
+                    if (data.coverDuration !== undefined) setCoverDuration(data.coverDuration);
+                    if (data.brollDuration !== undefined) setBrollDuration(data.brollDuration);
+                    if (data.introDuration !== undefined) setIntroDuration(data.introDuration);
+                    if (data.outroDuration !== undefined) setOutroDuration(data.outroDuration);
+                    if (data.bgmVolume !== undefined) setBgmVolume(data.bgmVolume);
                     setError("");
-                } else {
-                    setError("ไฟล์ DNA ไม่ถูกต้อง (ไม่พบข้อมูล Chunks)");
-                }
-            } catch (err) {
-                setError("ไฟล์ DNA ไม่ถูกต้อง หรืออ่านไม่ได้");
-            }
+                } else { setError("ไฟล์ DNA ไม่ถูกต้อง (ไม่พบข้อมูล Chunks)"); }
+            } catch { setError("ไฟล์ DNA ไม่ถูกต้อง หรืออ่านไม่ได้"); }
         };
         reader.readAsText(file);
     }
 
+    // ── Packaging ────────────────────────────────────────────────────────────
+
     async function handleGeneratePackaging() {
         if (!scriptText) return setError("ไม่มี Script สำหรับสร้าง Packaging");
-        if (!pkgPrompt) return setError("ไม่ได้ใส่คำสั่ง Packaging เอาไว้ในบทบาทนี้ (เพิ่มข้อมูลในกล่อง 3 ได้ที่หน้า Ideator)");
-
+        if (!pkgPrompt) return setError("ไม่ได้ใส่คำสั่ง Packaging");
         const apiKey = aiProvider === "openai" ? openaiApiKey : geminiApiKey;
         if (!apiKey) return setError("กรุณาตั้งค่า API Key ใน Settings ก่อน");
-
         setError(""); setGeneratingPkg(true);
         try {
-            const prompt = `[SYSTEM INSTRUCTION]\n${pkgPrompt}\n\n[SCRIPT]\n${scriptText}`;
-            const result = await callAI(prompt);
+            const result = await callAI(`[SYSTEM INSTRUCTION]\n${pkgPrompt}\n\n[SCRIPT]\n${scriptText}`);
             setPackagingText(result);
         } catch (e: unknown) {
             setError(`สร้าง Packaging ผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
-        } finally {
-            setGeneratingPkg(false);
-        }
+        } finally { setGeneratingPkg(false); }
     }
+
+    // ── Download ZIP ─────────────────────────────────────────────────────────
 
     async function handleDownload() {
         setBuilding(true); setDone(false); setError("");
         try {
             const zip = new JSZip();
             const scenes = [];
-
-            for (let i = 0; i < parsedChunks.length; i++) {
-                if (activeChunks[i] === false) continue; // Skip deactivated scenes
-
-                const chunk = parsedChunks[i];
-                const scene: Record<string, unknown> = {
-                    id: i + 1,
-                    onScreenText: { text: chunk.cue, x: 50, y: 10, fontSize: 48, glowEffect: false },
-                    text: chunk.text,
-                    duration: chunk.audioDuration || 5,
-                };
-
-                // Audio
-                if (chunk.audioBlob) {
-                    const dur = await getAudioDuration(chunk.audioBlob);
-                    scene.duration = Math.ceil(dur);
-                    scene.audioFile = chunk.audioFilename || `scene_${i + 1}.wav`;
-                    zip.file(scene.audioFile as string, chunk.audioBlob);
-                }
-
-                // Visual cues (images)
-                if (chunk.visualCues && chunk.visualCues.length > 0) {
-                    const cuesWithFiles = [];
-                    for (let j = 0; j < chunk.visualCues.length; j++) {
-                        if (activeCues[`${i}-${j}`] === false) continue; // Skip deactivated cues
-
-                        const cue = chunk.visualCues[j];
-                        if (cue.imageUrl) {
-                            const ext = cue.imageUrl.startsWith("data:image/png") ? "png" :
-                                cue.imageUrl.startsWith("blob:") ? "jpg" : "jpg";
-                            const fname = `scene_${i + 1}_cue_${j + 1}.${ext}`;
-                            const blob = await dataUrlToBlob(cue.imageUrl);
-                            zip.file(fname, blob);
-                            cuesWithFiles.push({ ...cue, imageFile: fname, imageUrl: undefined });
-                        } else {
-                            cuesWithFiles.push(cue);
-                        }
-                    }
-                    scene.visualCues = cuesWithFiles;
-                } else if (chunk.imageUrl && activeCues[`${i}-default`] !== false) {
-                    // Default fallback image
-                    const ext = chunk.imageUrl.startsWith("data:image/png") ? "png" :
-                        chunk.imageUrl.startsWith("blob:") ? "jpg" : "jpg";
-                    const fname = `scene_${i + 1}_default.${ext}`;
-                    const blob = await dataUrlToBlob(chunk.imageUrl);
-                    zip.file(fname, blob);
-                    scene.imageFile = fname;
-                }
-
-                scenes.push(scene);
-            }
-
-            // DNA Cover
-            const scriptJson: Record<string, unknown> = {
-                projectInfo: {
-                    title: scenes[0]?.onScreenText ? (scenes[0].onScreenText as Record<string, unknown>).text : "Video",
-                    createdAt: new Date().toISOString(),
-                    source: "VAS Studio Web",
-                },
-                scenes,
-            };
-
-            if (dnaCoverFile && dnaCoverUrl) {
-                const ext = dnaCoverFile.name.split(".").pop() || "png";
-                const fname = `cover_dna.${ext}`;
-                const blob = await dataUrlToBlob(dnaCoverUrl);
-                zip.file(fname, blob);
-                (scriptJson.projectInfo as Record<string, unknown>).dnaCover = fname;
-            }
-
-            zip.file("script.json", JSON.stringify(scriptJson, null, 2));
-            if (scriptText) zip.file("script.txt", scriptText);
-            if (packagingText) zip.file("packaging.txt", packagingText);
-
-            const blob = await zip.generateAsync({ type: "blob" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url; a.download = "vas_project.zip"; a.click();
-            URL.revokeObjectURL(url);
-            setDone(true);
-        } catch (e: unknown) {
-            setError(`ข้อผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
-        } finally {
-            setBuilding(false);
-        }
-    }
-
-    async function handleCloudRender() {
-        setRendering(true); setDone(false); setError(""); setCloudJobId("");
-        setCloudStatus({ state: "กำลังเตรียมไฟล์ ZIP...", progress: 0, isReady: false });
-        try {
-            const zip = new JSZip();
-            const scenes = [];
-
             for (let i = 0; i < parsedChunks.length; i++) {
                 if (activeChunks[i] === false) continue;
                 const chunk = parsedChunks[i];
+                const sceneOst = chunk.onScreenText ?? DEFAULT_OST;
                 const scene: Record<string, unknown> = {
                     id: i + 1,
-                    onScreenText: { text: chunk.cue, x: 50, y: 10, fontSize: 48, glowEffect: false },
-                    text: chunk.text,
-                    duration: chunk.audioDuration || 5,
+                    onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect },
+                    text: chunk.text, duration: chunk.audioDuration || 5,
+                    subtitles: chunk.subtitles || [],
                 };
-
                 if (chunk.audioBlob) {
                     const dur = await getAudioDuration(chunk.audioBlob);
                     scene.duration = Math.ceil(dur);
                     scene.audioFile = chunk.audioFilename || `scene_${i + 1}.wav`;
                     zip.file(scene.audioFile as string, chunk.audioBlob);
                 }
-
                 if (chunk.visualCues && chunk.visualCues.length > 0) {
                     const cuesWithFiles = [];
                     for (let j = 0; j < chunk.visualCues.length; j++) {
@@ -297,188 +229,461 @@ export default function ExportPage() {
                         if (cue.imageUrl) {
                             const ext = cue.imageUrl.startsWith("data:image/png") ? "png" : "jpg";
                             const fname = `scene_${i + 1}_cue_${j + 1}.${ext}`;
-                            const blob = await dataUrlToBlob(cue.imageUrl);
-                            zip.file(fname, blob);
+                            zip.file(fname, await dataUrlToBlob(cue.imageUrl));
                             cuesWithFiles.push({ ...cue, imageFile: fname, imageUrl: undefined });
-                        } else {
-                            cuesWithFiles.push(cue);
-                        }
+                        } else { cuesWithFiles.push(cue); }
                     }
                     scene.visualCues = cuesWithFiles;
                 } else if (chunk.imageUrl && activeCues[`${i}-default`] !== false) {
                     const ext = chunk.imageUrl.startsWith("data:image/png") ? "png" : "jpg";
                     const fname = `scene_${i + 1}_default.${ext}`;
-                    const blob = await dataUrlToBlob(chunk.imageUrl);
-                    zip.file(fname, blob);
+                    zip.file(fname, await dataUrlToBlob(chunk.imageUrl));
                     scene.imageFile = fname;
                 }
                 scenes.push(scene);
             }
-
             const scriptJson: Record<string, unknown> = {
-                projectInfo: { title: scenes[0]?.onScreenText ? (scenes[0].onScreenText as Record<string, unknown>).text : "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web" },
+                projectInfo: {
+                    title: scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
+                    subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
+                },
                 scenes,
             };
-
             if (dnaCoverFile && dnaCoverUrl) {
                 const ext = dnaCoverFile.name.split(".").pop() || "png";
                 const fname = `cover_dna.${ext}`;
-                const blob = await dataUrlToBlob(dnaCoverUrl);
-                zip.file(fname, blob);
+                zip.file(fname, await dataUrlToBlob(dnaCoverUrl));
                 (scriptJson.projectInfo as Record<string, unknown>).dnaCover = fname;
             }
-
             zip.file("script.json", JSON.stringify(scriptJson, null, 2));
             if (scriptText) zip.file("script.txt", scriptText);
             if (packagingText) zip.file("packaging.txt", packagingText);
-
-            setCloudStatus(prev => ({ ...prev, state: "กำลังบีบอัดหน้าเว็บ..." }));
+            if (bgmFile) zip.file(`bgm.${bgmFile.name.split(".").pop() || "mp3"}`, bgmFile);
             const blob = await zip.generateAsync({ type: "blob" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a"); a.href = url; a.download = "vas_project.zip"; a.click();
+            URL.revokeObjectURL(url); setDone(true);
+        } catch (e: unknown) {
+            setError(`ข้อผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
+        } finally { setBuilding(false); }
+    }
 
+    // ── Cloud Render ─────────────────────────────────────────────────────────
+
+    async function handleCloudRender() {
+        setRendering(true); setDone(false); setError(""); setCloudJobId("");
+        setCloudStatus({ state: "กำลังเตรียมไฟล์ ZIP...", progress: 0, isReady: false });
+        try {
+            const zip = new JSZip();
+            const scenes = [];
+            for (let i = 0; i < parsedChunks.length; i++) {
+                if (activeChunks[i] === false) continue;
+                const chunk = parsedChunks[i];
+                const sceneOst = chunk.onScreenText ?? DEFAULT_OST;
+                const scene: Record<string, unknown> = {
+                    id: i + 1,
+                    onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect },
+                    text: chunk.text, duration: chunk.audioDuration || 5,
+                    subtitles: chunk.subtitles || [],
+                };
+                if (chunk.audioBlob) {
+                    const dur = await getAudioDuration(chunk.audioBlob);
+                    scene.duration = Math.ceil(dur);
+                    scene.audioFile = chunk.audioFilename || `scene_${i + 1}.wav`;
+                    zip.file(scene.audioFile as string, chunk.audioBlob);
+                }
+                if (chunk.visualCues && chunk.visualCues.length > 0) {
+                    const cuesWithFiles = [];
+                    for (let j = 0; j < chunk.visualCues.length; j++) {
+                        if (activeCues[`${i}-${j}`] === false) continue;
+                        const cue = chunk.visualCues[j];
+                        if (cue.imageUrl) {
+                            const ext = cue.imageUrl.startsWith("data:image/png") ? "png" : "jpg";
+                            const fname = `scene_${i + 1}_cue_${j + 1}.${ext}`;
+                            zip.file(fname, await dataUrlToBlob(cue.imageUrl));
+                            cuesWithFiles.push({ ...cue, imageFile: fname, imageUrl: undefined });
+                        } else { cuesWithFiles.push(cue); }
+                    }
+                    scene.visualCues = cuesWithFiles;
+                } else if (chunk.imageUrl) {
+                    const ext = chunk.imageUrl.startsWith("data:image/png") ? "png" : "jpg";
+                    const fname = `scene_${i + 1}_default.${ext}`;
+                    zip.file(fname, await dataUrlToBlob(chunk.imageUrl));
+                    scene.imageFile = fname;
+                }
+                scenes.push(scene);
+            }
+            const scriptJson: Record<string, unknown> = {
+                projectInfo: {
+                    title: scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
+                    subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
+                },
+                scenes,
+            };
+            if (dnaCoverFile && dnaCoverUrl) {
+                const ext = dnaCoverFile.name.split(".").pop() || "png";
+                const fname = `cover_dna.${ext}`;
+                zip.file(fname, await dataUrlToBlob(dnaCoverUrl));
+                (scriptJson.projectInfo as Record<string, unknown>).dnaCover = fname;
+            }
+            zip.file("script.json", JSON.stringify(scriptJson, null, 2));
+            if (scriptText) zip.file("script.txt", scriptText);
+            if (packagingText) zip.file("packaging.txt", packagingText);
+            if (bgmFile) zip.file(`bgm.${bgmFile.name.split(".").pop() || "mp3"}`, bgmFile);
             setCloudStatus(prev => ({ ...prev, state: "กำลังส่งเข้า Cloud ☁️..." }));
             const formData = new FormData();
-            formData.append('zipFile', blob, `project_${Date.now()}.zip`);
-
+            formData.append('zipFile', await zip.generateAsync({ type: "blob" }), `project_${Date.now()}.zip`);
             const uploadRes = await fetch(`${CLOUD_RENDER_API}/render`, { method: 'POST', body: formData });
             if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);
-            const uploadData = await uploadRes.json();
-            const { jobId } = uploadData;
+            const { jobId } = await uploadRes.json();
             setCloudJobId(jobId);
-
-            // Poll for status
             let isDone = false;
-            let attempts = 0;
-            while (!isDone && attempts < 360) {
+            for (let attempt = 0; attempt < 120 && !isDone; attempt++) {
                 await new Promise(r => setTimeout(r, 5000));
-                attempts++;
                 try {
                     const statusRes = await fetch(`${CLOUD_RENDER_API}/status/${jobId}`);
                     const statusData = await statusRes.json();
-
-                    setCloudStatus({ state: statusData.state, progress: statusData.progress || 0, isReady: statusData.isReady });
-
-                    if (statusData.isReady || statusData.state === 'completed') {
-                        isDone = true;
-                        setRendering(false);
-                        setDone(true);
-                    } else if (statusData.state === 'failed') {
-                        isDone = true;
-                        throw new Error('Cloud rendering failed: ' + (statusData.error || 'Unknown error'));
-                    }
-                } catch (pollErr: unknown) {
+                    setCloudStatus({ state: statusData.state, progress: statusData.progress || 0, isReady: statusData.state === 'completed' });
+                    if (statusData.state === 'completed') { setRendering(false); isDone = true; }
+                    if (statusData.state === 'failed') throw new Error('Cloud render failed');
+                } catch (pollErr) {
                     if (pollErr instanceof Error && pollErr.message.includes('failed')) throw pollErr;
                 }
             }
             if (!isDone) throw new Error('Timeout: การเรนเดอร์ใช้เวลานานเกินไป');
-
         } catch (e: unknown) {
             setError(`Cloud Error: ${e instanceof Error ? e.message : String(e)}`);
             setRendering(false);
         }
     }
 
+    // ── Render ───────────────────────────────────────────────────────────────
+
+    const canvasBg = parsedChunks[selectedChunkIndex]?.imageUrl || dnaCoverUrl || null;
+
     return (
-        <div className="step-panel space-y-6 pt-4">
-            <div className="flex items-center justify-between mb-2">
-                <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                    <MonitorPlay className="text-violet-400" size={24} />
-                    Studio Preview Editor
-                </h2>
-                <div className="flex gap-2">
-                    <button className="px-3 py-1.5 bg-black/30 border border-white/10 rounded-lg text-xs text-white/60 hover:text-white transition-colors flex items-center gap-1">
-                        <Download size={12} /> Export DNA
+        <div className="step-panel pt-2 pb-6">
+            {/* ── Global Header ─────────────────────────────────────── */}
+            <div className="flex items-center justify-between mb-4">
+                <div>
+                    <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                        <Clapperboard className="text-violet-400" size={22} />
+                        Director Mode
+                    </h2>
+                    <p className="text-[11px] text-white/40 mt-0.5">ออกแบบตำแหน่ง On-Screen Text แล้ว Export DNA</p>
+                </div>
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={handleSyncAllText}
+                        disabled={parsedChunks.length < 2}
+                        title="Copy Scene 1 position & style to all scenes"
+                        className="px-3 py-1.5 bg-sky-600/30 hover:bg-sky-500/40 border border-sky-500/40 text-sky-300 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                    >
+                        <RefreshCw size={13} /> Sync All Text to Scene 1
                     </button>
-                    <button className="px-3 py-1.5 bg-black/30 border border-white/10 rounded-lg text-xs text-white/60 hover:text-white transition-colors flex items-center gap-1">
-                        <Upload size={12} /> Import DNA
+                    <button onClick={handleExportDNA} disabled={parsedChunks.length === 0}
+                        className="px-3 py-1.5 bg-black/30 border border-white/10 rounded-lg text-xs text-white/70 hover:text-white flex items-center gap-1.5 transition-colors disabled:opacity-40">
+                        <Download size={13} /> Export DNA
                     </button>
+                    <label className="px-3 py-1.5 bg-black/30 border border-white/10 rounded-lg text-xs text-white/70 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer">
+                        <Upload size={13} /> Import DNA
+                        <input type="file" accept=".json" onChange={handleImportDNA} className="hidden" />
+                    </label>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Left/Main Column: Canvas + Timeline */}
-                <div className="lg:col-span-2 space-y-6">
-                    {/* Canvas Player Preview */}
-                    <div className="glass-card flex flex-col items-center justify-center bg-black/60 aspect-video rounded-xl border border-white/10 relative overflow-hidden shadow-2xl">
-                        <div className="absolute top-4 left-4 z-10">
-                            <span className="px-3 py-1 bg-black/60 rounded-full text-[10px] text-white/70 backdrop-blur-md">Preview Editor</span>
-                        </div>
-                        {parsedChunks.length > 0 && parsedChunks[selectedChunkIndex] ? (
-                            <div className="w-full h-full relative" style={{ backgroundImage: `url(${parsedChunks[selectedChunkIndex].imageUrl || '/placeholder-image.jpg'})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
-                                {/* Overlay */}
-                                {overlayEnabled && <div className="absolute inset-0 bg-black/30 pointer-events-none" />}
+            {/* ── Subtitle Font Global Bar ───────────────────────────── */}
+            <div className="flex items-center gap-4 mb-4 px-4 py-2.5 bg-white/5 border border-white/10 rounded-xl">
+                <span className="text-xs text-white/60 shrink-0 flex items-center gap-2"><Settings2 size={14} className="text-violet-400" /> Subtitle Font:</span>
+                <select value={subtitleFont} onChange={(e) => setSubtitleFont(e.target.value)}
+                    className="bg-black/40 border border-white/10 text-white text-xs rounded-lg px-2 py-1.5 min-w-[120px] focus:outline-none focus:border-violet-500/60">
+                    {FONT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
+                </select>
+                <span className="text-xs text-white/50 shrink-0">✏️ Size:</span>
+                <input type="range" min={16} max={80} value={subtitleFontSize} onChange={(e) => setSubtitleFontSize(Number(e.target.value))}
+                    className="flex-1 accent-violet-500 h-1.5 cursor-pointer max-w-[180px]" />
+                <span className="text-xs text-white font-mono w-10">{subtitleFontSize}px</span>
+            </div>
 
-                                {/* Subtitles Box */}
-                                <div
-                                    className="absolute left-0 right-0 p-4 text-center"
-                                    style={{ bottom: `${typoPosY}%` }}
-                                >
-                                    <h2
-                                        className="font-bold inline-block rounded-lg"
-                                        style={{
-                                            fontSize: `${typoFontSize}px`,
-                                            color: typoColor,
-                                            textShadow: typoShadow ? '0 4px 8px rgba(0,0,0,0.9)' : 'none',
-                                            background: typoBg ? 'rgba(0,0,0,0.45)' : 'transparent',
-                                            padding: typoBg ? '6px 16px' : '0',
-                                            backdropFilter: typoBg ? 'blur(4px)' : 'none',
-                                        }}
-                                    >
-                                        {parsedChunks[selectedChunkIndex].cue || parsedChunks[selectedChunkIndex].text.substring(0, 30)}
-                                    </h2>
+            {/* ── MAIN 2-COLUMN LAYOUT ──────────────────────────────── */}
+            <div className="flex gap-5 min-h-[calc(100vh-280px)]">
+
+                {/* ═══ LEFT COLUMN — Controls ════════════════════════════════════════ */}
+                <div className="w-72 shrink-0 space-y-4 overflow-y-auto scrollbar-thin scrollbar-thumb-white/10 pr-1">
+
+                    {/* Scene selector */}
+                    <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-violet-900/10 to-black/30">
+                        <h3 className="text-xs font-semibold text-violet-300 mb-3 flex items-center gap-2"><Clapperboard size={13} /> เลือกฉาก</h3>
+                        <div className="grid grid-cols-4 gap-1.5 max-h-32 overflow-y-auto">
+                            {parsedChunks.map((chunk, idx) => (
+                                <button key={idx} onClick={() => setSelectedChunkIndex(idx)}
+                                    className={`rounded-lg py-1.5 text-[10px] font-semibold truncate transition-all ${selectedChunkIndex === idx ? 'bg-violet-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}>
+                                    #{idx + 1}
+                                </button>
+                            ))}
+                            {parsedChunks.length === 0 && <p className="col-span-4 text-center text-white/30 text-[10px] py-2">ยังไม่มีฉาก</p>}
+                        </div>
+                    </div>
+
+                    {/* On-Screen Title per scene */}
+                    {parsedChunks[selectedChunkIndex] && (
+                        <div className="glass-card p-4 rounded-xl border border-violet-500/20 bg-gradient-to-b from-violet-900/10 to-black/30">
+                            <h3 className="text-xs font-semibold text-violet-300 mb-2 flex items-center gap-1.5">🚀 On-Screen Title (ฉาก {selectedChunkIndex + 1})</h3>
+                            <input
+                                value={parsedChunks[selectedChunkIndex].cue}
+                                onChange={(e) => updateChunk(selectedChunkIndex, { cue: e.target.value })}
+                                className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500/60 mb-3"
+                                placeholder="On-screen title text..."
+                            />
+
+                            {/* Font per scene */}
+                            <div className="flex gap-2 mb-3">
+                                <select value={ost.font} onChange={(e) => setOst({ font: e.target.value })}
+                                    className="flex-1 bg-black/40 border border-white/10 text-white text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-violet-500/60">
+                                    {FONT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
+                                </select>
+                                <button onClick={() => setOst({ glowEffect: !ost.glowEffect })}
+                                    className={`px-2 py-1.5 text-[10px] rounded-lg border transition-colors whitespace-nowrap ${ost.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>
+                                    ✨ Glow
+                                </button>
+                            </div>
+
+                            {/* Font size */}
+                            <div className="mb-3">
+                                <div className="flex justify-between text-[10px] text-white/50 mb-1">
+                                    <span>Font Size</span><span className="text-white font-mono">{ost.fontSize}px</span>
+                                </div>
+                                <input type="range" min={16} max={120} value={ost.fontSize} onChange={(e) => setOst({ fontSize: Number(e.target.value) })}
+                                    className="w-full accent-violet-500 h-1.5 cursor-pointer" />
+                            </div>
+
+                            {/* X/Y position display */}
+                            <div className="grid grid-cols-2 gap-2 text-[10px] text-white/50">
+                                <div className="bg-black/30 rounded-lg px-2 py-1.5 text-center">
+                                    X: <span className="text-white font-mono">{ost.x.toFixed(0)}%</span>
+                                </div>
+                                <div className="bg-black/30 rounded-lg px-2 py-1.5 text-center">
+                                    Y: <span className="text-white font-mono">{ost.y.toFixed(0)}%</span>
                                 </div>
                             </div>
-                        ) : (
-                            <>
-                                <MonitorPlay size={48} className="text-white/20 mb-4" />
-                                <span className="text-white/60 font-medium tracking-wide">Video Preview Canvas</span>
-                                <span className="text-xs text-violet-400/80 mt-2 bg-violet-500/10 px-3 py-1 rounded-full border border-violet-500/20">Phase 4 Development</span>
-                            </>
+                            <p className="text-[9px] text-violet-400/70 mt-2 text-center">ลากกล่องข้อความบน Canvas เพื่อปรับตำแหน่ง</p>
+                        </div>
+                    )}
+
+                    {/* Subtitle Engine */}
+                    <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-orange-900/5 to-black/30">
+                        <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><Wand2 className="text-orange-400" size={13} /> Subtitle Engine (Whisper)</h3>
+                        <input type="password" placeholder="Groq API Key (gsk_...)"
+                            value={groqApiKey} onChange={(e) => setSettings({ groqApiKey: e.target.value })}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-orange-500/50 mb-2" />
+                        <button onClick={handleGenerateSubtitles} disabled={generatingSubs || audioCount === 0}
+                            className={`w-full py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-all ${generatingSubs ? 'bg-orange-500/20 text-orange-400' : audioCount === 0 ? 'bg-white/5 text-white/30' : 'bg-orange-500 hover:bg-orange-600 text-white'}`}>
+                            {generatingSubs ? <><Loader2 size={13} className="animate-spin" /> {subsProgress > 0 ? `${subsProgress}%` : "กำลังดึงเวลา..."}</> : <><Wand2 size={13} /> สร้างซับไตเติ้ล</>}
+                        </button>
+                        {subsProgress === 100 && <p className="text-[10px] text-green-400 text-center mt-1 flex items-center justify-center gap-1"><CheckCircle size={10} /> เสร็จสมบูรณ์</p>}
+                    </div>
+
+                    {/* Media Assets */}
+                    <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-blue-900/5 to-black/30">
+                        <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><Music className="text-blue-400" size={13} /> Media Assets</h3>
+                        <label className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[11px] text-white/70 flex justify-center items-center gap-1.5 mb-2 cursor-pointer transition-colors">
+                            <Music size={12} /> {bgmFile ? bgmFile.name : "เลือกเพลง BGM"}
+                            <input type="file" accept="audio/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setBgm(f, URL.createObjectURL(f)); } }} />
+                        </label>
+                        <button onClick={() => setOverlayEnabled(!overlayEnabled)}
+                            className="w-full flex items-center justify-between bg-white/5 border border-white/10 rounded-lg px-3 py-2 hover:bg-white/10 transition-colors mb-2">
+                            <span className="text-[11px] text-white/70 flex items-center gap-2"><Video size={12} /> Video Overlay (Smoke)</span>
+                            <div className={`w-7 h-3.5 rounded-full flex items-center px-0.5 transition-colors ${overlayEnabled ? 'bg-green-500' : 'bg-white/20'}`}>
+                                <div className={`w-2.5 h-2.5 bg-white rounded-full transition-transform duration-200 ${overlayEnabled ? 'translate-x-3.5' : ''}`} />
+                            </div>
+                        </button>
+                        <div className="flex items-center justify-between text-[10px] text-white/50 px-1">
+                            <span>BGM Volume</span><span className="text-white font-mono">{bgmVolume}%</span>
+                        </div>
+                        <input type="range" min={0} max={100} value={bgmVolume} onChange={(e) => setBgmVolume(Number(e.target.value))}
+                            className="w-full accent-blue-500 h-1.5 cursor-pointer mt-1" />
+                    </div>
+
+                    {/* Render Options */}
+                    <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-slate-800/30 to-black/30">
+                        <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><Settings2 className="text-slate-400" size={13} /> Render Options</h3>
+                        <div className="grid grid-cols-2 gap-2 text-[10px]">
+                            <div>
+                                <p className="text-white/50 mb-1">Cover Duration (s)</p>
+                                <input type="number" min={1} max={30} value={coverDuration} onChange={(e) => setCoverDuration(Number(e.target.value))}
+                                    className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-violet-500/60" />
+                            </div>
+                            <div>
+                                <p className="text-white/50 mb-1">B-Roll Duration (s)</p>
+                                <input type="number" min={1} max={120} value={brollDuration} onChange={(e) => setBrollDuration(Number(e.target.value))}
+                                    className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-violet-500/60" />
+                            </div>
+                            <div>
+                                <p className="text-white/50 mb-1">Intro Delay (s)</p>
+                                <input type="number" min={0} max={30} value={introDuration} onChange={(e) => setIntroDuration(Number(e.target.value))}
+                                    className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-violet-500/60" />
+                            </div>
+                            <div>
+                                <p className="text-white/50 mb-1">Outro Delay (s)</p>
+                                <input type="number" min={0} max={30} value={outroDuration} onChange={(e) => setOutroDuration(Number(e.target.value))}
+                                    className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-violet-500/60" />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Export Summary */}
+                    <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-green-900/5 to-black/30">
+                        <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><FileArchive className="text-green-400" size={13} /> Export</h3>
+                        <div className="space-y-1 text-[10px] mb-3">
+                            <div className="flex justify-between text-white/50"><span>ฉาก:</span><span className="text-white">{parsedChunks.length}</span></div>
+                            <div className="flex justify-between text-white/50"><span>เสียง:</span><span className={audioCount === parsedChunks.length && audioCount > 0 ? "text-green-400" : "text-yellow-400"}>{audioCount}/{parsedChunks.length}</span></div>
+                            <div className="flex justify-between text-white/50"><span>ภาพ:</span><span className={imageCount > 0 ? "text-green-400" : "text-yellow-400"}>{imageCount}/{parsedChunks.length}</span></div>
+                            <div className="flex justify-between text-white/50"><span>DNA Cover:</span><span className={dnaCoverFile ? "text-green-400" : "text-white/30"}>{dnaCoverFile ? "✅ พร้อม" : "—"}</span></div>
+                        </div>
+                        {done && <p className="text-[10px] text-green-400 flex items-center gap-1 mb-2"><CheckCircle size={10} /> ดาวน์โหลดเสร็จแล้ว!</p>}
+                        {error && <p className="text-[10px] text-red-400 mb-2 break-all">{error}</p>}
+                        <button onClick={handleDownload} disabled={building || parsedChunks.length === 0}
+                            className="w-full py-2.5 rounded-lg font-bold text-white text-xs bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 flex items-center justify-center gap-2 disabled:opacity-50 mb-2">
+                            {building ? <><Loader2 size={13} className="animate-spin" /> สร้าง ZIP...</> : <><FileArchive size={13} /> Download All (.zip)</>}
+                        </button>
+                        <button onClick={handleCloudRender} disabled={rendering || building || parsedChunks.length === 0 || cloudStatus.isReady}
+                            className="w-full py-2.5 rounded-lg font-bold text-white text-xs bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 flex items-center justify-center gap-2 disabled:opacity-50">
+                            {rendering ? <><Loader2 size={13} className="animate-spin" /> {cloudStatus.state || 'กำลังส่งขึ้น Cloud...'}</> : <><Upload size={13} /> 🚀 Cloud Render</>}
+                        </button>
+                        {(rendering || cloudStatus.isReady || cloudJobId) && (
+                            <div className="mt-2 bg-indigo-900/20 border border-indigo-500/30 rounded-lg p-2">
+                                <div className="flex justify-between text-[10px] text-indigo-300 mb-1">
+                                    <span>{cloudStatus.state}</span><span>{cloudStatus.progress}%</span>
+                                </div>
+                                <div className="h-1.5 w-full bg-black/40 rounded-full overflow-hidden">
+                                    <div className="h-full bg-gradient-to-r from-violet-500 to-indigo-400 transition-all" style={{ width: `${cloudStatus.progress}%` }} />
+                                </div>
+                                {cloudStatus.isReady && (
+                                    <a href={`${CLOUD_RENDER_API}/download/${cloudJobId}`} target="_blank" rel="noreferrer"
+                                        className="mt-2 w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-green-500 text-white text-[10px] font-bold rounded-lg">
+                                        <Download size={10} /> ดาวน์โหลด MP4
+                                    </a>
+                                )}
+                            </div>
                         )}
                     </div>
 
-                    {/* Timeline Editor */}
-                    <div className="glass-card p-4 rounded-xl border border-white/5 bg-black/40 flex flex-col">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-white/80 text-sm font-medium flex items-center gap-2"><Settings2 size={16} className="text-violet-400" /> Timeline Editor</span>
-                            <span className="text-xs text-white/40">Total Chunks: {parsedChunks.length}</span>
-                        </div>
+                </div>
+                {/* ═══════════════════════════════════════════════════════════════════ */}
 
-                        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
-                            {parsedChunks.map((chunk, idx) => (
+                {/* ═══ RIGHT COLUMN — Canvas ════════════════════════════════════════ */}
+                <div className="flex-1 flex flex-col gap-4 min-w-0">
+
+                    {/* ── Main Canvas ── */}
+                    <div
+                        ref={canvasRef}
+                        onMouseMove={handleMouseMove}
+                        onMouseUp={handleMouseUp}
+                        onMouseLeave={handleMouseUp}
+                        className="relative w-full rounded-xl overflow-hidden shadow-2xl border border-white/10 select-none"
+                        style={{ aspectRatio: "16/9", background: "#0a0a0f", cursor: isDragging.current ? "grabbing" : "default" }}
+                    >
+                        {/* Background image */}
+                        {canvasBg && (
+                            <img src={canvasBg} alt="canvas bg" className="absolute inset-0 w-full h-full object-cover" draggable={false} />
+                        )}
+                        {!canvasBg && (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                                <p className="text-white/20 text-sm text-center">ไม่มี DNA Cover หรือภาพ B-Roll<br /><span className="text-xs">อัปโหลด DNA Cover ในขั้น Visuals</span></p>
+                            </div>
+                        )}
+
+                        {/* Overlay */}
+                        {overlayEnabled && <div className="absolute inset-0 bg-black/30 pointer-events-none" />}
+
+                        {/* Draggable On-Screen Text Box */}
+                        {parsedChunks[selectedChunkIndex] && (
+                            <div
+                                onMouseDown={handleMouseDown}
+                                style={{
+                                    position: "absolute",
+                                    left: `${ost.x}%`,
+                                    top: `${ost.y}%`,
+                                    cursor: "grab",
+                                    userSelect: "none",
+                                }}
+                                className="group"
+                            >
                                 <div
-                                    key={idx}
-                                    onClick={() => setSelectedChunkIndex(idx)}
-                                    className={`shrink-0 w-32 h-20 rounded-lg border cursor-pointer relative overflow-hidden transition-all ${selectedChunkIndex === idx ? 'border-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.5)]' : 'border-white/10 hover:border-white/30'
-                                        }`}
+                                    style={{
+                                        fontFamily: `'${ost.font}', sans-serif`,
+                                        fontSize: `clamp(12px, ${ost.fontSize * 0.06}vw, ${ost.fontSize}px)`,
+                                        color: "#ffffff",
+                                        textShadow: "0 2px 8px rgba(0,0,0,0.9)",
+                                        whiteSpace: "nowrap",
+                                        animation: ost.glowEffect ? "breathingGlow 2s ease-in-out infinite" : "none",
+                                    }}
+                                    className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
                                 >
-                                    <div className="absolute inset-0 bg-black" style={{ backgroundImage: `url(${chunk.imageUrl || ''})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.5 }} />
-                                    <div className="absolute inset-0 p-2 flex flex-col justify-between">
+                                    {parsedChunks[selectedChunkIndex].cue || "On-Screen Text"}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Subtitle preview at bottom */}
+                        {parsedChunks[selectedChunkIndex] && (
+                            <div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none">
+                                <span style={{ fontFamily: `'${subtitleFont}', sans-serif`, fontSize: `clamp(10px, ${subtitleFontSize * 0.05}vw, ${subtitleFontSize}px)` }}
+                                    className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow backdrop-blur-sm">
+                                    ซับไตเติ้ล ตัวอย่าง / Subtitle Preview
+                                </span>
+                            </div>
+                        )}
+
+                        {/* Canvas info badge */}
+                        <div className="absolute top-3 left-3 px-2 py-1 bg-black/60 rounded-full text-[9px] text-white/60 backdrop-blur-md pointer-events-none">
+                            Preview Editor · ฉาก {selectedChunkIndex + 1}/{parsedChunks.length || "-"}
+                        </div>
+                        {parsedChunks[selectedChunkIndex]?.subtitles && parsedChunks[selectedChunkIndex].subtitles!.length > 0 && (
+                            <div className="absolute top-3 right-3 px-2 py-1 bg-orange-500/30 border border-orange-500/50 rounded-full text-[9px] text-orange-300 backdrop-blur-md pointer-events-none flex items-center gap-1">
+                                <CheckCircle size={9} /> Whisper timestamps
+                            </div>
+                        )}
+                    </div>
+
+                    {/* ── Timeline ── */}
+                    <div className="glass-card p-4 rounded-xl border border-white/5 bg-black/40">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="text-xs text-white/70 font-medium flex items-center gap-2"><Settings2 size={13} className="text-violet-400" /> Timeline</span>
+                            <span className="text-[10px] text-white/30">{parsedChunks.length} ฉาก</span>
+                        </div>
+                        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-white/10">
+                            {parsedChunks.map((chunk, idx) => (
+                                <div key={idx} onClick={() => setSelectedChunkIndex(idx)}
+                                    className={`shrink-0 w-28 h-16 rounded-lg border cursor-pointer relative overflow-hidden transition-all ${selectedChunkIndex === idx ? 'border-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/10 hover:border-white/25'}`}>
+                                    <div className="absolute inset-0" style={{ backgroundImage: `url(${chunk.imageUrl || dnaCoverUrl || ''})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.5 }} />
+                                    <div className="absolute inset-0 p-1.5 flex flex-col justify-between">
                                         <div className="flex justify-between items-start">
-                                            <span className="text-[10px] font-bold text-white bg-black/50 px-1.5 rounded">#{idx + 1}</span>
-                                            {chunk.subtitles && chunk.subtitles.length > 0 && <span className="text-[10px] text-green-300 bg-green-900/50 px-1 rounded flex items-center gap-1"><CheckCircle size={8} /> Subs</span>}
+                                            <span className="text-[9px] font-bold text-white bg-black/60 px-1 rounded">#{idx + 1}</span>
+                                            {chunk.subtitles && chunk.subtitles.length > 0 && (
+                                                <span className="text-[8px] text-orange-300 bg-orange-900/60 px-1 rounded">W</span>
+                                            )}
                                         </div>
-                                        <p className="text-[8px] text-white/80 line-clamp-2 leading-tight drop-shadow-md">
-                                            {chunk.cue || chunk.text}
-                                        </p>
+                                        <p className="text-[8px] text-white/80 line-clamp-2 leading-tight drop-shadow">{chunk.cue || chunk.text}</p>
                                     </div>
                                 </div>
                             ))}
                             {parsedChunks.length === 0 && (
-                                <div className="w-full h-20 flex items-center justify-center border border-dashed border-white/10 rounded-lg text-white/30 text-xs">
+                                <div className="w-full h-16 flex items-center justify-center border border-dashed border-white/10 rounded-lg text-white/30 text-[10px]">
                                     ยังไม่มีข้อมูลฉาก (รอการสกัด Script)
                                 </div>
                             )}
                         </div>
 
-                        {/* Whisper Subtitles Track */}
+                        {/* Whisper track */}
                         {parsedChunks[selectedChunkIndex]?.subtitles && parsedChunks[selectedChunkIndex].subtitles!.length > 0 && (
-                            <div className="mt-4 pt-3 border-t border-white/5">
-                                <span className="text-xs text-orange-400 mb-2 block font-medium">Whisper Timestamps (Chunk #{selectedChunkIndex + 1})</span>
-                                <div className="flex gap-1 overflow-x-auto pb-2 scrollbar-none">
+                            <div className="mt-3 pt-3 border-t border-white/5">
+                                <span className="text-[10px] text-orange-400 mb-2 block font-medium">Whisper Timestamps (ฉาก {selectedChunkIndex + 1})</span>
+                                <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-none">
                                     {parsedChunks[selectedChunkIndex].subtitles!.map((sub, sIdx) => (
-                                        <div key={sIdx} className="shrink-0 bg-white/5 border border-white/10 rounded px-2 py-1 flex flex-col">
-                                            <span className="text-[10px] text-white/80 whitespace-nowrap">{sub.text}</span>
-                                            <span className="text-[8px] text-orange-500/80">{sub.start}s - {sub.end}s</span>
+                                        <div key={sIdx} className="shrink-0 bg-white/5 border border-white/10 rounded px-2 py-1">
+                                            <p className="text-[9px] text-white/80 whitespace-nowrap">{sub.text}</p>
+                                            <p className="text-[8px] text-orange-500/80">{sub.start}s~{sub.end}s</p>
                                         </div>
                                     ))}
                                 </div>
@@ -486,283 +691,46 @@ export default function ExportPage() {
                         )}
                     </div>
 
-                    {/* Packaging Generator */}
+                    {/* ── Packaging Generator (collapsible) ── */}
                     {pkgPrompt && (
                         <div className="bg-violet-900/10 border border-violet-500/20 rounded-xl p-4">
-                            <div className="flex items-start justify-between gap-4">
-                                <div>
-                                    <h3 className="text-sm font-semibold text-violet-300 flex items-center gap-2 mb-1">
-                                        <Package size={16} /> สร้าง Metadata & ปกคลิป
-                                    </h3>
-                                    <p className="text-xs text-slate-400">
-                                        ใช้คำสั่ง Packaging ของบทบาท <strong className="text-violet-400">{activeStudioPersona}</strong> เพื่อคิดชื่อคลิป, Description, และไอเดียปก YouTube
-                                    </p>
-                                </div>
-                                <button
-                                    onClick={handleGeneratePackaging}
-                                    disabled={generatingPkg || !scriptText}
-                                    className="shrink-0 px-4 py-2 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg hover:bg-violet-600/30 transition-colors text-sm font-medium disabled:opacity-50 flex items-center gap-2"
-                                >
-                                    {generatingPkg ? <><Loader2 size={14} className="animate-spin" /> กำลังคิด...</> : "สร้าง Packaging"}
+                            <div className="flex items-center justify-between gap-4">
+                                <h3 className="text-xs font-semibold text-violet-300 flex items-center gap-2">
+                                    📦 สร้าง Metadata & ปกคลิป
+                                    <span className="text-[9px] text-violet-400/60">({activeStudioPersona})</span>
+                                </h3>
+                                <button onClick={handleGeneratePackaging} disabled={generatingPkg || !scriptText}
+                                    className="px-4 py-1.5 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg hover:bg-violet-600/30 text-xs font-medium disabled:opacity-50 flex items-center gap-1.5">
+                                    {generatingPkg ? <><Loader2 size={12} className="animate-spin" /> กำลังคิด...</> : "สร้าง Packaging"}
                                 </button>
                             </div>
-
                             {packagingText && (
-                                <div className="mt-4 pt-4 border-t border-violet-500/10">
-                                    <h4 className="text-xs font-semibold text-violet-400 mb-2">Preview (ข้อมูลจะถูกเซฟอยู่ใน packaging.txt)</h4>
-                                    <div className="bg-black/30 rounded-lg p-3 max-h-40 overflow-y-auto">
+                                <div className="mt-3 pt-3 border-t border-violet-500/10">
+                                    <div className="bg-black/30 rounded-lg p-3 max-h-32 overflow-y-auto">
                                         <pre className="text-[10px] text-slate-300 whitespace-pre-wrap font-mono">{packagingText}</pre>
                                     </div>
                                 </div>
                             )}
                         </div>
                     )}
+
                 </div>
+                {/* ═══════════════════════════════════════════════════════════════════ */}
 
-                {/* Right Column: Settings, Assets, Export */}
-                <div className="space-y-6">
-                    {/* Typography Controls */}
-                    <div className="glass-card p-5 rounded-xl border border-white/5 bg-gradient-to-br from-black/40 to-slate-900/40">
-                        <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2"><Settings2 className="text-violet-400" size={16} /> Typography Controls</h3>
-
-                        <div className="space-y-3">
-                            {/* Font Size */}
-                            <div>
-                                <div className="flex justify-between text-xs text-white/60 mb-1">
-                                    <span>Font Size</span><span className="text-white font-mono">{typoFontSize}px</span>
-                                </div>
-                                <input type="range" min={16} max={120} value={typoFontSize}
-                                    onChange={(e) => setTypoFontSize(Number(e.target.value))}
-                                    className="w-full accent-violet-500 h-1.5 rounded cursor-pointer"
-                                />
-                            </div>
-
-                            {/* Position Y */}
-                            <div>
-                                <div className="flex justify-between text-xs text-white/60 mb-1">
-                                    <span>Position Y (from bottom)</span><span className="text-white font-mono">{typoPosY}%</span>
-                                </div>
-                                <input type="range" min={2} max={80} value={typoPosY}
-                                    onChange={(e) => setTypoPosY(Number(e.target.value))}
-                                    className="w-full accent-violet-500 h-1.5 rounded cursor-pointer"
-                                />
-                            </div>
-
-                            {/* Text Color */}
-                            <div className="flex items-center gap-3">
-                                <label className="text-xs text-white/60 flex-1">Text Color</label>
-                                <input type="color" value={typoColor} onChange={(e) => setTypoColor(e.target.value)}
-                                    className="w-8 h-8 rounded cursor-pointer border border-white/10 bg-transparent p-0.5"
-                                />
-                                <span className="text-xs text-white/40 font-mono">{typoColor}</span>
-                            </div>
-
-                            {/* Toggles Row */}
-                            <div className="flex gap-2">
-                                <button onClick={() => setTypoShadow(!typoShadow)}
-                                    className={`flex-1 py-2 text-[11px] rounded-lg border transition-colors ${typoShadow ? 'bg-violet-500/20 border-violet-500/50 text-violet-300' : 'bg-white/5 border-white/10 text-white/50'
-                                        }`}>
-                                    Drop Shadow {typoShadow ? '✓' : ''}
-                                </button>
-                                <button onClick={() => setTypoBg(!typoBg)}
-                                    className={`flex-1 py-2 text-[11px] rounded-lg border transition-colors ${typoBg ? 'bg-violet-500/20 border-violet-500/50 text-violet-300' : 'bg-white/5 border-white/10 text-white/50'
-                                        }`}>
-                                    Text BG {typoBg ? '✓' : ''}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Groq / Whisper Settings */}
-                    <div className="glass-card p-5 rounded-xl border border-white/5 bg-gradient-to-br from-black/40 to-slate-900/40">
-                        <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2"><Wand2 className="text-orange-400" size={16} /> Subtitle Engine</h3>
-                        <input
-                            type="password"
-                            placeholder="Groq API Key (gsk_...)"
-                            value={groqApiKey}
-                            onChange={(e) => setSettings({ groqApiKey: e.target.value })}
-                            className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500/50 transition-colors"
-                        />
-                        <button
-                            onClick={handleGenerateSubtitles}
-                            disabled={generatingSubs || audioCount === 0}
-                            className={`w-full mt-3 py-2.5 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2 ${generatingSubs
-                                ? 'bg-orange-500/20 text-orange-400 cursor-not-allowed border border-orange-500/30'
-                                : audioCount === 0
-                                    ? 'bg-white/5 text-white/30 cursor-not-allowed border border-white/10'
-                                    : 'bg-orange-500 hover:bg-orange-600 text-white shadow-[0_0_15px_rgba(249,115,22,0.3)]'
-                                }`}
-                        >
-                            {generatingSubs ? (
-                                <>
-                                    <Loader2 className="animate-spin" size={16} />
-                                    กำลังดึงเวลา... {subsProgress > 0 ? `${subsProgress}%` : ''}
-                                </>
-                            ) : (
-                                <>
-                                    <Wand2 size={16} /> สร้างซับไตเติ้ล (Whisper)
-                                </>
-                            )}
-                        </button>
-                        {subsProgress === 100 && (
-                            <div className="mt-2 text-xs text-green-400 flex items-center gap-1 justify-center">
-                                <CheckCircle size={12} /> ดึงเวลาเสร็จสมบูรณ์
-                            </div>
-                        )}
-                        <p className="text-[10px] text-white/40 mt-3 leading-relaxed text-center">ใช้สำหรับรัน Whisper ดึงเวลา (Timestamp) ของเสียงพากย์ เพื่อให้ซับไตเติ้ลตรงกับภาพพอดีเป๊ะ</p>
-                    </div>
-
-                    {/* Media Assets */}
-                    <div className="glass-card p-5 rounded-xl border border-white/5 bg-gradient-to-br from-black/40 to-slate-900/40">
-                        <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2"><Music className="text-blue-400" size={16} /> Media Assets</h3>
-
-                        <label className="w-full py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs text-white/80 transition-colors flex justify-center items-center gap-2 mb-3 cursor-pointer">
-                            <Music size={14} /> {bgmFile ? bgmFile.name : 'เลือกเพลง BGM'}
-                            <input
-                                type="file"
-                                accept="audio/mpeg, audio/mp3, audio/wav"
-                                className="hidden"
-                                onChange={(e) => {
-                                    if (e.target.files && e.target.files.length > 0) {
-                                        const file = e.target.files[0];
-                                        setBgm(file, URL.createObjectURL(file));
-                                    }
-                                }}
-                            />
-                        </label>
-
-                        <button
-                            onClick={() => setOverlayEnabled(!overlayEnabled)}
-                            className="w-full flex items-center justify-between bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 hover:bg-white/10 transition-colors"
-                        >
-                            <span className="text-xs text-white/80 flex items-center gap-2">Video Overlay (Smoke)</span>
-                            <div className={`w-8 h-4 rounded-full flex items-center px-1 transition-colors ${overlayEnabled ? 'bg-green-500' : 'bg-white/20'}`}>
-                                <div className={`w-2.5 h-2.5 bg-white shadow-sm rounded-full transition-transform duration-200 ${overlayEnabled ? 'translate-x-3.5' : ''}`}></div>
-                            </div>
-                        </button>
-                    </div>
-
-                    {/* Summary & Export Card */}
-                    <div className="glass-card p-5 rounded-xl border border-white/5 bg-gradient-to-br from-indigo-900/10 to-purple-900/10">
-                        <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2"><Download className="text-green-400" size={16} /> Export Assets</h3>
-
-                        <div className="bg-black/20 rounded-xl p-4 mb-6 space-y-2">
-                            <h3 className="text-sm font-semibold text-green-300 mb-3">📋 สรุปไฟล์ที่จะดาวน์โหลด</h3>
-                            <div className="grid grid-cols-2 gap-3 text-sm">
-                                <div className="flex items-center gap-2">
-                                    <span className={parsedChunks.length > 0 ? "text-green-400" : "text-slate-500"}>
-                                        {parsedChunks.length > 0 ? "✅" : "❌"}
-                                    </span>
-                                    <span className="text-slate-300">ฉากทั้งหมด: <strong>{parsedChunks.length} ฉาก</strong></span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <span className={audioCount === parsedChunks.length && audioCount > 0 ? "text-green-400" : "text-yellow-400"}>
-                                        {audioCount === parsedChunks.length && audioCount > 0 ? "✅" : "⚠️"}
-                                    </span>
-                                    <span className="text-slate-300">ไฟล์เสียง: <strong>{audioCount}/{parsedChunks.length}</strong></span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <span className={imageCount > 0 ? "text-green-400" : "text-yellow-400"}>
-                                        {imageCount > 0 ? "✅" : "⚠️"}
-                                    </span>
-                                    <span className="text-slate-300">ไฟล์ภาพ: <strong>{imageCount}/{parsedChunks.length}</strong></span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <span className={dnaCoverFile ? "text-green-400" : "text-slate-500"}>
-                                        {dnaCoverFile ? "✅" : "—"}
-                                    </span>
-                                    <span className="text-slate-300">DNA Cover: <strong>{dnaCoverFile ? "พร้อม" : "ไม่มี"}</strong></span>
-                                </div>
-                                <div className="flex items-center gap-2 col-span-2 mt-1 pt-3 border-t border-white/10">
-                                    <span className={packagingText ? "text-violet-400" : "text-slate-500"}>
-                                        {packagingText ? "✅" : "—"}
-                                    </span>
-                                    <span className="text-slate-300">Packaging Metadata: <strong>{packagingText ? "พร้อมรวมในโฟลเดอร์" : "ไม่ได้สร้าง"}</strong></span>
-                                </div>
-                            </div>
-                        </div>
-
-                        {done && (
-                            <div className="flex items-center gap-2 text-green-400 text-sm mb-4">
-                                <CheckCircle size={16} /> ดาวน์โหลดเสร็จแล้ว! นำ ZIP ไปใช้กับ Video Automation Studio ได้เลย
-                            </div>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-3 mb-4">
-                            <button
-                                onClick={handleExportDNA}
-                                disabled={parsedChunks.length === 0}
-                                className="w-full py-3 rounded-xl font-bold text-white text-sm bg-slate-800 hover:bg-slate-700 transition-all border border-white/10 flex items-center justify-center gap-2"
-                            >
-                                <Download size={16} /> Export DNA
-                            </button>
-                            <label className="w-full py-3 rounded-xl font-bold text-white text-sm bg-slate-800 hover:bg-slate-700 transition-all border border-white/10 flex items-center justify-center gap-2 cursor-pointer">
-                                <Upload size={16} /> Import DNA
-                                <input type="file" accept=".json" onChange={handleImportDNA} className="hidden" />
-                            </label>
-                        </div>
-
-                        <button
-                            onClick={handleDownload}
-                            disabled={building || rendering || parsedChunks.length === 0}
-                            className="w-full py-4 rounded-xl font-bold text-white text-lg bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 transition-all disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg shadow-green-900/30"
-                        >
-                            {building
-                                ? <><Loader2 size={20} className="animate-spin" /> กำลังสร้าง ZIP...</>
-                                : <><FileArchive size={20} /> Download All Assets (.zip)</>}
-                        </button>
-
-                        <div className="flex items-center gap-4 my-4">
-                            <hr className="flex-1 border-white/10" />
-                            <span className="text-xs text-white/40">หรือ</span>
-                            <hr className="flex-1 border-white/10" />
-                        </div>
-
-                        <div className="flex flex-col gap-3">
-                            <button
-                                onClick={handleCloudRender}
-                                disabled={rendering || building || parsedChunks.length === 0 || cloudStatus.isReady}
-                                className="w-full py-4 rounded-xl font-bold text-white text-lg bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 transition-all disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg shadow-violet-900/30"
-                            >
-                                {rendering
-                                    ? <><Loader2 size={20} className="animate-spin" /> {cloudStatus.state || 'กำลังส่งขึ้น Cloud...'}</>
-                                    : <><Upload size={20} /> 🚀 Cloud Render (เรนเดอร์วิดีโอ MP4)</>}
-                            </button>
-
-                            {(rendering || cloudStatus.isReady || cloudJobId) && (
-                                <div className="bg-indigo-900/20 border border-indigo-500/30 rounded-xl p-4 text-center">
-                                    <div className="flex justify-between text-xs text-indigo-300 mb-2">
-                                        <span>{cloudStatus.state === 'active' ? 'กำลังเรนเดอร์...' : cloudStatus.state === 'waiting' ? 'รอในคิว' : cloudStatus.state}</span>
-                                        <span>{cloudStatus.progress}%</span>
-                                    </div>
-                                    <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden mb-4">
-                                        <div
-                                            className="h-full bg-gradient-to-r from-violet-500 to-indigo-400 transition-all duration-300"
-                                            style={{ width: `${cloudStatus.progress}%` }}
-                                        />
-                                    </div>
-
-                                    {cloudStatus.isReady && (
-                                        <a
-                                            href={`${CLOUD_RENDER_API}/download/${cloudJobId}`}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-green-500 hover:bg-green-400 text-white font-bold rounded-lg transition-colors w-full"
-                                        >
-                                            <Download size={18} /> ดาวน์โหลดวิดีโอ MP4
-                                        </a>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        {error && <p className="text-red-400 text-sm mt-4">{error}</p>}
-                    </div>
-                </div>
             </div>
 
-            <button onClick={() => { setStep(4); router.push("/studio/visuals"); }} className="w-full mt-6 py-2.5 rounded-xl text-sm font-medium text-slate-400 border border-white/10 hover:bg-white/5 transition-all flex items-center justify-center gap-2">
-                <ArrowLeft size={14} /> กลับ: สร้างภาพ
+            {/* Back button */}
+            <button onClick={() => { setStep(4); router.push("/studio/visuals"); }}
+                className="w-full mt-4 py-2 rounded-xl text-xs font-medium text-slate-400 border border-white/10 hover:bg-white/5 transition-all flex items-center justify-center gap-2">
+                <ArrowLeft size={12} /> กลับ: สร้างภาพ
             </button>
+
+            <style jsx>{`
+                @keyframes breathingGlow {
+                    0%, 100% { text-shadow: 0 0 8px rgba(255,255,255,0.5), 0 2px 8px rgba(0,0,0,0.9); }
+                    50% { text-shadow: 0 0 20px rgba(255,200,50,0.8), 0 2px 8px rgba(0,0,0,0.9); }
+                }
+            `}</style>
         </div>
     );
 }
