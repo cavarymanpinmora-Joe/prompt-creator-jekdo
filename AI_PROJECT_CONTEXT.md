@@ -23,12 +23,12 @@
     - [ ] เตรียม Server: Ubuntu 24.04 (IP: 34.87.54.169)
     - [ ] ติดตั้ง Node.js 22 + FFmpeg
     - [ ] ตั้งค่า Redis (BullMQ Queue) สำหรับจัดการงาน Render
-- [ ] **Rendering Backend Development**
-    - [ ] Port logic จาก `engine.js` (Desktop) มาเป็น Node.js Backend
-    - [ ] ระบบประมวลผลวิดีโอจากไฟล์ ZIP (Assets)
-- [ ] **Web Integration**
-    - [ ] ปรับหน้า Export ให้ส่ง ZIP ไปยัง Server แทนการดาวน์โหลด
-    - [ ] ระบบเช็ค Status และรับ Link Download วิดีโอ (MP4)
+- [x] **Rendering Backend Development**
+    - [x] Port logic จาก `engine.js` (Desktop) มาเป็น Node.js Backend
+    - [x] ระบบประมวลผลวิดีโอจากไฟล์ ZIP (Assets)
+- [x] **Web Integration**
+    - [x] ปรับหน้า Export ให้ส่ง ZIP ไปยัง Server แทนการดาวน์โหลด
+    - [x] ระบบเช็ค Status และรับ Link Download วิดีโอ (MP4)
 
 ---
 
