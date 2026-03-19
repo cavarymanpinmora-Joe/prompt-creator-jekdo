@@ -37,7 +37,7 @@ export default function ExportPage() {
     const {
         parsedChunks, dnaCoverFile, dnaCoverUrl, scriptText, setStep,
         packagingText, setPackagingText, activeChunks, activeCues,
-        bgmFile, setBgm, overlayEnabled, setOverlayEnabled,
+        bgmFile, setBgm, overlayEnabled, setOverlayEnabled, overlayFile, overlayUrl, overlayOpacity, setOverlay, setOverlayOpacity,
         setParsedChunks, setScriptText, updateChunk,
         subtitleFont, subtitleFontSize, setSubtitleFont, setSubtitleFontSize,
         coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
@@ -187,6 +187,20 @@ export default function ExportPage() {
             if (pi.introDuration !== undefined) setIntroDuration(pi.introDuration);
             if (pi.outroDuration !== undefined) setOutroDuration(pi.outroDuration);
             if (pi.bgmVolume !== undefined) setBgmVolume(pi.bgmVolume);
+            if (pi.overlayEnabled !== undefined) setOverlayEnabled(pi.overlayEnabled);
+            if (pi.overlayOpacity !== undefined) setOverlayOpacity(pi.overlayOpacity);
+
+            // Restore Overlay Video
+            if (pi.overlayVideo) {
+                const ovF = zip.file(pi.overlayVideo);
+                if (ovF) {
+                    const ovBlob = new Blob([await ovF.async("arraybuffer")], { type: "video/mp4" });
+                    const fileObj = new File([ovBlob], pi.overlayVideo, { type: "video/mp4" });
+                    useStudioStore.getState().setOverlay(fileObj, URL.createObjectURL(ovBlob));
+                }
+            } else {
+                useStudioStore.getState().setOverlay(null, null);
+            }
 
             // Restore DNA Cover
             if (pi.dnaCover) {
@@ -350,6 +364,7 @@ export default function ExportPage() {
                 projectInfo: {
                     title: scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
+                    overlayEnabled, overlayOpacity
                 },
                 scenes,
             };
@@ -358,6 +373,10 @@ export default function ExportPage() {
                 const fname = `cover_dna.${ext}`;
                 zip.file(fname, await dataUrlToBlob(dnaCoverUrl));
                 (scriptJson.projectInfo as Record<string, unknown>).dnaCover = fname;
+            }
+            if (overlayEnabled && overlayFile) {
+                zip.file("overlay.mp4", overlayFile);
+                (scriptJson.projectInfo as Record<string, unknown>).overlayVideo = "overlay.mp4";
             }
             zip.file("script.json", JSON.stringify(scriptJson, null, 2));
             if (scriptText) zip.file("script.txt", scriptText);
@@ -421,6 +440,7 @@ export default function ExportPage() {
                 projectInfo: {
                     title: scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
+                    overlayEnabled, overlayOpacity
                 },
                 scenes,
             };
@@ -429,6 +449,10 @@ export default function ExportPage() {
                 const fname = `cover_dna.${ext}`;
                 zip.file(fname, await dataUrlToBlob(dnaCoverUrl));
                 (scriptJson.projectInfo as Record<string, unknown>).dnaCover = fname;
+            }
+            if (overlayEnabled && overlayFile) {
+                zip.file("overlay.mp4", overlayFile);
+                (scriptJson.projectInfo as Record<string, unknown>).overlayVideo = "overlay.mp4";
             }
             zip.file("script.json", JSON.stringify(scriptJson, null, 2));
             if (scriptText) zip.file("script.txt", scriptText);
@@ -599,14 +623,26 @@ export default function ExportPage() {
                             <Music size={12} /> {bgmFile ? bgmFile.name : "เลือกเพลง BGM"}
                             <input type="file" accept="audio/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setBgm(f, URL.createObjectURL(f)); } }} />
                         </label>
-                        <button onClick={() => setOverlayEnabled(!overlayEnabled)}
-                            className="w-full flex items-center justify-between bg-white/5 border border-white/10 rounded-lg px-3 py-2 hover:bg-white/10 transition-colors mb-2">
+                        <div className="flex items-center justify-between mt-3 mb-2 px-1">
                             <span className="text-[11px] text-white/70 flex items-center gap-2"><Video size={12} /> Video Overlay (Smoke)</span>
-                            <div className={`w-7 h-3.5 rounded-full flex items-center px-0.5 transition-colors ${overlayEnabled ? 'bg-green-500' : 'bg-white/20'}`}>
-                                <div className={`w-2.5 h-2.5 bg-white rounded-full transition-transform duration-200 ${overlayEnabled ? 'translate-x-3.5' : ''}`} />
+                            <div className={`w-7 h-3.5 rounded-full flex items-center px-0.5 cursor-pointer transition-colors ${overlayEnabled ? 'bg-green-500' : 'bg-white/20'}`} onClick={() => setOverlayEnabled(!overlayEnabled)}>
+                                <div className={`w-2.5 h-2.5 bg-white rounded-full transition-transform duration-200 ${overlayEnabled ? 'translate-x-3.5' : 'translate-x-0'}`} />
                             </div>
-                        </button>
-                        <div className="flex items-center justify-between text-[10px] text-white/50 px-1">
+                        </div>
+                        {overlayEnabled && (
+                            <div className="bg-black/20 rounded-lg p-2 mb-3 border border-white/5 space-y-2">
+                                <label className="w-full py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[10px] text-white/70 flex justify-center items-center gap-1.5 cursor-pointer transition-colors">
+                                    <Upload size={10} /> {overlayFile ? overlayFile.name : "Upload Overlay Video"}
+                                    <input type="file" accept="video/mp4" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setOverlay(f, URL.createObjectURL(f)); } }} />
+                                </label>
+                                <div className="flex items-center gap-2 px-1">
+                                    <span className="text-[10px] text-white/50 w-12 text-right">Opacity:</span>
+                                    <input type="range" min={0} max={100} value={overlayOpacity} onChange={(e) => setOverlayOpacity(Number(e.target.value))} className="flex-1 accent-blue-500 h-1 cursor-pointer" />
+                                    <span className="text-[10px] text-white/70 w-8">{overlayOpacity}%</span>
+                                </div>
+                            </div>
+                        )}
+                        <div className="flex items-center justify-between text-[10px] text-white/50 px-1 mt-3">
                             <span>BGM Volume</span><span className="text-white font-mono">{bgmVolume}%</span>
                         </div>
                         <input type="range" min={0} max={100} value={bgmVolume} onChange={(e) => setBgmVolume(Number(e.target.value))}
@@ -703,7 +739,10 @@ export default function ExportPage() {
                         )}
 
                         {/* Overlay */}
-                        {overlayEnabled && <div className="absolute inset-0 bg-black/30 pointer-events-none" />}
+                        {overlayEnabled && overlayUrl && (
+                            <video src={overlayUrl} autoPlay loop muted style={{ opacity: overlayOpacity / 100, mixBlendMode: 'screen' }} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+                        )}
+                        {overlayEnabled && !overlayUrl && <div className="absolute inset-0 bg-black/30 pointer-events-none" style={{ opacity: overlayOpacity / 100 }} />}
 
                         {/* Draggable On-Screen Text Box */}
                         {parsedChunks[selectedChunkIndex] && (
@@ -721,7 +760,7 @@ export default function ExportPage() {
                                 <div
                                     style={{
                                         fontFamily: `'${ost.font}', sans-serif`,
-                                        fontSize: `clamp(12px, ${ost.fontSize * 0.06}vw, ${ost.fontSize}px)`,
+                                        fontSize: `${ost.fontSize}px`,
                                         color: "#ffffff",
                                         textShadow: "0 2px 8px rgba(0,0,0,0.9)",
                                         whiteSpace: "nowrap",
@@ -737,7 +776,7 @@ export default function ExportPage() {
                         {/* Subtitle preview at bottom */}
                         {parsedChunks[selectedChunkIndex] && (
                             <div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none">
-                                <span style={{ fontFamily: `'${subtitleFont}', sans-serif`, fontSize: `clamp(10px, ${subtitleFontSize * 0.05}vw, ${subtitleFontSize}px)` }}
+                                <span style={{ fontFamily: `'${subtitleFont}', sans-serif`, fontSize: `${subtitleFontSize}px` }}
                                     className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow backdrop-blur-sm">
                                     ซับไตเติ้ล ตัวอย่าง / Subtitle Preview
                                 </span>

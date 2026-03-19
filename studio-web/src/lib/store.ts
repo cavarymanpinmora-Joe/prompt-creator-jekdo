@@ -541,6 +541,11 @@ interface StudioState {
     setBgm: (file: File | null, url: string | null) => void;
     overlayEnabled: boolean;
     setOverlayEnabled: (v: boolean) => void;
+    overlayFile: File | null;
+    overlayUrl: string | null;
+    overlayOpacity: number;
+    setOverlay: (file: File | null, url: string | null) => void;
+    setOverlayOpacity: (v: number) => void;
 
     // Global Typography
     subtitleFont: string;
@@ -626,6 +631,11 @@ export const useStudioStore = create<StudioState>((set) => ({
     setBgm: (file, url) => set({ bgmFile: file, bgmUrl: url }),
     overlayEnabled: false,
     setOverlayEnabled: (v) => set({ overlayEnabled: v }),
+    overlayFile: null,
+    overlayUrl: null,
+    overlayOpacity: 30,
+    setOverlay: (file, url) => set({ overlayFile: file, overlayUrl: url }),
+    setOverlayOpacity: (v) => set({ overlayOpacity: v }),
 
     subtitleFont: 'Kanit',
     subtitleFontSize: 36,
