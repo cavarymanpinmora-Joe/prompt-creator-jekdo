@@ -488,7 +488,11 @@ export default function ExportPage() {
 
     // ── Render ───────────────────────────────────────────────────────────────
 
-    const canvasBg = parsedChunks[selectedChunkIndex]?.imageUrl || dnaCoverUrl || null;
+    const activeChunk = parsedChunks[selectedChunkIndex];
+    // If a B-Roll is selected, show it. Otherwise, prefer Global DNA Cover, then fallback to Scene Image.
+    const canvasBg = (selectedBrollIndex !== null && activeChunk?.visualCues?.[selectedBrollIndex]?.imageUrl)
+        ? activeChunk.visualCues[selectedBrollIndex].imageUrl
+        : (dnaCoverUrl || activeChunk?.imageUrl || null);
 
     return (
         <div className="step-panel pt-2 pb-6">
@@ -802,7 +806,7 @@ export default function ExportPage() {
                                 {/* DNA Cover Thumbnail */}
                                 <div onClick={() => setSelectedBrollIndex(null)}
                                     className={`h-11 aspect-video rounded-md shrink-0 relative cursor-pointer border transition-colors ${selectedBrollIndex === null ? 'border-violet-400 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/20 hover:border-white/50'}`}>
-                                    <img src={(parsedChunks[selectedChunkIndex].imageUrl || dnaCoverUrl || '') as string} className="w-full h-full object-cover rounded-md opacity-80" />
+                                    <img src={(dnaCoverUrl || parsedChunks[selectedChunkIndex]?.imageUrl || '') as string} className="w-full h-full object-cover rounded-md opacity-80" />
                                     <div className="absolute inset-0 flex items-end justify-center pointer-events-none pb-0.5">
                                         <span className="text-[7px] font-bold text-white bg-black/60 px-1 rounded text-center leading-tight">DNA Cover</span>
                                     </div>
@@ -835,7 +839,7 @@ export default function ExportPage() {
                             {parsedChunks.map((chunk, idx) => (
                                 <div key={idx} onClick={() => { setSelectedChunkIndex(idx); setSelectedBrollIndex(null); }}
                                     className={`shrink-0 w-28 h-16 rounded-lg border cursor-pointer relative overflow-hidden transition-all ${selectedChunkIndex === idx ? 'border-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/10 hover:border-white/25'}`}>
-                                    <div className="absolute inset-0" style={{ backgroundImage: `url(${chunk.imageUrl || dnaCoverUrl || ''})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.5 }} />
+                                    <div className="absolute inset-0" style={{ backgroundImage: `url(${dnaCoverUrl || chunk.imageUrl || ''})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.5 }} />
                                     <div className="absolute inset-0 p-1.5 flex flex-col justify-between">
                                         <div className="flex justify-between items-start">
                                             <span className="text-[9px] font-bold text-white bg-black/60 px-1 rounded">#{idx + 1}</span>
