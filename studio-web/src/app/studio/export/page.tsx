@@ -57,6 +57,7 @@ export default function ExportPage() {
     const [cloudJobId, setCloudJobId] = useState("");
     const [cloudStatus, setCloudStatus] = useState({ state: "", progress: 0, isReady: false });
     const [selectedChunkIndex, setSelectedChunkIndex] = useState<number>(0);
+    const [selectedBrollIndex, setSelectedBrollIndex] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
     const CLOUD_RENDER_API = "http://34.87.54.169:3001";
@@ -525,18 +526,7 @@ export default function ExportPage() {
                 </div>
             </div>
 
-            {/* ── Subtitle Font Global Bar ───────────────────────────── */}
-            <div className="flex items-center gap-4 mb-4 px-4 py-2.5 bg-white/5 border border-white/10 rounded-xl">
-                <span className="text-xs text-white/60 shrink-0 flex items-center gap-2"><Settings2 size={14} className="text-violet-400" /> Subtitle Font:</span>
-                <select value={subtitleFont} onChange={(e) => setSubtitleFont(e.target.value)}
-                    className="bg-black/40 border border-white/10 text-white text-xs rounded-lg px-2 py-1.5 min-w-[120px] focus:outline-none focus:border-violet-500/60">
-                    {FONT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
-                </select>
-                <span className="text-xs text-white/50 shrink-0">✏️ Size:</span>
-                <input type="range" min={16} max={80} value={subtitleFontSize} onChange={(e) => setSubtitleFontSize(Number(e.target.value))}
-                    className="flex-1 accent-violet-500 h-1.5 cursor-pointer max-w-[180px]" />
-                <span className="text-xs text-white font-mono w-10">{subtitleFontSize}px</span>
-            </div>
+
 
             {/* ── MAIN 2-COLUMN LAYOUT ──────────────────────────────── */}
             <div className="flex gap-5 min-h-[calc(100vh-280px)]">
@@ -562,11 +552,13 @@ export default function ExportPage() {
                     {parsedChunks[selectedChunkIndex] && (
                         <div className="glass-card p-4 rounded-xl border border-violet-500/20 bg-gradient-to-b from-violet-900/10 to-black/30">
                             <h3 className="text-xs font-semibold text-violet-300 mb-2 flex items-center gap-1.5">🚀 On-Screen Title (ฉาก {selectedChunkIndex + 1})</h3>
-                            <input
+                            <textarea
                                 value={parsedChunks[selectedChunkIndex].cue}
                                 onChange={(e) => updateChunk(selectedChunkIndex, { cue: e.target.value })}
-                                className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500/60 mb-3"
-                                placeholder="On-screen title text..."
+                                rows={2}
+                                className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500/60 mb-3 resize-none scrollbar-thin scrollbar-thumb-white/10"
+                                placeholder="กด Shift + Enter เพื่อขึ้นบรรทัดใหม่"
+                                onKeyDown={(e) => { e.stopPropagation(); }}
                             />
 
                             {/* Font per scene */}
@@ -606,6 +598,18 @@ export default function ExportPage() {
                     {/* Subtitle Engine */}
                     <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-orange-900/5 to-black/30">
                         <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><Wand2 className="text-orange-400" size={13} /> Subtitle Engine (Whisper)</h3>
+                        <div className="flex items-center gap-2 mb-3">
+                            <select value={subtitleFont} onChange={(e) => setSubtitleFont(e.target.value)}
+                                className="flex-1 bg-black/40 border border-white/10 text-white text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-orange-500/60">
+                                {FONT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
+                            </select>
+                        </div>
+                        <div className="flex items-center gap-2 mb-3 px-1">
+                            <span className="text-[10px] text-white/50 shrink-0">Size:</span>
+                            <input type="range" min={16} max={80} value={subtitleFontSize} onChange={(e) => setSubtitleFontSize(Number(e.target.value))}
+                                className="flex-1 accent-orange-500 h-1.5 cursor-pointer" />
+                            <span className="text-[10px] text-white font-mono w-8 text-right">{subtitleFontSize}px</span>
+                        </div>
                         <input type="password" placeholder="Groq API Key (gsk_...)"
                             value={groqApiKey} onChange={(e) => setSettings({ groqApiKey: e.target.value })}
                             className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-orange-500/50 mb-2" />
@@ -623,30 +627,35 @@ export default function ExportPage() {
                             <Music size={12} /> {bgmFile ? bgmFile.name : "เลือกเพลง BGM"}
                             <input type="file" accept="audio/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setBgm(f, URL.createObjectURL(f)); } }} />
                         </label>
-                        <div className="flex items-center justify-between mt-3 mb-2 px-1">
-                            <span className="text-[11px] text-white/70 flex items-center gap-2"><Video size={12} /> Video Overlay (Smoke)</span>
-                            <div className={`w-7 h-3.5 rounded-full flex items-center px-0.5 cursor-pointer transition-colors ${overlayEnabled ? 'bg-green-500' : 'bg-white/20'}`} onClick={() => setOverlayEnabled(!overlayEnabled)}>
-                                <div className={`w-2.5 h-2.5 bg-white rounded-full transition-transform duration-200 ${overlayEnabled ? 'translate-x-3.5' : 'translate-x-0'}`} />
+                        <div className="grid grid-cols-2 gap-2 text-[10px] mb-2 px-1">
+                            <div>
+                                <p className="text-white/50 mb-1">Intro Delay (s) <span className="opacity-50">(เริ่มเสียงดัง)</span></p>
+                                <input type="number" min={0} max={30} value={introDuration} onChange={(e) => setIntroDuration(Number(e.target.value))} className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-blue-500/60" />
+                            </div>
+                            <div>
+                                <p className="text-white/50 mb-1">Outro Delay (s) <span className="opacity-50">(จบเสียงดัง)</span></p>
+                                <input type="number" min={0} max={30} value={outroDuration} onChange={(e) => setOutroDuration(Number(e.target.value))} className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-blue-500/60" />
                             </div>
                         </div>
-                        {overlayEnabled && (
-                            <div className="bg-black/20 rounded-lg p-2 mb-3 border border-white/5 space-y-2">
-                                <label className="w-full py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[10px] text-white/70 flex justify-center items-center gap-1.5 cursor-pointer transition-colors">
-                                    <Upload size={10} /> {overlayFile ? overlayFile.name : "Upload Overlay Video"}
-                                    <input type="file" accept="video/mp4" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setOverlay(f, URL.createObjectURL(f)); } }} />
-                                </label>
-                                <div className="flex items-center gap-2 px-1">
-                                    <span className="text-[10px] text-white/50 w-12 text-right">Opacity:</span>
-                                    <input type="range" min={0} max={100} value={overlayOpacity} onChange={(e) => setOverlayOpacity(Number(e.target.value))} className="flex-1 accent-blue-500 h-1 cursor-pointer" />
-                                    <span className="text-[10px] text-white/70 w-8">{overlayOpacity}%</span>
-                                </div>
-                            </div>
-                        )}
-                        <div className="flex items-center justify-between text-[10px] text-white/50 px-1 mt-3">
-                            <span>BGM Volume</span><span className="text-white font-mono">{bgmVolume}%</span>
+                        <div className="flex items-center justify-between text-[10px] text-white/50 px-1 mt-2">
+                            <span>BGM Volume <span className="opacity-50">(ระดับเสียงพูด)</span></span><span>{bgmVolume}%</span>
                         </div>
                         <input type="range" min={0} max={100} value={bgmVolume} onChange={(e) => setBgmVolume(Number(e.target.value))}
-                            className="w-full accent-blue-500 h-1.5 cursor-pointer mt-1" />
+                            className="w-full accent-blue-500 h-1.5 cursor-pointer mt-1 mb-4" />
+
+                        <hr className="border-white/5 mb-3" />
+                        <h4 className="text-[11px] text-white/70 mb-2 px-1 flex items-center gap-2"><Video size={12} /> Video Overlay (Smoke / Dust)</h4>
+                        <div className="bg-black/20 rounded-lg p-2 border border-white/5 space-y-2">
+                            <label className="w-full py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[10px] text-white/70 flex justify-center items-center gap-1.5 cursor-pointer transition-colors">
+                                <Upload size={10} /> {overlayFile ? overlayFile.name : "Upload Overlay (.mp4)"}
+                                <input type="file" accept="video/mp4" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setOverlay(f, URL.createObjectURL(f)); setOverlayEnabled(true); } }} />
+                            </label>
+                            <div className="flex items-center gap-2 px-1">
+                                <span className="text-[10px] text-white/50 w-12 text-right">Opacity:</span>
+                                <input type="range" min={0} max={100} value={overlayOpacity} onChange={(e) => setOverlayOpacity(Number(e.target.value))} className="flex-1 accent-blue-500 h-1 cursor-pointer" />
+                                <span className="text-[10px] text-white/70 w-8 text-right">{overlayOpacity}%</span>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Render Options */}
@@ -661,16 +670,6 @@ export default function ExportPage() {
                             <div>
                                 <p className="text-white/50 mb-1">B-Roll Duration (s)</p>
                                 <input type="number" min={1} max={120} value={brollDuration} onChange={(e) => setBrollDuration(Number(e.target.value))}
-                                    className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-violet-500/60" />
-                            </div>
-                            <div>
-                                <p className="text-white/50 mb-1">Intro Delay (s)</p>
-                                <input type="number" min={0} max={30} value={introDuration} onChange={(e) => setIntroDuration(Number(e.target.value))}
-                                    className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-violet-500/60" />
-                            </div>
-                            <div>
-                                <p className="text-white/50 mb-1">Outro Delay (s)</p>
-                                <input type="number" min={0} max={30} value={outroDuration} onChange={(e) => setOutroDuration(Number(e.target.value))}
                                     className="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-white text-center focus:outline-none focus:border-violet-500/60" />
                             </div>
                         </div>
@@ -745,7 +744,7 @@ export default function ExportPage() {
                         {overlayEnabled && !overlayUrl && <div className="absolute inset-0 bg-black/30 pointer-events-none" style={{ opacity: overlayOpacity / 100 }} />}
 
                         {/* Draggable On-Screen Text Box */}
-                        {parsedChunks[selectedChunkIndex] && (
+                        {parsedChunks[selectedChunkIndex] && selectedBrollIndex === null && (
                             <div
                                 onMouseDown={handleMouseDown}
                                 style={{
@@ -755,7 +754,7 @@ export default function ExportPage() {
                                     cursor: "grab",
                                     userSelect: "none",
                                 }}
-                                className="group"
+                                className="group flex flex-col items-center justify-center text-center"
                             >
                                 <div
                                     style={{
@@ -763,7 +762,8 @@ export default function ExportPage() {
                                         fontSize: `${ost.fontSize}px`,
                                         color: "#ffffff",
                                         textShadow: "0 2px 8px rgba(0,0,0,0.9)",
-                                        whiteSpace: "nowrap",
+                                        whiteSpace: "pre-wrap",
+                                        textAlign: "center",
                                         animation: ost.glowEffect ? "breathingGlow 2s ease-in-out infinite" : "none",
                                     }}
                                     className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
@@ -802,18 +802,29 @@ export default function ExportPage() {
                         </div>
                         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-white/10">
                             {parsedChunks.map((chunk, idx) => (
-                                <div key={idx} onClick={() => setSelectedChunkIndex(idx)}
-                                    className={`shrink-0 w-28 h-16 rounded-lg border cursor-pointer relative overflow-hidden transition-all ${selectedChunkIndex === idx ? 'border-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/10 hover:border-white/25'}`}>
-                                    <div className="absolute inset-0" style={{ backgroundImage: `url(${chunk.imageUrl || dnaCoverUrl || ''})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.5 }} />
-                                    <div className="absolute inset-0 p-1.5 flex flex-col justify-between">
-                                        <div className="flex justify-between items-start">
-                                            <span className="text-[9px] font-bold text-white bg-black/60 px-1 rounded">#{idx + 1}</span>
-                                            {chunk.subtitles && chunk.subtitles.length > 0 && (
-                                                <span className="text-[8px] text-orange-300 bg-orange-900/60 px-1 rounded">W</span>
-                                            )}
+                                <div key={idx} className={`shrink-0 flex flex-col w-40 rounded-lg border overflow-hidden transition-all ${selectedChunkIndex === idx ? 'border-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'border-white/10'}`}>
+                                    <div onClick={() => { setSelectedChunkIndex(idx); setSelectedBrollIndex(null); }} className="relative h-20 w-full cursor-pointer hover:opacity-80">
+                                        <div className="absolute inset-0" style={{ backgroundImage: `url(${chunk.imageUrl || dnaCoverUrl || ''})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: selectedChunkIndex === idx && selectedBrollIndex === null ? 1 : 0.5 }} />
+                                        <div className="absolute inset-0 p-1.5 flex flex-col justify-between pointer-events-none">
+                                            <div className="flex justify-between items-start">
+                                                <span className="text-[9px] font-bold text-white bg-black/80 px-1.5 py-0.5 rounded">Scene #{idx + 1}</span>
+                                                {chunk.subtitles && chunk.subtitles.length > 0 && (
+                                                    <span className="text-[8px] text-orange-300 bg-orange-900/80 px-1 rounded">W</span>
+                                                )}
+                                            </div>
+                                            <p className="text-[8px] text-white font-medium line-clamp-1 bg-black/70 px-1 py-0.5 rounded drop-shadow">{chunk.cue || chunk.text}</p>
                                         </div>
-                                        <p className="text-[8px] text-white/80 line-clamp-2 leading-tight drop-shadow">{chunk.cue || chunk.text}</p>
                                     </div>
+                                    {chunk.visualCues && chunk.visualCues.length > 0 && (
+                                        <div className="bg-black/60 p-1.5 flex gap-1.5 overflow-x-auto scrollbar-none h-12 w-full border-t border-white/10">
+                                            {chunk.visualCues.map((cue, j) => (
+                                                <div key={j} onClick={() => { setSelectedChunkIndex(idx); setSelectedBrollIndex(j); }}
+                                                    className={`h-full aspect-video rounded shrink-0 relative cursor-pointer border transition-colors ${selectedChunkIndex === idx && selectedBrollIndex === j ? 'border-violet-400' : 'border-white/20 hover:border-white/50'}`}>
+                                                    {cue.imageUrl ? <img src={cue.imageUrl} className="w-full h-full object-cover rounded" /> : <div className="w-full h-full flex items-center justify-center text-[7px] text-white/30 bg-white/5">B-Roll {j + 1}</div>}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             ))}
                             {parsedChunks.length === 0 && (
