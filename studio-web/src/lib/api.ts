@@ -740,7 +740,7 @@ async function callFluxImage(prompt: string, aspect: string, baseUrl: string, mo
 
     let endpoint = `${baseUrl.replace(/\/+$/, '')}/api/flux`;
     if (model === 'phoenix') {
-        endpoint = `${baseUrl.replace(/\/+$/, '')}/phoenix`;
+        endpoint = `${baseUrl.replace(/\/+$/, '')}/api/phoenix`;
     }
 
     const res = await fetch(endpoint, {
