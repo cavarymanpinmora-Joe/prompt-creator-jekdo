@@ -432,9 +432,28 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
             command.complexFilter(complexFilters);
 
+            const useGpu = config.useGpu !== undefined ? config.useGpu : true; // Default to true if user wants to upgrade
+
+            if (useGpu) {
+                command
+                    .videoCodec('h264_nvenc')
+                    .outputOptions([
+                        '-pix_fmt yuv420p',
+                        '-preset p4', // Balanced preset for L4/T4
+                        '-rc vbr',
+                        '-cq 24'
+                    ]);
+            } else {
+                command
+                    .videoCodec('libx264')
+                    .outputOptions([
+                        '-pix_fmt yuv420p',
+                        '-preset medium',
+                        '-crf 23'
+                    ]);
+            }
+
             command
-                .videoCodec('libx264')
-                .outputOptions('-pix_fmt yuv420p')
                 .fps(30)
                 .on('start', (cmd) => console.log('Spawned FFmpeg:', cmd))
                 .on('progress', (progress) => {
