@@ -1,0 +1,101 @@
+// ============================================================
+// worker.js — BullMQ Worker: Processes video render jobs
+// ============================================================
+require('dotenv').config();
+const { Worker } = require('bullmq');
+const path = require('path');
+const fs = require('fs');
+const AdmZip = require('adm-zip');
+const fse = require('fs-extra');
+const VideoEngine = require('./engine');
+
+const REDIS_HOST = process.env.REDIS_HOST || '127.0.0.1';
+const REDIS_PORT = parseInt(process.env.REDIS_PORT || '6379');
+const OUTPUT_DIR = process.env.OUTPUT_DIR || path.join(__dirname, 'outputs');
+const WORK_DIR_BASE = process.env.WORK_DIR || path.join(__dirname, 'workdirs');
+
+// Ensure output and workdir directories exist
+fse.ensureDirSync(OUTPUT_DIR);
+fse.ensureDirSync(WORK_DIR_BASE);
+
+const worker = new Worker(
+    'video-render',
+    async (job) => {
+        const { jobId, zipPath } = job.data;
+        const workDir = path.join(WORK_DIR_BASE, jobId);
+
+        console.log(`\n[Worker] Starting job: ${jobId}`);
+        console.log(`[Worker] ZIP path: ${zipPath}`);
+
+        try {
+            // --- Step 1: Extract ZIP ---
+            console.log(`[Worker] Extracting ZIP...`);
+            fse.ensureDirSync(workDir);
+            const zip = new AdmZip(zipPath);
+            zip.extractAllTo(workDir, true);
+            console.log(`[Worker] Extracted to: ${workDir}`);
+
+            // --- Step 2: Read script.json ---
+            const scriptPath = path.join(workDir, 'script.json');
+            if (!fs.existsSync(scriptPath)) {
+                throw new Error('script.json not found in ZIP');
+            }
+            const scriptData = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
+
+            // --- Step 3: Read render config (if any) ---
+            let renderConfig = {};
+            const configPath = path.join(workDir, 'render_config.json');
+            if (fs.existsSync(configPath)) {
+                renderConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+                console.log('[Worker] Using custom render config:', renderConfig);
+            }
+
+            // --- Step 4: Initialize Engine & Render ---
+            const engine = new VideoEngine(workDir);
+            engine.loadScript(scriptData);
+
+            const outputPath = path.join(OUTPUT_DIR, `${jobId}.mp4`);
+
+            console.log(`[Worker] Rendering to: ${outputPath}`);
+
+            await engine.render(
+                outputPath,
+                (pct) => {
+                    job.updateProgress(Math.round(pct));
+                },
+                renderConfig
+            );
+
+            // --- Step 5: Cleanup work directory ---
+            fse.removeSync(workDir);
+            fse.removeSync(zipPath);
+            console.log(`[Worker] Cleanup done. Output: ${outputPath}`);
+
+            return { outputPath, jobId };
+
+        } catch (err) {
+            // Cleanup on error too
+            fse.removeSync(workDir);
+            fse.removeSync(zipPath);
+            console.error(`[Worker] Job ${jobId} FAILED:`, err.message);
+            throw err;
+        }
+    },
+    {
+        connection: {
+            host: REDIS_HOST,
+            port: REDIS_PORT,
+        },
+        concurrency: 2, // Process 2 render jobs at a time
+    }
+);
+
+worker.on('completed', (job, result) => {
+    console.log(`[Worker] ✅ Job ${job.id} completed. Output: ${result.outputPath}`);
+});
+
+worker.on('failed', (job, err) => {
+    console.error(`[Worker] ❌ Job ${job.id} failed: ${err.message}`);
+});
+
+console.log('🎬 Cloud Render Worker started. Waiting for jobs...');

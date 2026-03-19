@@ -1,0 +1,153 @@
+// ============================================================
+// server.js — Express API: Upload ZIP → Enqueue → Download MP4
+// ============================================================
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+const { Queue } = require('bullmq');
+const { v4: uuidv4 } = require('uuid');
+const fse = require('fs-extra');
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+const REDIS_HOST = process.env.REDIS_HOST || '127.0.0.1';
+const REDIS_PORT = parseInt(process.env.REDIS_PORT || '6379');
+const OUTPUT_DIR = process.env.OUTPUT_DIR || path.join(__dirname, 'outputs');
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
+
+fse.ensureDirSync(OUTPUT_DIR);
+fse.ensureDirSync(UPLOAD_DIR);
+
+app.use(cors());
+app.use(express.json());
+
+// --- BullMQ Queue ---
+const renderQueue = new Queue('video-render', {
+    connection: {
+        host: REDIS_HOST,
+        port: REDIS_PORT,
+    },
+});
+
+// --- Multer: Handle ZIP Upload ---
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, UPLOAD_DIR),
+    filename: (req, file, cb) => {
+        const jobId = uuidv4();
+        req.jobId = jobId;
+        cb(null, `${jobId}.zip`);
+    },
+});
+const upload = multer({
+    storage,
+    limits: { fileSize: 500 * 1024 * 1024 }, // 500MB max
+    fileFilter: (req, file, cb) => {
+        if (file.mimetype === 'application/zip' || file.originalname.endsWith('.zip')) {
+            cb(null, true);
+        } else {
+            cb(new Error('Only ZIP files are allowed'));
+        }
+    },
+});
+
+// ──────────────────────────────────────────────
+// POST /render — Upload ZIP and start render job
+// ──────────────────────────────────────────────
+app.post('/render', upload.single('zipFile'), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ error: 'No ZIP file uploaded' });
+        }
+
+        const jobId = req.jobId || path.parse(req.file.filename).name;
+        const zipPath = req.file.path;
+
+        const job = await renderQueue.add(
+            'render',
+            { jobId, zipPath },
+            {
+                jobId,
+                attempts: 1,
+                removeOnComplete: false,
+                removeOnFail: false,
+            }
+        );
+
+        console.log(`[Server] Enqueued job: ${jobId}`);
+        res.json({
+            success: true,
+            jobId,
+            statusUrl: `/status/${jobId}`,
+            downloadUrl: `/download/${jobId}`,
+        });
+    } catch (err) {
+        console.error('[Server] Error enqueueing job:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ──────────────────────────────────────────────
+// GET /status/:jobId — Check render progress
+// ──────────────────────────────────────────────
+app.get('/status/:jobId', async (req, res) => {
+    const { jobId } = req.params;
+
+    try {
+        const job = await renderQueue.getJob(jobId);
+        if (!job) {
+            return res.status(404).json({ error: 'Job not found' });
+        }
+
+        const state = await job.getState();
+        const progress = job.progress || 0;
+
+        const outputPath = path.join(OUTPUT_DIR, `${jobId}.mp4`);
+        const isReady = fs.existsSync(outputPath);
+
+        res.json({
+            jobId,
+            state,         // 'waiting' | 'active' | 'completed' | 'failed'
+            progress,      // 0-100
+            isReady,
+            downloadUrl: isReady ? `/download/${jobId}` : null,
+            error: state === 'failed' ? (await job.failedReason) : null,
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ──────────────────────────────────────────────
+// GET /download/:jobId — Download rendered MP4
+// ──────────────────────────────────────────────
+app.get('/download/:jobId', (req, res) => {
+    const { jobId } = req.params;
+    const outputPath = path.join(OUTPUT_DIR, `${jobId}.mp4`);
+
+    if (!fs.existsSync(outputPath)) {
+        return res.status(404).json({ error: 'File not ready or not found' });
+    }
+
+    res.download(outputPath, `render_${jobId}.mp4`, (err) => {
+        if (err) {
+            console.error('[Server] Download error:', err.message);
+        }
+    });
+});
+
+// ──────────────────────────────────────────────
+// GET /health — Health check
+// ──────────────────────────────────────────────
+app.get('/health', (req, res) => {
+    res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+app.listen(PORT, () => {
+    console.log(`🚀 Cloud Render API running on port ${PORT}`);
+    console.log(`   POST   /render         → Upload ZIP to start render`);
+    console.log(`   GET    /status/:jobId  → Check render progress`);
+    console.log(`   GET    /download/:jobId → Download completed MP4`);
+});
