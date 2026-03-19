@@ -50,14 +50,14 @@
 
 ---
 
-## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-18)
-- **สถานะ:** ✅ เสร็จสิ้น **Step 5: Export** เรียบร้อยแล้ว ระบบสามารถแพ็กไฟล์ ZIP ที่แม่นยำตามการเลือกเปิด/ปิดฉากของผู้ใช้ พร้อมเข้าสู่ Phase 3: Cloud Rendering
+## 📝 บันทึกความคืบหน้าล่าสุด (Last Update: 2026-03-19)
+- **สถานะ:** ✅ เสร็จสิ้นการจัดวาง UI หน้า **Step 5: Export** ระดับโปรแกรมตัดต่อวิดีโอ (Unified Editor) และแก้บั๊ก API เรียบร้อยแล้ว ตอนนี้กำลังเตรียมพร้อมเต็มที่เพื่อเข้าสู่ **Phase 3: Cloud Rendering Engine**
 - **สรุปไฟล์ที่แก้ไขล่าสุด (Session นี้):**
-    - `studio-web/src/lib/store.ts`: เพิ่ม `activeChunks` และ `activeCues` เพื่อบันทึกสถานะการเปิด/ปิดฉากแบบข้ามหน้าได้
-    - `studio-web/src/app/studio/visuals/page.tsx`: ปรับปรุงให้ใช้ State จาก Store แทน Local State เพื่อความต่อเนื่อง
-    - `studio-web/src/app/studio/export/page.tsx`: ปรับปรุง Logic การสร้าง ZIP ให้กรองฉาก (Scene) และ B-Roll ที่ผู้ใช้ปิดไว้ออกโดยอัตโนมัติ
+    - `studio-web/src/app/studio/export/page.tsx`: รีดีไซน์หน้าจอใหม่ทั้งหมด จัดกลุ่ม Subtitle และ Media Assets ไว้ Sidebar ซ้าย, เพิ่มระบบ Multi-line สำหรับ On-Screen Title, และ **ออกแบบ Timeline ใหม่** โดยเชื่อมรวม B-Roll เข้าไปซ้อนเป็น Layer 1 ภายใต้กล่อง Scene เดียวกันกับ DNA Cover
+    - `studio-web/src/lib/api.ts`: แก้ไขบั๊ก Error 500 ของ Flux / Phoenix โดยเติมพาธ `/api/phoenix` ให้เรียกใช้งาน Cloudflare Worker ได้ถูกต้อง
+    - `studio-web/src/lib/store.ts`: เพิ่มตัวแปร `selectedBrollIndex` สำหรับควบคุมการพรีวิวเลเยอร์ย่อยบน Canvas
 - **ตัวแปรสำคัญสำหรับงานถัดไป (Phase 3: Cloud Rendering):**
-    - `script.json`: ใบสั่งงานมาตรฐานที่จะถูกส่งเข้า Backend
-    - `packaging.txt`: ข้อมูล Metadata สำหรับเตรียมอัปโหลดใน Phase 4
-- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มเตรียมโครงสร้างสำหรับ **Phase 3: Cloud Rendering Engine** โดยโฟกัสไปที่ระบบ BullMQ และระบบประมวลผลวิดีโอจากไฟล์ ZIP
+    - `dnaCoverUrl` และ `parsedChunks` (ที่มี `visualCues` ซ้อนอยู่ด้านใน): โครงสร้างตัวแปรเหล่านี้ต้องเตรียมถูกส่งเข้าไปพร้อมกับ `script.json` ใน ZIP เพื่อยิงไปหา GCP Backend
+    - `script.json`: ใบสั่งงานมาตรฐานที่จะถูกส่งเข้า Backend เพื่อประมวลผลวิดีโอ
+- **สิ่งที่ Agent ต้องทำต่อ:** เริ่มเตรียมโครงสร้างสำหรับ **Phase 3: Cloud Rendering Engine** โดยโฟกัสไปที่ระบบ BullMQ บน GCP และระบบประมวลผลวิดีโอจากไฟล์ ZIP
 
