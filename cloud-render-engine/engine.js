@@ -365,25 +365,36 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     if (SCENE_GAP_SECONDS > 0) {
                         const paddedStreams = [];
                         for (let i = 0; i < audioInputsCount; i++) {
+                            const sceneDur = this.script.scenes[i]?.duration || 5;
+                            // [Audio Fade] Fade in 0.4s at start, fade out 0.4s before end of each scene
+                            const AUDIO_FADE = 0.4;
+                            const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
                             if (i < audioInputsCount - 1) {
-                                const sceneDur = this.script.scenes[i]?.duration || 5;
                                 const padDuration = sceneDur + SCENE_GAP_SECONDS;
-                                complexFilters.push(`[${audioStartIdx + i}:a]apad,atrim=0:${padDuration}[aPad_${i}]`);
+                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE},apad,atrim=0:${padDuration}[aPad_${i}]`);
                                 paddedStreams.push(`[aPad_${i}]`);
                             } else {
-                                paddedStreams.push(`[${audioStartIdx + i}:a]`);
+                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
+                                paddedStreams.push(`[aFaded_${i}]`);
                             }
                         }
                         complexFilters.push(`${paddedStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
                     } else {
                         const audioStreams = [];
                         for (let i = 0; i < audioInputsCount; i++) {
-                            audioStreams.push(`[${audioStartIdx + i}:a]`);
+                            const sceneDur = this.script.scenes[i]?.duration || 5;
+                            const AUDIO_FADE = 0.4;
+                            const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
+                            complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
+                            audioStreams.push(`[aFaded_${i}]`);
                         }
                         complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
                     }
                 } else {
-                    complexFilters.push(`[${audioStartIdx}:a]anull[baseAudioRaw]`);
+                    const sceneDur = this.script.scenes[0]?.duration || 5;
+                    const AUDIO_FADE = 0.4;
+                    const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
+                    complexFilters.push(`[${audioStartIdx}:a]afade=t=in:d=${AUDIO_FADE},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[baseAudioRaw]`);
                 }
 
                 if (renderConfig.bgmIntroDelay > 0) {
@@ -393,6 +404,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     complexFilters.push(`[baseAudioRaw]anull[baseAudio]`);
                 }
             }
+
 
             // --- Audio: Background Music + Ducking ---
             let bgmPath = renderConfig.customBgmPath || null;
