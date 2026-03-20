@@ -364,11 +364,19 @@ export default function ExportPage() {
                 }
                 scenes.push(scene);
             }
+            // [Bug #3] Capture canvas dimensions for accurate font scaling in engine
+            const canvasEl = canvasRef.current;
+            const canvasHeight = canvasEl?.offsetHeight || 640;
+            const canvasWidth = canvasEl?.offsetWidth || 360;
+            // [Bug #4] Determine bgm file extension and include bgMusic in projectInfo
+            const bgmExt = bgmFile ? bgmFile.name.split('.').pop() || 'mp3' : null;
             const scriptJson: Record<string, unknown> = {
                 projectInfo: {
                     title: scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
-                    overlayEnabled, overlayOpacity
+                    overlayEnabled, overlayOpacity,
+                    bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file
+                    canvasWidth, canvasHeight,  // [Bug #3] for font size scaling in engine
                 },
                 scenes,
             };
@@ -385,7 +393,7 @@ export default function ExportPage() {
             zip.file("script.json", JSON.stringify(scriptJson, null, 2));
             if (scriptText) zip.file("script.txt", scriptText);
             if (packagingText) zip.file("packaging.txt", packagingText);
-            if (bgmFile) zip.file(`bgm.${bgmFile.name.split(".").pop() || "mp3"}`, bgmFile);
+            if (bgmFile && bgmExt) zip.file(`bgm.${bgmExt}`, bgmFile);
             const blob = await zip.generateAsync({ type: "blob" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a"); a.href = url; a.download = "vas_project.zip"; a.click();
@@ -440,11 +448,19 @@ export default function ExportPage() {
                 }
                 scenes.push(scene);
             }
+            // [Bug #3] Capture canvas dimensions for accurate font scaling in engine
+            const canvasEl = canvasRef.current;
+            const canvasHeight = canvasEl?.offsetHeight || 640;
+            const canvasWidth = canvasEl?.offsetWidth || 360;
+            // [Bug #4] Determine bgm file extension and include bgMusic in projectInfo
+            const bgmExt = bgmFile ? bgmFile.name.split('.').pop() || 'mp3' : null;
             const scriptJson: Record<string, unknown> = {
                 projectInfo: {
                     title: scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
-                    overlayEnabled, overlayOpacity
+                    overlayEnabled, overlayOpacity,
+                    bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file
+                    canvasWidth, canvasHeight,  // [Bug #3] for font size scaling in engine
                 },
                 scenes,
             };
@@ -461,7 +477,7 @@ export default function ExportPage() {
             zip.file("script.json", JSON.stringify(scriptJson, null, 2));
             if (scriptText) zip.file("script.txt", scriptText);
             if (packagingText) zip.file("packaging.txt", packagingText);
-            if (bgmFile) zip.file(`bgm.${bgmFile.name.split(".").pop() || "mp3"}`, bgmFile);
+            if (bgmFile && bgmExt) zip.file(`bgm.${bgmExt}`, bgmFile);
             setCloudStatus(prev => ({ ...prev, state: "กำลังส่งเข้า Cloud ☁️..." }));
             const formData = new FormData();
             formData.append('zipFile', await zip.generateAsync({ type: "blob" }), `project_${Date.now()}.zip`);
@@ -471,6 +487,11 @@ export default function ExportPage() {
                 resolutionHeight: resolutionHeight,
                 enableZoom: false,
                 orientation: orientation,
+                enableBgm: !!bgmFile,                                              // [Bug #5]
+                bgmDuckingVolume: bgmVolume !== undefined ? bgmVolume / 100 : 0.15, // [Bug #5] UI uses 0-100%, engine uses 0-1
+                bgmIntroDelay: introDuration || 0,                                  // [Bug #5]
+                bgmOutroDelay: outroDuration || 0,                                  // [Bug #5]
+                overlayOpacity: overlayEnabled ? (overlayOpacity / 100 || 0.5) : 0, // [Bug #5] UI uses 0-100%, engine uses 0-1
             }));
             const uploadRes = await fetch(`${CLOUD_RENDER_API}/render`, { method: 'POST', body: formData });
             if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);

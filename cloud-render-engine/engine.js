@@ -70,8 +70,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 const ost = scene.onScreenText;
                 const posX = Math.round((ost.x / 100) * resWidth);
                 const posY = Math.round((ost.y / 100) * resHeight);
-                const fontSize = Math.round((ost.fontSize || 48) * resScale);
-                const fontFamily = ost.fontFamily || 'Kanit';
+                // [Bug #3] Scale font size from canvas px to video px
+                const canvasH = this.script.projectInfo?.canvasHeight || 640;
+                const canvasW = this.script.projectInfo?.canvasWidth || 360;
+                const scaleFont = isHorizontal ? (resWidth / canvasW) : (resHeight / canvasH);
+                const fontSize = Math.round((ost.fontSize || 48) * scaleFont);
+                const fontFamily = ost.fontFamily || ost.font || 'Kanit';
                 const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
                 const baseStyle = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}}`;
 

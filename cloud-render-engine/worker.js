@@ -58,6 +58,27 @@ const worker = new Worker(
             const engine = new VideoEngine(workDir);
             engine.loadScript(scriptData);
 
+            // [Bug #1 Debug] Log Scene 1 data to diagnose the missing Hook scene
+            console.log('[Debug] Scene 1 data:', JSON.stringify(scriptData.scenes[0], null, 2));
+
+            // [Bug #5] Detect overlay.mp4 and bgm file from extracted ZIP and set paths in renderConfig
+            const overlayPath = path.join(workDir, 'overlay.mp4');
+            if (fs.existsSync(overlayPath)) {
+                mergedRenderConfig.customOverlayPath = overlayPath;
+                console.log(`[Worker] Found overlay: ${overlayPath}`);
+            }
+            const bgmFilename = scriptData.projectInfo?.bgMusic;
+            if (bgmFilename) {
+                const bgmPath = path.join(workDir, bgmFilename);
+                if (fs.existsSync(bgmPath)) {
+                    mergedRenderConfig.customBgmPath = bgmPath;
+                    console.log(`[Worker] Found BGM: ${bgmPath}`);
+                }
+            }
+
+            // [Bug #2] Extract per-scene subtitles and pass to engine.render()
+            const subtitlesData = scriptData.scenes.map(scene => scene.subtitles || []);
+
             const outputPath = path.join(OUTPUT_DIR, `${jobId}.mp4`);
 
             console.log(`[Worker] Rendering to: ${outputPath}`);
@@ -67,7 +88,8 @@ const worker = new Worker(
                 (pct) => {
                     job.updateProgress(Math.round(pct));
                 },
-                mergedRenderConfig
+                mergedRenderConfig,
+                subtitlesData  // [Bug #2] pass subtitles so engine can split them per phrase
             );
 
 
