@@ -77,27 +77,39 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 const fontSize = Math.round((ost.fontSize || 48) * scaleFont);
                 const fontFamily = ost.fontFamily || ost.font || 'Kanit';
                 const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
+                // Debug font scale
+                if (index === 0) console.log(`[FontScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} scale=${scaleFont.toFixed(2)} origSize=${ost.fontSize} -> ${fontSize}px`);
                 // Fade duration: 400ms in, 400ms out
                 const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
-                const baseStyle = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\fad(${fadeDur},${fadeDur})}`;
+                // All OST text uses bold (\b1) to match preview CSS font-bold
+                const baseStyle = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\fad(${fadeDur},${fadeDur})}`;
 
                 if (ost.glowEffect) {
-                    const cycleDuration = 3;
+                    // Match Preview CSS: breathingGlow 2s ease-in-out
+                    // Base: text-shadow: 0 0 8px rgba(255,255,255,0.5), 0 2px 8px rgba(0,0,0,0.9)
+                    // Peak: text-shadow: 0 0 20px rgba(255,200,50,0.8), 0 2px 8px rgba(0,0,0,0.9)
+                    const cycleDuration = 2; // Match CSS 2s
                     const fadeMs = Math.round((cycleDuration / 2) * 1000);
-                    // Main text with fade in/out
-                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord2\\shad1\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`;
-                    // Golden breathing glow layer (ASS color is BGR: golden = &H0033BBFF&)
+
+                    // Layer 1 (bottom): Main crisp text with dark drop shadow
+                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord1\\shad3\\4c&H000000&\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`;
+
+                    // Layer 2 (middle): Soft white base glow (always visible)
+                    assContent += `Dialogue: 2,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord4\\blur4\\3c&HFFFFFF&\\1a&H80&\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`;
+
+                    // Layer 3 (top): Golden breathing glow — CSS rgba(255,200,50) = ASS BGR &H0032C8FF&
                     let t = currentTime;
                     while (t < currentTime + duration) {
                         const segEnd = Math.min(t + cycleDuration, currentTime + duration);
                         const segStartStr = this.formatAssTime(t);
                         const segEndStr = this.formatAssTime(segEnd);
-                        assContent += `Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord8\\shad4\\3c&H0033BBFF&\\4c&H001155AA&\\fad(${fadeMs},${fadeMs})}${cleanTitle}\n`;
+                        assContent += `Dialogue: 3,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord6\\blur6\\3c&H0032C8FF&\\1a&H40&\\fad(${fadeMs},${fadeMs})}${cleanTitle}\n`;
                         t += cycleDuration;
                     }
                 } else {
                     assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseStyle}${cleanTitle}\n`;
                 }
+
             }
 
             if (scene.text) {
