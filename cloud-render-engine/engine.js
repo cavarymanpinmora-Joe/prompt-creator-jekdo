@@ -77,18 +77,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 const fontSize = Math.round((ost.fontSize || 48) * scaleFont);
                 const fontFamily = ost.fontFamily || ost.font || 'Kanit';
                 const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
-                const baseStyle = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}}`;
+                // Fade duration: 400ms in, 400ms out
+                const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
+                const baseStyle = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\fad(${fadeDur},${fadeDur})}`;
 
                 if (ost.glowEffect) {
                     const cycleDuration = 3;
                     const fadeMs = Math.round((cycleDuration / 2) * 1000);
-                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord2\\shad1}${cleanTitle}\n`;
+                    // Main text with fade in/out
+                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord2\\shad1\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`;
+                    // Golden breathing glow layer (ASS color is BGR: golden = &H0033BBFF&)
                     let t = currentTime;
                     while (t < currentTime + duration) {
                         const segEnd = Math.min(t + cycleDuration, currentTime + duration);
                         const segStartStr = this.formatAssTime(t);
                         const segEndStr = this.formatAssTime(segEnd);
-                        assContent += `Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord6\\shad3\\3c&HFFFFFF&\\fad(${fadeMs},${fadeMs})}${cleanTitle}\n`;
+                        assContent += `Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord8\\shad4\\3c&H0033BBFF&\\4c&H001155AA&\\fad(${fadeMs},${fadeMs})}${cleanTitle}\n`;
                         t += cycleDuration;
                     }
                 } else {
@@ -250,6 +254,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                 if (scene.visualCues && scene.visualCues.length > 0) {
                     scene.visualCues.forEach((cue, cueIdx) => {
+                        if (cue.enabled === false) return; // [B-Roll Toggle] use DNA Cover for disabled B-Rolls
                         if (!cue.imageFile) return;
                         const imgPath = path.join(this.workDir, cue.imageFile);
                         if (!fs.existsSync(imgPath)) return;

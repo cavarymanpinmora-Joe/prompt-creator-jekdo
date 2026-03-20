@@ -63,7 +63,7 @@ export default function ExportPage() {
     const [selectedBrollIndex, setSelectedBrollIndex] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
-    const CLOUD_RENDER_API = "http://136.110.23.3:3001";
+    const CLOUD_RENDER_API = "http://35.186.144.71:3001";
 
     // Drag state
     const canvasRef = useRef<HTMLDivElement>(null);
@@ -346,14 +346,14 @@ export default function ExportPage() {
                 if (chunk.visualCues && chunk.visualCues.length > 0) {
                     const cuesWithFiles = [];
                     for (let j = 0; j < chunk.visualCues.length; j++) {
-                        if (activeCues[`${i}-${j}`] === false) continue;
                         const cue = chunk.visualCues[j];
+                        const cueEnabled = activeCues[`${i}-${j}`] !== false; // [B-Roll Toggle]
                         if (cue.imageUrl) {
                             const ext = cue.imageUrl.startsWith("data:image/png") ? "png" : "jpg";
                             const fname = `scene_${i + 1}_cue_${j + 1}.${ext}`;
-                            zip.file(fname, await dataUrlToBlob(cue.imageUrl));
-                            cuesWithFiles.push({ ...cue, imageFile: fname, imageUrl: undefined });
-                        } else { cuesWithFiles.push(cue); }
+                            zip.file(fname, await dataUrlToBlob(cue.imageUrl)); // Always include in ZIP
+                            cuesWithFiles.push({ ...cue, imageFile: fname, imageUrl: undefined, enabled: cueEnabled });
+                        } else { cuesWithFiles.push({ ...cue, enabled: cueEnabled }); }
                     }
                     scene.visualCues = cuesWithFiles;
                 } else if (chunk.imageUrl && activeCues[`${i}-default`] !== false) {
@@ -430,14 +430,14 @@ export default function ExportPage() {
                 if (chunk.visualCues && chunk.visualCues.length > 0) {
                     const cuesWithFiles = [];
                     for (let j = 0; j < chunk.visualCues.length; j++) {
-                        if (activeCues[`${i}-${j}`] === false) continue;
                         const cue = chunk.visualCues[j];
+                        const cueEnabled = activeCues[`${i}-${j}`] !== false; // [B-Roll Toggle]
                         if (cue.imageUrl) {
                             const ext = cue.imageUrl.startsWith("data:image/png") ? "png" : "jpg";
                             const fname = `scene_${i + 1}_cue_${j + 1}.${ext}`;
-                            zip.file(fname, await dataUrlToBlob(cue.imageUrl));
-                            cuesWithFiles.push({ ...cue, imageFile: fname, imageUrl: undefined });
-                        } else { cuesWithFiles.push(cue); }
+                            zip.file(fname, await dataUrlToBlob(cue.imageUrl)); // Always include in ZIP
+                            cuesWithFiles.push({ ...cue, imageFile: fname, imageUrl: undefined, enabled: cueEnabled });
+                        } else { cuesWithFiles.push({ ...cue, enabled: cueEnabled }); }
                     }
                     scene.visualCues = cuesWithFiles;
                 } else if (chunk.imageUrl) {
