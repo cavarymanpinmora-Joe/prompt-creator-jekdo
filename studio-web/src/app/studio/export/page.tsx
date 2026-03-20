@@ -869,7 +869,7 @@ export default function ExportPage() {
                             >
                                 <div
                                     style={{
-                                        fontFamily: `'${ost.font}', sans-serif`,
+                                        fontFamily: `"${ost.font}", sans-serif`,
                                         fontSize: `${ost.fontSize}px`,
                                         color: "#ffffff",
                                         textShadow: "0 2px 8px rgba(0,0,0,0.9)",
@@ -887,7 +887,7 @@ export default function ExportPage() {
                         {/* Subtitle preview at bottom */}
                         {parsedChunks[selectedChunkIndex] && (
                             <div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none">
-                                <span style={{ fontFamily: `'${subtitleFont}', sans-serif`, fontSize: `${subtitleFontSize}px` }}
+                                <span style={{ fontFamily: `"${subtitleFont}", sans-serif`, fontSize: `${subtitleFontSize}px` }}
                                     className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow backdrop-blur-sm">
                                     ซับไตเติ้ล ตัวอย่าง / Subtitle Preview
                                 </span>
