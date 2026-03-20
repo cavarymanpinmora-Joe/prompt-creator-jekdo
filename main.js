@@ -5241,7 +5241,7 @@ async function studioDownloadZip() {
 window.studioDownloadZip = studioDownloadZip;
 
 // --- Cloud Render Implementation ---
-const CLOUD_RENDER_API = 'http://34.87.54.169:3001';
+const CLOUD_RENDER_API = 'http://136.110.23.3:3001';
 
 async function studioCloudRender() {
     const cloudBtn = document.getElementById('studioCloudRenderBtn');

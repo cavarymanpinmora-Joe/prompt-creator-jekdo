@@ -65,9 +65,20 @@ app.post('/render', upload.single('zipFile'), async (req, res) => {
         const jobId = req.jobId || path.parse(req.file.filename).name;
         const zipPath = req.file.path;
 
+        // Parse optional render config from FormData
+        let renderConfig = {};
+        if (req.body && req.body.renderConfig) {
+            try {
+                renderConfig = JSON.parse(req.body.renderConfig);
+                console.log(`[Server] Render config received:`, renderConfig);
+            } catch (e) {
+                console.warn('[Server] Could not parse renderConfig, using defaults.');
+            }
+        }
+
         const job = await renderQueue.add(
             'render',
-            { jobId, zipPath },
+            { jobId, zipPath, renderConfig },
             {
                 jobId,
                 attempts: 1,
@@ -89,6 +100,7 @@ app.post('/render', upload.single('zipFile'), async (req, res) => {
     }
 });
 
+
 // ──────────────────────────────────────────────
 // GET /status/:jobId — Check render progress
 // ──────────────────────────────────────────────
@@ -107,12 +119,18 @@ app.get('/status/:jobId', async (req, res) => {
         const outputPath = path.join(OUTPUT_DIR, `${jobId}.mp4`);
         const isReady = fs.existsSync(outputPath);
 
+        let gdriveUrl = null;
+        if (state === 'completed') {
+            gdriveUrl = job.returnvalue?.gdriveUrl || null;
+        }
+
         res.json({
             jobId,
             state,         // 'waiting' | 'active' | 'completed' | 'failed'
             progress,      // 0-100
             isReady,
             downloadUrl: isReady ? `/download/${jobId}` : null,
+            gdriveUrl,
             error: state === 'failed' ? (await job.failedReason) : null,
         });
     } catch (err) {
@@ -139,6 +157,24 @@ app.get('/download/:jobId', (req, res) => {
 });
 
 // ──────────────────────────────────────────────
+// GET /download-zip/:jobId — Download source ZIP
+// ──────────────────────────────────────────────
+app.get('/download-zip/:jobId', (req, res) => {
+    const { jobId } = req.params;
+    const zipPath = path.join(UPLOAD_DIR, `${jobId}.zip`);
+
+    if (!fs.existsSync(zipPath)) {
+        return res.status(404).json({ error: 'Source ZIP file not found' });
+    }
+
+    res.download(zipPath, `project_${jobId}.zip`, (err) => {
+        if (err) {
+            console.error('[Server] ZIP Download error:', err.message);
+        }
+    });
+});
+
+// ──────────────────────────────────────────────
 // GET /health — Health check
 // ──────────────────────────────────────────────
 app.get('/health', (req, res) => {
@@ -150,4 +186,5 @@ app.listen(PORT, () => {
     console.log(`   POST   /render         → Upload ZIP to start render`);
     console.log(`   GET    /status/:jobId  → Check render progress`);
     console.log(`   GET    /download/:jobId → Download completed MP4`);
+    console.log(`   GET    /download-zip/:jobId → Download source project ZIP`);
 });

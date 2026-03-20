@@ -3,7 +3,7 @@
 import { useStudioStore } from "@/lib/store";
 import {
     Lightbulb, Scroll, Mic, Image, Download,
-    Settings, ChevronRight
+    Settings, ChevronRight, Activity
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,6 +16,7 @@ const steps = [
     { id: 3, label: "สร้างเสียง", icon: Mic, href: "/studio/voice", color: "#8b5cf6" },
     { id: 4, label: "สร้างภาพ", icon: Image, href: "/studio/visuals", color: "#f59e0b" },
     { id: 5, label: "ส่งออก", icon: Download, href: "/studio/export", color: "#10b981" },
+    { id: 6, label: "คิวงาน", icon: Activity, href: "/studio/status", color: "#3b82f6" },
 ];
 
 export default function StudioLayout({ children }: { children: React.ReactNode }) {

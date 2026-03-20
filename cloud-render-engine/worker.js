@@ -21,7 +21,8 @@ fse.ensureDirSync(WORK_DIR_BASE);
 const worker = new Worker(
     'video-render',
     async (job) => {
-        const { jobId, zipPath } = job.data;
+        const { jobId, zipPath, renderConfig = {} } = job.data;
+
         const workDir = path.join(WORK_DIR_BASE, jobId);
 
         console.log(`\n[Worker] Starting job: ${jobId}`);
@@ -42,13 +43,16 @@ const worker = new Worker(
             }
             const scriptData = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
 
-            // --- Step 3: Read render config (if any) ---
-            let renderConfig = {};
+            // --- Step 3: Merge render config (job data takes priority, render_config.json as fallback) ---
+            let fileRenderConfig = {};
             const configPath = path.join(workDir, 'render_config.json');
             if (fs.existsSync(configPath)) {
-                renderConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-                console.log('[Worker] Using custom render config:', renderConfig);
+                fileRenderConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+                console.log('[Worker] Found render_config.json fallback:', fileRenderConfig);
             }
+            // Job renderConfig from UI overrides file config
+            const mergedRenderConfig = { ...fileRenderConfig, ...renderConfig };
+            console.log('[Worker] Final render config:', mergedRenderConfig);
 
             // --- Step 4: Initialize Engine & Render ---
             const engine = new VideoEngine(workDir);
@@ -63,20 +67,37 @@ const worker = new Worker(
                 (pct) => {
                     job.updateProgress(Math.round(pct));
                 },
-                renderConfig
+                mergedRenderConfig
             );
 
-            // --- Step 5: Cleanup work directory ---
+
+            // --- Step 5: Upload to Google Drive ---
+            const { uploadToDrive } = require('./gdrive');
+            let gdriveUrl = null;
+            try {
+                // Upload MP4
+                gdriveUrl = await uploadToDrive(outputPath, 'video/mp4', `render_${jobId}.mp4`);
+                // Upload ZIP
+                await uploadToDrive(zipPath, 'application/zip', `project_${jobId}.zip`);
+            } catch (e) {
+                console.error(`[Worker] GDrive upload failed:`, e.message);
+            }
+
+            // --- Step 6: Cleanup work directory ---
             fse.removeSync(workDir);
-            fse.removeSync(zipPath);
+
+            // Optionally, we could remove zipPath and outputPath if gdriveUrl exists to save space, 
+            // but we leave them for frontend direct download fallback for now.
+            // fse.removeSync(zipPath); 
+            // if (gdriveUrl) fse.removeSync(outputPath);
+
             console.log(`[Worker] Cleanup done. Output: ${outputPath}`);
 
-            return { outputPath, jobId };
+            return { outputPath, jobId, gdriveUrl };
 
         } catch (err) {
             // Cleanup on error too
             fse.removeSync(workDir);
-            fse.removeSync(zipPath);
             console.error(`[Worker] Job ${jobId} FAILED:`, err.message);
             throw err;
         }

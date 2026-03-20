@@ -565,6 +565,20 @@ interface StudioState {
     setOutroDuration: (v: number) => void;
     setBgmVolume: (v: number) => void;
 
+    // Fade transition
+    fadeEnabled: boolean;
+    fadeDuration: number;
+    setFadeEnabled: (v: boolean) => void;
+    setFadeDuration: (v: number) => void;
+
+    // Render resolution
+    resolutionHeight: number;
+    setResolutionHeight: (v: number) => void;
+
+    // Orientation
+    orientation: 'vertical' | 'horizontal';
+    setOrientation: (v: 'vertical' | 'horizontal') => void;
+
     packagingText: string;
     setPackagingText: (v: string) => void;
     isExporting: boolean;
@@ -653,6 +667,17 @@ export const useStudioStore = create<StudioState>((set) => ({
     setOutroDuration: (v) => set({ outroDuration: v }),
     setBgmVolume: (v) => set({ bgmVolume: v }),
 
+    fadeEnabled: true,
+    fadeDuration: 0.8,
+    setFadeEnabled: (v) => set({ fadeEnabled: v }),
+    setFadeDuration: (v) => set({ fadeDuration: v }),
+
+    resolutionHeight: 1080,
+    setResolutionHeight: (v) => set({ resolutionHeight: v }),
+
+    orientation: 'vertical',
+    setOrientation: (v) => set({ orientation: v }),
+
     packagingText: '',
     setPackagingText: (v) => set({ packagingText: v }),
     isExporting: false,
@@ -733,3 +758,45 @@ export const useAssistantStore = create<AssistantState>((set) => ({
     clearMessages: () => set({ messages: [] }),
     setInstructionOverride: (v) => set({ instructionOverride: v }),
 }));
+
+// ── Render Queue Store (Persisted) ────────────────────────────────────────
+
+export interface RenderJob {
+    jobId: string;
+    projectName: string;
+    status: 'waiting' | 'active' | 'completed' | 'failed' | 'uploading';
+    progress: number;
+    error?: string;
+    gdriveUrl?: string;
+    createdAt: number;
+}
+
+interface RenderQueueState {
+    jobs: RenderJob[];
+    addJob: (job: RenderJob) => void;
+    updateJob: (jobId: string, data: Partial<RenderJob>) => void;
+    removeJob: (jobId: string) => void;
+    clearCompleted: () => void;
+}
+
+export const useRenderQueueStore = create<RenderQueueState>()(
+    persist(
+        (set) => ({
+            jobs: [],
+            addJob: (job) => set((s) => ({ jobs: [job, ...s.jobs] })),
+            updateJob: (id, data) =>
+                set((s) => ({
+                    jobs: s.jobs.map((j) => (j.jobId === id ? { ...j, ...data } : j)),
+                })),
+            removeJob: (id) =>
+                set((s) => ({
+                    jobs: s.jobs.filter((j) => j.jobId !== id),
+                })),
+            clearCompleted: () =>
+                set((s) => ({
+                    jobs: s.jobs.filter((j) => j.status !== 'completed'),
+                })),
+        }),
+        { name: 'studio-render-queue' }
+    )
+);

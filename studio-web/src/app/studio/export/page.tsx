@@ -6,7 +6,7 @@ import {
     Download, Loader2, ArrowLeft, FileArchive, CheckCircle,
     Upload, Settings2, Wand2, Music, RefreshCw, Video, Clapperboard, Image as ImageIcon
 } from "lucide-react";
-import { useStudioStore, usePersonaStore, useSettingsStore } from "@/lib/store";
+import { useStudioStore, usePersonaStore, useSettingsStore, useRenderQueueStore } from "@/lib/store";
 import JSZip from "jszip";
 import { callAI } from "@/lib/api";
 
@@ -42,6 +42,9 @@ export default function ExportPage() {
         subtitleFont, subtitleFontSize, setSubtitleFont, setSubtitleFontSize,
         coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
         setCoverDuration, setBrollDuration, setIntroDuration, setOutroDuration, setBgmVolume,
+        fadeEnabled, fadeDuration, setFadeEnabled, setFadeDuration,
+        resolutionHeight, setResolutionHeight,
+        orientation, setOrientation,
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const { geminiApiKey, openaiApiKey, aiProvider, groqApiKey, setSettings } = useSettingsStore();
@@ -60,7 +63,7 @@ export default function ExportPage() {
     const [selectedBrollIndex, setSelectedBrollIndex] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
-    const CLOUD_RENDER_API = "http://34.87.54.169:3001";
+    const CLOUD_RENDER_API = "http://136.110.23.3:3001";
 
     // Drag state
     const canvasRef = useRef<HTMLDivElement>(null);
@@ -462,24 +465,31 @@ export default function ExportPage() {
             setCloudStatus(prev => ({ ...prev, state: "กำลังส่งเข้า Cloud ☁️..." }));
             const formData = new FormData();
             formData.append('zipFile', await zip.generateAsync({ type: "blob" }), `project_${Date.now()}.zip`);
+            formData.append('renderConfig', JSON.stringify({
+                enableFade: fadeEnabled,
+                fadeDuration: fadeDuration,
+                resolutionHeight: resolutionHeight,
+                enableZoom: false,
+                orientation: orientation,
+            }));
             const uploadRes = await fetch(`${CLOUD_RENDER_API}/render`, { method: 'POST', body: formData });
             if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);
             const { jobId } = await uploadRes.json();
-            setCloudJobId(jobId);
-            let isDone = false;
-            for (let attempt = 0; attempt < 120 && !isDone; attempt++) {
-                await new Promise(r => setTimeout(r, 5000));
-                try {
-                    const statusRes = await fetch(`${CLOUD_RENDER_API}/status/${jobId}`);
-                    const statusData = await statusRes.json();
-                    setCloudStatus({ state: statusData.state, progress: statusData.progress || 0, isReady: statusData.state === 'completed' });
-                    if (statusData.state === 'completed') { setRendering(false); isDone = true; }
-                    if (statusData.state === 'failed') throw new Error('Cloud render failed');
-                } catch (pollErr) {
-                    if (pollErr instanceof Error && pollErr.message.includes('failed')) throw pollErr;
-                }
-            }
-            if (!isDone) throw new Error('Timeout: การเรนเดอร์ใช้เวลานานเกินไป');
+
+            // Add job to global queue
+            useRenderQueueStore.getState().addJob({
+                jobId,
+                projectName: (scriptJson.projectInfo as Record<string, unknown>)?.title as string || "Video Project",
+                status: 'waiting',
+                progress: 0,
+                createdAt: Date.now()
+            });
+
+            // Redirect to Status Step
+            setRendering(false);
+            setStep(6 as any);
+            router.push('/studio/status');
+
         } catch (e: unknown) {
             setError(`Cloud Error: ${e instanceof Error ? e.message : String(e)}`);
             setRendering(false);
@@ -665,6 +675,80 @@ export default function ExportPage() {
                     {/* Render Options */}
                     <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-slate-800/30 to-black/30">
                         <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><Settings2 className="text-slate-400" size={13} /> Render Options</h3>
+
+                        {/* Orientation Picker */}
+                        <div className="mb-3">
+                            <p className="text-[10px] text-white/50 mb-1.5">รูปแบบวิดีโอ (Orientation)</p>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button onClick={() => setOrientation('vertical')}
+                                    className={`py-2 text-xs rounded-lg border font-medium transition-all flex items-center justify-center gap-1.5 ${orientation === 'vertical'
+                                            ? 'bg-violet-600/40 border-violet-400/60 text-violet-200'
+                                            : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
+                                        }`}>
+                                    <span className="text-base leading-none">📱</span> 9:16 Vertical
+                                </button>
+                                <button onClick={() => setOrientation('horizontal')}
+                                    className={`py-2 text-xs rounded-lg border font-medium transition-all flex items-center justify-center gap-1.5 ${orientation === 'horizontal'
+                                            ? 'bg-blue-600/40 border-blue-400/60 text-blue-200'
+                                            : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
+                                        }`}>
+                                    <span className="text-base leading-none">🖥️</span> 16:9 Horizontal
+                                </button>
+                            </div>
+                            <p className="text-[9px] text-white/30 mt-1">
+                                {orientation === 'vertical' ? '9:16 — TikTok / Reels / YouTube Shorts' : '16:9 — YouTube / Landscape'}
+                            </p>
+                        </div>
+
+                        <hr className="border-white/5 mb-3" />
+
+                        {/* Resolution Picker */}
+                        <div className="mb-3">
+                            <p className="text-[10px] text-white/50 mb-1.5">ความละเอียดวิดีโอ (Resolution)</p>
+                            <div className="grid grid-cols-3 gap-1.5">
+                                {([480, 720, 1080] as const).map(r => (
+                                    <button key={r} onClick={() => setResolutionHeight(r)}
+                                        className={`py-1.5 text-xs rounded-lg border font-medium transition-all ${resolutionHeight === r
+                                            ? 'bg-violet-600/40 border-violet-400/60 text-violet-200'
+                                            : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
+                                            }`}
+                                    >
+                                        {r}p {r === 480 ? '⚡' : r === 720 ? '✅' : '🎬'}
+                                    </button>
+                                ))}
+                            </div>
+                            <p className="text-[9px] text-white/30 mt-1">
+                                {resolutionHeight === 480 ? '480p — ทดสอบเร็วมาก' : resolutionHeight === 720 ? '720p — HD มาตรฐาน' : '1080p — Full HD โปรดักชั่น'}
+                            </p>
+                        </div>
+
+                        <hr className="border-white/5 mb-3" />
+
+                        {/* Fade Transition Toggle */}
+                        <div className="mb-3">
+                            <div className="flex items-center justify-between mb-2">
+                                <p className="text-[10px] text-white/50">Fade Transition (เฟดภาพ)</p>
+                                <button onClick={() => setFadeEnabled(!fadeEnabled)}
+                                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${fadeEnabled ? 'bg-violet-600' : 'bg-white/10'
+                                        }`}
+                                >
+                                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${fadeEnabled ? 'translate-x-4' : 'translate-x-1'
+                                        }`} />
+                                </button>
+                            </div>
+                            {fadeEnabled && (
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[10px] text-white/40 shrink-0">ความเร็ว:</span>
+                                    <input type="range" min={0.2} max={2} step={0.1} value={fadeDuration}
+                                        onChange={(e) => setFadeDuration(parseFloat(e.target.value))}
+                                        className="flex-1 accent-violet-500 h-1.5 cursor-pointer" />
+                                    <span className="text-[10px] text-white font-mono w-10 text-right">{fadeDuration.toFixed(1)}s</span>
+                                </div>
+                            )}
+                        </div>
+
+                        <hr className="border-white/5 mb-3" />
+
                         <div className="grid grid-cols-2 gap-2 text-[10px]">
                             <div>
                                 <p className="text-white/50 mb-1">Cover Duration (s)</p>
@@ -679,14 +763,16 @@ export default function ExportPage() {
                         </div>
                     </div>
 
-                    {/* Export Summary */}
+                    {/* Project Preview card */}
                     <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-green-900/5 to-black/30">
-                        <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><FileArchive className="text-green-400" size={13} /> Export</h3>
+                        <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><ImageIcon className="text-green-400" size={13} /> Project Preview</h3>
                         <div className="space-y-1 text-[10px] mb-3">
                             <div className="flex justify-between text-white/50"><span>ฉาก:</span><span className="text-white">{parsedChunks.length}</span></div>
                             <div className="flex justify-between text-white/50"><span>เสียง:</span><span className={audioCount === parsedChunks.length && audioCount > 0 ? "text-green-400" : "text-yellow-400"}>{audioCount}/{parsedChunks.length}</span></div>
                             <div className="flex justify-between text-white/50"><span>ภาพ:</span><span className={imageCount > 0 ? "text-green-400" : "text-yellow-400"}>{imageCount}/{parsedChunks.length}</span></div>
                             <div className="flex justify-between text-white/50"><span>DNA Cover:</span><span className={dnaCoverFile ? "text-green-400" : "text-white/30"}>{dnaCoverFile ? "✅ พร้อม" : "—"}</span></div>
+                            <div className="flex justify-between text-white/50"><span>Resolution:</span><span className="text-violet-300 font-mono">{resolutionHeight}p</span></div>
+                            <div className="flex justify-between text-white/50"><span>Fade:</span><span className={fadeEnabled ? "text-green-400" : "text-white/30"}>{fadeEnabled ? `${fadeDuration.toFixed(1)}s` : "ปิด"}</span></div>
                         </div>
                         {done && <p className="text-[10px] text-green-400 flex items-center gap-1 mb-2"><CheckCircle size={10} /> ดาวน์โหลดเสร็จแล้ว!</p>}
                         {error && <p className="text-[10px] text-red-400 mb-2 break-all">{error}</p>}
@@ -696,7 +782,7 @@ export default function ExportPage() {
                         </button>
                         <button onClick={handleCloudRender} disabled={rendering || building || parsedChunks.length === 0 || cloudStatus.isReady}
                             className="w-full py-2.5 rounded-lg font-bold text-white text-xs bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 flex items-center justify-center gap-2 disabled:opacity-50">
-                            {rendering ? <><Loader2 size={13} className="animate-spin" /> {cloudStatus.state || 'กำลังส่งขึ้น Cloud...'}</> : <><Upload size={13} /> 🚀 Cloud Render</>}
+                            {rendering ? <><Loader2 size={13} className="animate-spin" /> {cloudStatus.state || 'กำลังส่งขึ้น Cloud...'}</> : <><Upload size={13} /> 🚀 Cloud Render ({resolutionHeight}p)</>}
                         </button>
                         {(rendering || cloudStatus.isReady || cloudJobId) && (
                             <div className="mt-2 bg-indigo-900/20 border border-indigo-500/30 rounded-lg p-2">

@@ -5,3 +5,4 @@ workdirs/
 uploads/
 *.zip
 *.mp4
+service-account.json

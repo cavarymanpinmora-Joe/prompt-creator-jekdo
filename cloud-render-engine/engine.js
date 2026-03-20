@@ -135,12 +135,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             }
 
             const SCENE_GAP_SECONDS = 1.5;
-            const FADE_DURATION_SEC = 1.0;
+            const FADE_DURATION_SEC = config.fadeDuration !== undefined ? parseFloat(config.fadeDuration) : 0.8;
 
             const renderConfig = {
-                resolutionHeight: config.resolutionHeight ? parseInt(config.resolutionHeight) : 1920,
+                resolutionHeight: config.resolutionHeight ? parseInt(config.resolutionHeight) : 1080,
                 orientation: config.orientation || 'vertical',
-                enableZoom: config.enableZoom !== undefined ? config.enableZoom : true,
+                enableZoom: config.enableZoom !== undefined ? config.enableZoom : false,  // DEFAULT OFF — zoompan is CPU-heavy
                 enableFade: config.enableFade !== undefined ? config.enableFade : true,
                 enableBgm: config.enableBgm !== undefined ? config.enableBgm : true,
                 customBgmPath: config.customBgmPath || null,
