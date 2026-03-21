@@ -446,6 +446,7 @@ export default function ExportPage() {
                     text: chunk.text, duration: chunk.audioDuration || 5,
                     subtitles: chunk.subtitles || [],
                 };
+                console.log(`[CloudRender] Scene ${i + 1}: OST fontSize=${sceneOst.fontSize}px font=${sceneOst.font}`);
                 if (chunk.audioBlob) {
                     const dur = await getAudioDuration(chunk.audioBlob);
                     scene.duration = Math.ceil(dur);
