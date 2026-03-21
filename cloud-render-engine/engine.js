@@ -98,6 +98,9 @@ class VideoEngine {
         const canvasH = this.script.projectInfo?.canvasHeight || 640;
         const canvasW = this.script.projectInfo?.canvasWidth || 360;
         const fontScale = isHorizontal ? (resWidth / canvasW) : (resHeight / canvasH);
+        console.log(`[_assLayout] orientation=${renderConfig.orientation} video=${resWidth}x${resHeight}`);
+        console.log(`[_assLayout] projectInfo.canvasWidth=${this.script.projectInfo?.canvasWidth} projectInfo.canvasHeight=${this.script.projectInfo?.canvasHeight}`);
+        console.log(`[_assLayout] using canvasW=${canvasW} canvasH=${canvasH} → fontScale=${fontScale.toFixed(4)}`);
         return { isHorizontal, resHeight, resWidth, canvasH, canvasW, fontScale };
     }
 
