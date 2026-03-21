@@ -42,8 +42,8 @@ class VideoEngine {
         if (effect === 'glow') {
             return [
                 `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`,
-                `Dialogue: 2,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&HB6&\\bord4\\blur4.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`,
-                `Dialogue: 3,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&HD2&\\bord2.2\\blur1.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`
+                `Dialogue: 2,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&HDB&\\bord4\\blur4.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`,
+                `Dialogue: 3,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&HE9&\\bord2.2\\blur1.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`
             ];
         }
         const bounds = this.estimateOstBounds(cleanTitle, fontSize);

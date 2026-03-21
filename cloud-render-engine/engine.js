@@ -72,8 +72,8 @@ class VideoEngine {
 
                 // Add the pulsing glow layers for this chunk of time
                 // \\fad MUST be inside the {...} override block
-                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&H40&\\bord6\\blur6\\shad0\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\n`);
-                lines.push(`Dialogue: 3,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&H60&\\bord4\\blur3\\shad0\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\n`);
+                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&HA0&\\bord6\\blur6\\shad0\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\n`);
+                lines.push(`Dialogue: 3,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&HB0&\\bord4\\blur3\\shad0\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\n`);
 
                 t += cycleDuration;
             }
