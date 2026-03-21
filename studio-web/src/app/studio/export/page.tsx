@@ -88,7 +88,7 @@ export default function ExportPage() {
             const ch = container.clientHeight;
             const sx = cw / canvasSize.w;
             const sy = ch / canvasSize.h;
-            setPreviewScale(Math.min(sx, sy, 1));  // never scale up beyond 1
+            setPreviewScale(Math.min(sx, sy));  // scale to fit container
         };
         updateScale();
         const ro = new ResizeObserver(updateScale);
