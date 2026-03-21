@@ -46,11 +46,45 @@ class VideoEngine {
             return [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
         }
         if (effect === 'glow') {
-            return [
-                `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`,
-                `Dialogue: 2,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&HB6&\\bord4\\blur4.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`,
-                `Dialogue: 3,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&HD2&\\bord2.2\\blur1.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`
-            ];
+            const lines = [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\\n`];
+
+            // Simulate Breathing Glow (2s cycle like CSS: 1s fade in, 1s fade out)
+            const cycleDuration = 2.0;
+
+            let t = currentTime;
+            // Make the base glow stronger and wider
+            // \\1a&HFF& = transparent core text for glow layer
+            // \\3c&H80DBFF& = color
+            // \\3a = alpha for the glow (lower = more solid)
+            const inGlowBase = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&H40&\\bord6\\blur6\\shad0`;
+            const outGlowBase = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&H60&\\bord4\\blur3\\shad0`;
+
+            while (t < currentTime + duration) {
+                const segStart = t;
+                // Cap segment end exactly at the duration boundary
+                const segEnd = Math.min(t + cycleDuration, currentTime + duration);
+                if (segEnd <= segStart) break;
+
+                const segStartStr = this.formatAssTime(segStart);
+                const segEndStr = this.formatAssTime(segEnd);
+
+                // Time difference in ms for this segment
+                const segMs = Math.round((segEnd - segStart) * 1000);
+
+                // Standard breathing is 2000ms. Half is 1000 fade-in, 1000 fade-out
+                // If segment is cut short, cap fades to half the actual segment length
+                const halfCycleMs = 1000;
+                const fadeInMs = Math.min(halfCycleMs, Math.round(segMs / 2));
+                const fadeOutMs = Math.min(halfCycleMs, segMs - fadeInMs);
+
+                // Add the pulsing glow layers for this chunk of time
+                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,${inGlowBase}\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\\n`);
+                lines.push(`Dialogue: 3,${segStartStr},${segEndStr},Title,,0,0,0,,${outGlowBase}\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\\n`);
+
+                t += cycleDuration;
+            }
+
+            return lines;
         }
         const bounds = this.estimateOstBounds(cleanTitle, fontSize);
         const bandWidth = Math.max(Math.round(fontSize * 1.1), Math.round(bounds.width * 0.18));
