@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRenderQueueStore } from "@/lib/store";
+import { useRenderQueueStore, useSettingsStore } from "@/lib/store";
 import {
     Download, Activity, Trash2, FileArchive, Loader2,
     CheckCircle2, XCircle, ExternalLink, Clock, Cpu, RefreshCw
 } from "lucide-react";
-
-const CLOUD_RENDER_API = "http://34.124.188.225:3001";
 
 function formatDuration(ms: number): string {
     const s = Math.floor(ms / 1000);
@@ -43,7 +41,9 @@ function StatusChip({ status }: { status: string }) {
 
 export default function StatusPage() {
     const { jobs, updateJob, removeJob, clearCompleted } = useRenderQueueStore();
+    const { cloudRenderApi } = useSettingsStore();
     const [now, setNow] = useState(Date.now());
+    const CLOUD_RENDER_API = cloudRenderApi;
 
     // Polling + live clock
     useEffect(() => {
@@ -198,10 +198,10 @@ export default function StatusPage() {
                                 {jobs.filter(j => j !== activeJob).map(job => (
                                     <div key={job.jobId}
                                         className={`relative glass-card rounded-xl border overflow-hidden transition-all ${job.status === 'completed'
-                                                ? 'border-emerald-500/20 bg-emerald-950/10'
-                                                : job.status === 'failed'
-                                                    ? 'border-red-500/20 bg-red-950/10'
-                                                    : 'border-white/10 bg-black/30'
+                                            ? 'border-emerald-500/20 bg-emerald-950/10'
+                                            : job.status === 'failed'
+                                                ? 'border-red-500/20 bg-red-950/10'
+                                                : 'border-white/10 bg-black/30'
                                             }`}>
                                         {/* Top line */}
                                         {job.status === 'completed' && <div className="absolute top-0 left-0 right-0 h-0.5 bg-emerald-500" />}
@@ -249,8 +249,8 @@ export default function StatusPage() {
                                                             target="_blank" rel="noreferrer"
                                                             onClick={e => job.status !== 'completed' && e.preventDefault()}
                                                             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${job.status === 'completed'
-                                                                    ? 'bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-300'
-                                                                    : 'bg-white/5 border border-white/5 text-white/20 cursor-not-allowed'
+                                                                ? 'bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-300'
+                                                                : 'bg-white/5 border border-white/5 text-white/20 cursor-not-allowed'
                                                                 }`}>
                                                             <Download size={12} /> MP4
                                                         </a>

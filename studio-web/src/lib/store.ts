@@ -114,6 +114,8 @@ interface SettingsState {
     googleImageModel: string;
     // Whisper Engine
     groqApiKey: string;
+    // Cloud Render
+    cloudRenderApi: string;
     // Setters
     setSettings: (s: Partial<SettingsState>) => void;
 }
@@ -136,6 +138,7 @@ export const useSettingsStore = create<SettingsState>()(
             kieImageModel: 'nano-banana-2',
             googleImageModel: 'gemini-3.1-flash-image-preview',
             groqApiKey: '',
+            cloudRenderApi: 'http://34.124.188.225:3001',
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),
         {

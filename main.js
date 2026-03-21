@@ -254,6 +254,7 @@ let state = {
     // Image Generation settings
     imageProvider: localStorage.getItem("image_provider") || "flux",
     fluxBaseUrl: localStorage.getItem("flux_base_url") || "",
+    cloudRenderApi: localStorage.getItem("cloud_render_api") || "http://34.124.188.225:3001",
     googleImageModel: localStorage.getItem("google_image_model") || "gemini-3.1-flash-image-preview",
     productImage: null,
     modelImage: null,
@@ -428,6 +429,7 @@ const els = {
     geminiTtsModelSelect: document.getElementById('geminiTtsModelSelect'),
     kieApiKeyInput: document.getElementById('kieApiKey'),
     elevenLabsApiKeyInput: document.getElementById('elevenLabsApiKey'),
+    cloudRenderApiInput: document.getElementById('cloudRenderApi'),
     toggleKieApiKeyBtn: document.getElementById('toggleKieApiKey'),
     toggleElevenLabsApiKeyBtn: document.getElementById('toggleElevenLabsApiKey'),
     // Image Generation Settings (Step 4)
@@ -496,6 +498,7 @@ function init() {
     els.geminiTtsModelSelect.value = state.geminiTtsModel;
     // Restore Image Generation settings
     if (state.fluxBaseUrl) els.fluxBaseUrlInput.value = state.fluxBaseUrl;
+    if (state.cloudRenderApi) els.cloudRenderApiInput.value = state.cloudRenderApi;
     // Restore image provider radio
     let imgProvRadioId = 'imgProviderFlux';
     if (state.imageProvider === 'kie') imgProvRadioId = 'imgProviderKie';
@@ -1314,6 +1317,8 @@ function setupSettingsEvents() {
         localStorage.setItem("image_provider", selectedImageProvider);
         state.fluxBaseUrl = els.fluxBaseUrlInput.value.trim();
         localStorage.setItem("flux_base_url", state.fluxBaseUrl);
+        state.cloudRenderApi = els.cloudRenderApiInput.value.trim();
+        localStorage.setItem("cloud_render_api", state.cloudRenderApi);
         // Show/hide image settings groups based on provider
         if (els.fluxImageSettingsGroup) els.fluxImageSettingsGroup.style.display = selectedImageProvider === 'flux' ? 'block' : 'none';
         if (els.kieImageSettingsGroup) els.kieImageSettingsGroup.style.display = selectedImageProvider === 'kie' ? 'block' : 'none';
@@ -1339,10 +1344,12 @@ function setupSettingsEvents() {
             state.openaiApiKey = "";
             state.kieApiKey = "";
             state.elevenLabsApiKey = "";
+            state.cloudRenderApi = "http://34.124.188.225:3001";
             els.apiKeyInput.value = "";
             els.openaiApiKeyInput.value = "";
             els.kieApiKeyInput.value = "";
             els.elevenLabsApiKeyInput.value = "";
+            els.cloudRenderApiInput.value = "http://34.124.188.225:3001";
             updateApiStatus(false);
             showToast("ถอด Key เรียบร้อย", "info");
             els.settingsModal.style.display = "none";
@@ -5233,15 +5240,15 @@ async function studioDownloadZip() {
     } catch (error) {
         console.error("ZIP Generation Error:", error);
         showToast("❌ เกิดข้อผิดพลาดในการสร้างไฟล์ ZIP", "error");
-} finally {
-    downloadBtn.disabled = false;
-    downloadBtn.innerHTML = originalText;
-}
+    } finally {
+        downloadBtn.disabled = false;
+        downloadBtn.innerHTML = originalText;
+    }
 }
 window.studioDownloadZip = studioDownloadZip;
 
 // --- Cloud Render Implementation ---
-const CLOUD_RENDER_API = 'http://34.124.188.225:3001';
+const getCloudRenderApi = () => document.getElementById('cloudRenderApiInput')?.value.trim() || state.cloudRenderApi || 'http://34.124.188.225:3001';
 
 async function studioCloudRender() {
     const cloudBtn = document.getElementById('studioCloudRenderBtn');
@@ -5358,7 +5365,8 @@ async function studioCloudRender() {
         const formData = new FormData();
         formData.append('zipFile', zipBlob, `project_${Date.now()}.zip`);
 
-        const uploadRes = await fetch(`${CLOUD_RENDER_API}/render`, { method: 'POST', body: formData });
+        const cloudApi = getCloudRenderApi();
+        const uploadRes = await fetch(`${cloudApi}/render`, { method: 'POST', body: formData });
         if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);
         const uploadData = await uploadRes.json();
         const { jobId } = uploadData;
@@ -5379,7 +5387,8 @@ async function studioCloudRender() {
             attempts++;
 
             try {
-                const statusRes = await fetch(`${CLOUD_RENDER_API}/status/${jobId}`);
+                const cloudApi = getCloudRenderApi();
+                const statusRes = await fetch(`${cloudApi}/status/${jobId}`);
                 const statusData = await statusRes.json();
 
                 const { state, progress, isReady } = statusData;
@@ -5394,7 +5403,7 @@ async function studioCloudRender() {
                     if (downloadEl) {
                         downloadEl.style.display = 'flex';
                         const dlLink = document.getElementById('studioCloudDownloadLink');
-                        if (dlLink) dlLink.href = `${CLOUD_RENDER_API}/download/${jobId}`;
+                        if (dlLink) dlLink.href = `${cloudApi}/download/${jobId}`;
                     }
                     showToast("🎬 วิดีโอเรนเดอร์เสร็จแล้ว! กดดาวน์โหลด MP4 ด้านล่างได้เลยครับ", "success");
                 } else if (state === 'failed') {

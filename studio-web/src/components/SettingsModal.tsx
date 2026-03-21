@@ -286,6 +286,23 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                             </p>
                         )}
                     </section>
+
+                    {/* ─ Section 4: Cloud Render ─ */}
+                    <section className="p-6 rounded-2xl bg-[#1e1e2d] border border-slate-800 text-sm">
+                        <h3 className="text-lg font-bold text-indigo-400 mb-5 flex items-center gap-2">
+                            <span className="text-xl">🖥️</span> เครื่องเรนเดอร์ (Cloud Render)
+                        </h3>
+                        <div>
+                            <label className="block text-slate-400 mb-2 font-medium">Cloud Render API (URL)</label>
+                            <input
+                                value={s.cloudRenderApi}
+                                onChange={(e) => s.setSettings({ cloudRenderApi: e.target.value })}
+                                placeholder="http://34.124.188.225:3001"
+                                className="w-full bg-[#111827] border border-slate-700 rounded-xl px-4 py-3 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50"
+                            />
+                            <p className="text-xs text-slate-500 mt-2">ระบุ URL ของเซิร์ฟเวอร์เรนเดอร์ เช่น <code>http://your-ip:3001</code></p>
+                        </div>
+                    </section>
                 </div>
 
                 {/* Footer Buttons */}

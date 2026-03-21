@@ -97,10 +97,14 @@ class VideoEngine {
             ? Math.round((resHeight * 16) / 9)
             : Math.round((resHeight * 9) / 16);
 
-        const resScale = resHeight / 1080;
-        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * resScale);
-        const titleFontSize = Math.round(48 * resScale);
+        // [Font Scale] Use canvas dimensions from projectInfo for accurate scaling
+        const canvasH = this.script.projectInfo?.canvasHeight || 640;
+        const canvasW = this.script.projectInfo?.canvasWidth || 360;
+        const fontScale = isHorizontal ? (resWidth / canvasW) : (resHeight / canvasH);
+        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale);
+        const titleFontSize = Math.round(48 * fontScale);
         const subtitleFont = renderConfig.subtitleFontFamily || 'Inter';
+        console.log(`[SubtitleScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${renderConfig.subtitleFontSize}->${defaultFontSize}px`);
 
         let assContent = `[Script Info]
 Title: Video Automation Studio Subtitles

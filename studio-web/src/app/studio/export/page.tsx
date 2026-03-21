@@ -47,7 +47,7 @@ export default function ExportPage() {
         orientation, setOrientation,
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
-    const { geminiApiKey, openaiApiKey, aiProvider, groqApiKey, setSettings } = useSettingsStore();
+    const { geminiApiKey, openaiApiKey, aiProvider, groqApiKey, cloudRenderApi, setSettings } = useSettingsStore();
 
     // Local UI state
     const [building, setBuilding] = useState(false);
@@ -63,7 +63,7 @@ export default function ExportPage() {
     const [selectedBrollIndex, setSelectedBrollIndex] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
-    const CLOUD_RENDER_API = "http://34.124.188.225:3001";
+    const CLOUD_RENDER_API = cloudRenderApi;
 
     // Drag state
     const canvasRef = useRef<HTMLDivElement>(null);
@@ -703,15 +703,15 @@ export default function ExportPage() {
                             <div className="grid grid-cols-2 gap-2">
                                 <button onClick={() => setOrientation('vertical')}
                                     className={`py-2 text-xs rounded-lg border font-medium transition-all flex items-center justify-center gap-1.5 ${orientation === 'vertical'
-                                            ? 'bg-violet-600/40 border-violet-400/60 text-violet-200'
-                                            : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
+                                        ? 'bg-violet-600/40 border-violet-400/60 text-violet-200'
+                                        : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
                                         }`}>
                                     <span className="text-base leading-none">📱</span> 9:16 Vertical
                                 </button>
                                 <button onClick={() => setOrientation('horizontal')}
                                     className={`py-2 text-xs rounded-lg border font-medium transition-all flex items-center justify-center gap-1.5 ${orientation === 'horizontal'
-                                            ? 'bg-blue-600/40 border-blue-400/60 text-blue-200'
-                                            : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
+                                        ? 'bg-blue-600/40 border-blue-400/60 text-blue-200'
+                                        : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
                                         }`}>
                                     <span className="text-base leading-none">🖥️</span> 16:9 Horizontal
                                 </button>
@@ -836,7 +836,7 @@ export default function ExportPage() {
                         onMouseUp={handleMouseUp}
                         onMouseLeave={handleMouseUp}
                         className="relative w-full rounded-xl overflow-hidden shadow-2xl border border-white/10 select-none"
-                        style={{ aspectRatio: "16/9", background: "#0a0a0f", cursor: isDragging.current ? "grabbing" : "default" }}
+                        style={{ aspectRatio: orientation === 'vertical' ? "9/16" : "16/9", background: "#0a0a0f", cursor: isDragging.current ? "grabbing" : "default" }}
                     >
                         {/* Background image */}
                         {canvasBg && (
