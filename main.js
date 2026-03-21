@@ -5069,7 +5069,7 @@ async function studioDownloadZip() {
                 visualCues: (chunk.visualCues || []).map(vc => ({ ...vc, imageFile: null })),
                 onScreenText: {
                     text: chunk.onScreenText || chunk.cue || '',
-                    x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false
+                    x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', effect: 'none', glowEffect: false
                 }
             }))
         };
@@ -5268,7 +5268,7 @@ async function studioCloudRender() {
                 imageFile: null, audioFile: null,
                 text: chunk.text || '', duration: 5,
                 visualCues: (chunk.visualCues || []).map(vc => ({ ...vc, imageFile: null })),
-                onScreenText: { text: chunk.onScreenText || chunk.cue || '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false }
+                onScreenText: { text: chunk.onScreenText || chunk.cue || '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', effect: 'none', glowEffect: false }
             }))
         };
 

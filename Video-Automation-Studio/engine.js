@@ -17,6 +17,69 @@ class VideoEngine {
         this.script = scriptData;
     }
 
+    getOstEffect(ost) {
+        const effect = typeof ost?.effect === 'string' ? ost.effect.toLowerCase() : '';
+        if (effect === 'glow' || effect === 'shimmer') {
+            return effect;
+        }
+        return ost?.glowEffect ? 'glow' : 'none';
+    }
+
+    estimateOstBounds(text, fontSize) {
+        const lines = String(text || '').split('\\N');
+        const longestLine = lines.reduce((max, line) => Math.max(max, line.length), 0) || 1;
+        return {
+            width: Math.max(Math.round(fontSize * 3.2), Math.round(longestLine * fontSize * 0.7)),
+            height: Math.max(fontSize, Math.round(lines.length * fontSize * 1.35))
+        };
+    }
+
+    buildOstDialogueLines({ effect, startStr, endStr, currentTime, duration, posX, posY, fontFamily, fontSize, cleanTitle, fadeDur }) {
+        const baseTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord1.2\\shad2\\4c&H000000&\\fad(${fadeDur},${fadeDur})}`;
+        if (effect === 'none') {
+            return [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+        }
+        if (effect === 'glow') {
+            return [
+                `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`,
+                `Dialogue: 2,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&HB6&\\bord4\\blur4.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`,
+                `Dialogue: 3,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&HD2&\\bord2.2\\blur1.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`
+            ];
+        }
+        const bounds = this.estimateOstBounds(cleanTitle, fontSize);
+        const bandWidth = Math.max(Math.round(fontSize * 1.1), Math.round(bounds.width * 0.18));
+        const sweepSpan = bounds.width + bandWidth * 2;
+        const top = Math.max(0, posY - Math.round(fontSize * 0.18));
+        const bottom = posY + bounds.height + Math.round(fontSize * 0.12);
+        const cycleDuration = 2.8;
+        const stepCount = 4;
+        const lines = [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+        let t = currentTime;
+        while (t < currentTime + duration) {
+            const cycleEnd = Math.min(t + cycleDuration, currentTime + duration);
+            const activeDuration = cycleEnd - t;
+            const stepDuration = activeDuration / stepCount;
+            for (let step = 0; step < stepCount; step++) {
+                const segStart = t + step * stepDuration;
+                const segEnd = Math.min(segStart + stepDuration * 0.88, currentTime + duration);
+                if (segEnd <= segStart) {
+                    continue;
+                }
+                const progress = stepCount === 1 ? 0.5 : step / (stepCount - 1);
+                const bandLeft = Math.round(posX - bandWidth + progress * sweepSpan);
+                const bandRight = bandLeft + bandWidth;
+                const segStartStr = this.formatAssTime(segStart);
+                const segEndStr = this.formatAssTime(segEnd);
+                const segmentMs = Math.max(120, Math.round((segEnd - segStart) * 1000));
+                const segFadeIn = Math.min(160, Math.round(segmentMs * 0.35));
+                const segFadeOut = Math.min(220, Math.round(segmentMs * 0.45));
+                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\clip(${bandLeft},${top},${bandRight},${bottom})\\1c&HEDF8FF&\\1a&H54&\\bord0\\blur0.8\\shad0\\fad(${segFadeIn},${segFadeOut})}${cleanTitle}\n`);
+            }
+            t += cycleDuration;
+        }
+        return lines;
+    }
+
     /**
      * Generate an .ass subtitle file from the script scenes.
      * Supports dual-layer: Title (on-screen text) + Default (narration subtitle)
@@ -70,34 +133,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 const posX = Math.round((ost.x / 100) * resWidth);
                 const posY = Math.round((ost.y / 100) * resHeight);
                 const fontSize = Math.round((ost.fontSize || 48) * resScale);
-                const fontFamily = ost.fontFamily || 'Kanit';
+                const fontFamily = ost.fontFamily || ost.font || 'Kanit';
                 const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
-                const baseStyle = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}}`;
-
-                if (ost.glowEffect) {
-                    // Breathing Glow using dual-layer fad approach:
-                    // Layer A: Base text always visible (thin border)
-                    // Layer B: Glow text fades in/out with \fad (thick border)
-                    const cycleDuration = 3; // seconds per glow cycle
-                    const fadeMs = Math.round((cycleDuration / 2) * 1000); // fade duration in ms
-
-                    // Base layer - always visible, thin border
-                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord2\\shad1}${cleanTitle}\n`;
-
-                    // Glow layers - staggered fade-in/fade-out cycles
-                    let t = currentTime;
-                    while (t < currentTime + duration) {
-                        const segEnd = Math.min(t + cycleDuration, currentTime + duration);
-                        const segStartStr = this.formatAssTime(t);
-                        const segEndStr = this.formatAssTime(segEnd);
-                        // Thick glowing border that fades in then fades out
-                        assContent += `Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\bord6\\shad3\\3c&HFFFFFF&\\fad(${fadeMs},${fadeMs})}${cleanTitle}\n`;
-                        t += cycleDuration;
-                    }
-                } else {
-                    // Static title (no animation)
-                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseStyle}${cleanTitle}\n`;
-                }
+                const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
+                const ostLines = this.buildOstDialogueLines({
+                    effect: this.getOstEffect(ost),
+                    startStr,
+                    endStr,
+                    currentTime,
+                    duration,
+                    posX,
+                    posY,
+                    fontFamily,
+                    fontSize,
+                    cleanTitle,
+                    fadeDur
+                });
+                assContent += ostLines.join('');
             }
 
             // Layer 0: Narration Subtitle (bottom-center, default style)

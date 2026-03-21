@@ -7,7 +7,7 @@ import {
     CheckCircle2, XCircle, ExternalLink, Clock, Cpu, RefreshCw
 } from "lucide-react";
 
-const CLOUD_RENDER_API = "http://136.110.23.3:3001";
+const CLOUD_RENDER_API = "http://35.186.144.71:3001";
 
 function formatDuration(ms: number): string {
     const s = Math.floor(ms / 1000);

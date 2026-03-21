@@ -23,6 +23,69 @@ class VideoEngine {
         this.script = scriptData;
     }
 
+    getOstEffect(ost) {
+        const effect = typeof ost?.effect === 'string' ? ost.effect.toLowerCase() : '';
+        if (effect === 'glow' || effect === 'shimmer') {
+            return effect;
+        }
+        return ost?.glowEffect ? 'glow' : 'none';
+    }
+
+    estimateOstBounds(text, fontSize) {
+        const lines = String(text || '').split('\\N');
+        const longestLine = lines.reduce((max, line) => Math.max(max, line.length), 0) || 1;
+        return {
+            width: Math.max(Math.round(fontSize * 3.2), Math.round(longestLine * fontSize * 0.7)),
+            height: Math.max(fontSize, Math.round(lines.length * fontSize * 1.35))
+        };
+    }
+
+    buildOstDialogueLines({ effect, startStr, endStr, currentTime, duration, posX, posY, fontFamily, fontSize, cleanTitle, fadeDur }) {
+        const baseTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord1.2\\shad2\\4c&H000000&\\fad(${fadeDur},${fadeDur})}`;
+        if (effect === 'none') {
+            return [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+        }
+        if (effect === 'glow') {
+            return [
+                `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`,
+                `Dialogue: 2,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&HB6&\\bord4\\blur4.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`,
+                `Dialogue: 3,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&HD2&\\bord2.2\\blur1.6\\shad0\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`
+            ];
+        }
+        const bounds = this.estimateOstBounds(cleanTitle, fontSize);
+        const bandWidth = Math.max(Math.round(fontSize * 1.1), Math.round(bounds.width * 0.18));
+        const sweepSpan = bounds.width + bandWidth * 2;
+        const top = Math.max(0, posY - Math.round(fontSize * 0.18));
+        const bottom = posY + bounds.height + Math.round(fontSize * 0.12);
+        const cycleDuration = 2.8;
+        const stepCount = 4;
+        const lines = [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+        let t = currentTime;
+        while (t < currentTime + duration) {
+            const cycleEnd = Math.min(t + cycleDuration, currentTime + duration);
+            const activeDuration = cycleEnd - t;
+            const stepDuration = activeDuration / stepCount;
+            for (let step = 0; step < stepCount; step++) {
+                const segStart = t + step * stepDuration;
+                const segEnd = Math.min(segStart + stepDuration * 0.88, currentTime + duration);
+                if (segEnd <= segStart) {
+                    continue;
+                }
+                const progress = stepCount === 1 ? 0.5 : step / (stepCount - 1);
+                const bandLeft = Math.round(posX - bandWidth + progress * sweepSpan);
+                const bandRight = bandLeft + bandWidth;
+                const segStartStr = this.formatAssTime(segStart);
+                const segEndStr = this.formatAssTime(segEnd);
+                const segmentMs = Math.max(120, Math.round((segEnd - segStart) * 1000));
+                const segFadeIn = Math.min(160, Math.round(segmentMs * 0.35));
+                const segFadeOut = Math.min(220, Math.round(segmentMs * 0.45));
+                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\clip(${bandLeft},${top},${bandRight},${bottom})\\1c&HEDF8FF&\\1a&H54&\\bord0\\blur0.8\\shad0\\fad(${segFadeIn},${segFadeOut})}${cleanTitle}\n`);
+            }
+            t += cycleDuration;
+        }
+        return lines;
+    }
+
     /**
      * Generate an .ass subtitle file from the script scenes.
      * Supports dual-layer: Title (on-screen text) + Default (narration subtitle)
@@ -81,34 +144,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 if (index === 0) console.log(`[FontScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} scale=${scaleFont.toFixed(2)} origSize=${ost.fontSize} -> ${fontSize}px`);
                 // Fade duration: 400ms in, 400ms out
                 const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
-                // All OST text uses bold (\b1) to match preview CSS font-bold
-                const baseStyle = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\fad(${fadeDur},${fadeDur})}`;
-
-                if (ost.glowEffect) {
-                    // Match Preview CSS: breathingGlow 2s ease-in-out
-                    // Base: text-shadow: 0 0 8px rgba(255,255,255,0.5), 0 2px 8px rgba(0,0,0,0.9)
-                    // Peak: text-shadow: 0 0 20px rgba(255,200,50,0.8), 0 2px 8px rgba(0,0,0,0.9)
-                    const cycleDuration = 2; // Match CSS 2s
-                    const fadeMs = Math.round((cycleDuration / 2) * 1000);
-
-                    // Layer 1 (bottom): Main crisp text with dark drop shadow
-                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord1\\shad3\\4c&H000000&\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`;
-
-                    // Layer 2 (middle): Soft white base glow (always visible)
-                    assContent += `Dialogue: 2,${startStr},${endStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord4\\blur4\\3c&HFFFFFF&\\1a&H80&\\fad(${fadeDur},${fadeDur})}${cleanTitle}\n`;
-
-                    // Layer 3 (top): Golden breathing glow — CSS rgba(255,200,50) = ASS BGR &H0032C8FF&
-                    let t = currentTime;
-                    while (t < currentTime + duration) {
-                        const segEnd = Math.min(t + cycleDuration, currentTime + duration);
-                        const segStartStr = this.formatAssTime(t);
-                        const segEndStr = this.formatAssTime(segEnd);
-                        assContent += `Dialogue: 3,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord6\\blur6\\3c&H0032C8FF&\\1a&H40&\\fad(${fadeMs},${fadeMs})}${cleanTitle}\n`;
-                        t += cycleDuration;
-                    }
-                } else {
-                    assContent += `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseStyle}${cleanTitle}\n`;
-                }
+                const ostLines = this.buildOstDialogueLines({
+                    effect: this.getOstEffect(ost),
+                    startStr,
+                    endStr,
+                    currentTime,
+                    duration,
+                    posX,
+                    posY,
+                    fontFamily,
+                    fontSize,
+                    cleanTitle,
+                    fadeDur
+                });
+                assContent += ostLines.join('');
 
             }
 

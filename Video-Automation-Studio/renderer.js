@@ -473,6 +473,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Director Mode Logic ---
+    function normalizeOstEffect(ost) {
+        const effect = typeof ost?.effect === 'string' ? ost.effect.toLowerCase() : '';
+        if (effect === 'glow' || effect === 'shimmer') {
+            return effect;
+        }
+        return ost?.glowEffect ? 'glow' : 'none';
+    }
+
+    function syncOstEffectState(ost, effect) {
+        const nextEffect = effect === 'glow' || effect === 'shimmer' ? effect : 'none';
+        ost.effect = nextEffect;
+        ost.glowEffect = nextEffect === 'glow';
+    }
+
+    function applyOstPreviewEffect(preview, ost) {
+        if (!preview) return;
+        const effect = normalizeOstEffect(ost);
+        const previewText = String(ost?.text || preview.textContent || 'On-Screen Title').trim();
+        preview.dataset.effect = effect;
+        preview.classList.toggle('ost-effect-glow', effect === 'glow');
+        preview.classList.toggle('ost-effect-shimmer', effect === 'shimmer');
+        preview.setAttribute('data-text', previewText);
+    }
+
     function populateDirectorMode(projectResult) {
         const script = projectResult.script;
         const extractPath = projectResult.extractPath;
@@ -537,9 +561,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Initialize onScreenText if not present
             if (!scene.onScreenText) {
-                scene.onScreenText = { text: '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false };
+                scene.onScreenText = { text: '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', effect: 'none', glowEffect: false };
             }
             const ost = scene.onScreenText;
+            syncOstEffectState(ost, normalizeOstEffect(ost));
+            const ostEffect = normalizeOstEffect(ost);
 
             // Apply correct aspect ratio to wrapper based on render orientation
             const currentOrientation = document.getElementById('render-orientation')?.value || 'vertical';
@@ -565,9 +591,13 @@ document.addEventListener('DOMContentLoaded', () => {
                                        min="24" max="96" value="${ost.fontSize}">
                                 <span class="ost-size-value">${ost.fontSize}px</span>
                             </label>
-                            <label class="ost-glow-label">
-                                <input type="checkbox" class="ost-glow-toggle" data-index="${index}" ${ost.glowEffect ? 'checked' : ''}>
-                                ✨ Breathing Glow
+                            <label class="ost-effect-label">
+                                Effect:
+                                <select class="ost-effect-select form-select" data-index="${index}">
+                                    <option value="none" ${ostEffect === 'none' ? 'selected' : ''}>None</option>
+                                    <option value="glow" ${ostEffect === 'glow' ? 'selected' : ''}>Soft Glow</option>
+                                    <option value="shimmer" ${ostEffect === 'shimmer' ? 'selected' : ''}>Shimmer</option>
+                                </select>
                             </label>
                         </div>
                     </div>
@@ -575,7 +605,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="scene-preview-wrapper" data-index="${index}" style="aspect-ratio: ${aspectRatio};">
                     <img src="${dnaCoverPath}" alt="DNA Cover" class="scene-thumbnail" 
                          onerror="this.src='${dnaCoverFallback}'; this.onerror=function(){ this.src='${brollImgPath}'; this.onerror=function(){ this.src=''; this.style.backgroundColor='#333'; }; };">
-                    <div class="ost-draggable" data-index="${index}"
+                    <div class="ost-draggable ost-effect-${ostEffect}" data-index="${index}" data-effect="${ostEffect}"
                          style="left:${ost.x}%; top:${ost.y}%; font-family:'${ost.fontFamily}',sans-serif;">
                         ${ost.text || 'On-Screen Title'}
                     </div>
@@ -598,6 +628,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const selectedSubFont = document.getElementById('subtitle-font-select')?.value || 'Inter';
         editorContainer.querySelectorAll('.subtitle-preview').forEach(el => {
             el.style.fontFamily = `'${selectedSubFont}', sans-serif`;
+        });
+        editorContainer.querySelectorAll('.ost-draggable').forEach(preview => {
+            const idx = parseInt(preview.dataset.index);
+            const scene = window.currentProject?.script?.scenes?.[idx];
+            applyOstPreviewEffect(preview, scene?.onScreenText || {});
         });
 
         // --- Helper: Calculate preview scale ---
@@ -687,7 +722,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 const scene = window.currentProject.script.scenes[idx];
                 scene.onScreenText.text = e.target.value;
                 const preview = editorContainer.querySelector(`.ost-draggable[data-index="${idx}"]`);
-                if (preview) preview.textContent = e.target.value || 'On-Screen Title';
+                if (preview) {
+                    preview.textContent = e.target.value || 'On-Screen Title';
+                    applyOstPreviewEffect(preview, scene.onScreenText);
+                }
             });
         });
 
@@ -715,22 +753,21 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         // Glow effect toggle
-        editorContainer.querySelectorAll('.ost-glow-toggle').forEach(toggle => {
-            toggle.addEventListener('change', (e) => {
+        editorContainer.querySelectorAll('.ost-effect-select').forEach(select => {
+            select.addEventListener('change', (e) => {
                 const idx = parseInt(e.target.dataset.index);
                 const scene = window.currentProject.script.scenes[idx];
-                scene.onScreenText.glowEffect = e.target.checked;
+                syncOstEffectState(scene.onScreenText, e.target.value);
                 const preview = editorContainer.querySelector(`.ost-draggable[data-index="${idx}"]`);
                 if (preview) {
-                    preview.classList.toggle('ost-breathing', e.target.checked);
+                    applyOstPreviewEffect(preview, scene.onScreenText);
                 }
             });
-            // Apply initial state
-            const idx = parseInt(toggle.dataset.index);
+            const idx = parseInt(select.dataset.index);
             const scene = window.currentProject.script.scenes[idx];
-            if (scene.onScreenText?.glowEffect) {
-                const preview = editorContainer.querySelector(`.ost-draggable[data-index="${idx}"]`);
-                if (preview) preview.classList.add('ost-breathing');
+            const preview = editorContainer.querySelector(`.ost-draggable[data-index="${idx}"]`);
+            if (preview) {
+                applyOstPreviewEffect(preview, scene.onScreenText);
             }
         });
 
@@ -806,7 +843,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const template = scenes[0].onScreenText || { text: '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', glowEffect: false };
+            const template = scenes[0].onScreenText || { text: '', x: 5, y: 8, fontSize: 48, fontFamily: 'Kanit', effect: 'none', glowEffect: false };
 
             // Apply template to all other scenes (except text content itself)
             for (let i = 1; i < scenes.length; i++) {
@@ -818,7 +855,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ost.y = template.y;
                 ost.fontSize = template.fontSize;
                 ost.fontFamily = template.fontFamily;
-                ost.glowEffect = template.glowEffect;
+                syncOstEffectState(ost, normalizeOstEffect(template));
             }
 
             // Re-populate the whole view to reflect changes across all cards
