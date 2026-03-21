@@ -97,10 +97,13 @@ class VideoEngine {
             : Math.round((resHeight * 9) / 16);
         const canvasH = this.script.projectInfo?.canvasHeight || 640;
         const canvasW = this.script.projectInfo?.canvasWidth || 360;
-        const fontScale = isHorizontal ? (resWidth / canvasW) : (resHeight / canvasH);
+        // CSS and ASS font renderers produce different visual sizes for the same px value.
+        // This calibration factor corrects for the difference (especially for Thai text).
+        const CSS_ASS_CORRECTION = 1.5;
+        const rawScale = isHorizontal ? (resWidth / canvasW) : (resHeight / canvasH);
+        const fontScale = rawScale * CSS_ASS_CORRECTION;
         console.log(`[_assLayout] orientation=${renderConfig.orientation} video=${resWidth}x${resHeight}`);
-        console.log(`[_assLayout] projectInfo.canvasWidth=${this.script.projectInfo?.canvasWidth} projectInfo.canvasHeight=${this.script.projectInfo?.canvasHeight}`);
-        console.log(`[_assLayout] using canvasW=${canvasW} canvasH=${canvasH} → fontScale=${fontScale.toFixed(4)}`);
+        console.log(`[_assLayout] canvasW=${canvasW} canvasH=${canvasH} rawScale=${rawScale.toFixed(4)} x correction=${CSS_ASS_CORRECTION} → fontScale=${fontScale.toFixed(4)}`);
         return { isHorizontal, resHeight, resWidth, canvasH, canvasW, fontScale };
     }
 
