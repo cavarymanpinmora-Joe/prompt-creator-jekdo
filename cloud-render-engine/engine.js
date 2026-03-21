@@ -56,8 +56,8 @@ class VideoEngine {
             // \\1a&HFF& = transparent core text for glow layer
             // \\3c&H80DBFF& = color
             // \\3a = alpha for the glow (lower = more solid)
-            const inGlowBase = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&H40&\\bord6\\blur6\\shad0`;
-            const outGlowBase = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&H60&\\bord4\\blur3\\shad0`;
+            const inGlowBase = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&H40&\\bord6\\blur6\\shad0}`;
+            const outGlowBase = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&H60&\\bord4\\blur3\\shad0}`;
 
             while (t < currentTime + duration) {
                 const segStart = t;
