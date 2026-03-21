@@ -87,27 +87,30 @@ class VideoEngine {
     }
 
     /**
-     * Generate an .ass subtitle file from the script scenes.
-     * Supports dual-layer: Title (on-screen text) + Default (narration subtitle)
+     * Compute shared layout values for .ass files
      */
-    generateAssFile(outputPath, renderConfig, subtitles = null, sceneGapSeconds = 0) {
+    _assLayout(renderConfig) {
         const isHorizontal = renderConfig.orientation === 'horizontal';
         const resHeight = renderConfig.resolutionHeight || 1080;
         const resWidth = isHorizontal
             ? Math.round((resHeight * 16) / 9)
             : Math.round((resHeight * 9) / 16);
-
-        // [Font Scale] Use canvas dimensions from projectInfo for accurate scaling
         const canvasH = this.script.projectInfo?.canvasHeight || 640;
         const canvasW = this.script.projectInfo?.canvasWidth || 360;
         const fontScale = isHorizontal ? (resWidth / canvasW) : (resHeight / canvasH);
-        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale);
+        return { isHorizontal, resHeight, resWidth, canvasH, canvasW, fontScale };
+    }
+
+    /**
+     * Generate an .ass file containing ONLY On-Screen Text (Title style).
+     * This layer is burned BEFORE B-Roll so it only shows on the DNA Cover.
+     */
+    generateOstAssFile(outputPath, renderConfig, sceneGapSeconds = 0) {
+        const { isHorizontal, resHeight, resWidth, canvasH, canvasW, fontScale } = this._assLayout(renderConfig);
         const titleFontSize = Math.round(48 * fontScale);
-        const subtitleFont = renderConfig.subtitleFontFamily || 'Inter';
-        console.log(`[SubtitleScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${renderConfig.subtitleFontSize}->${defaultFontSize}px`);
 
         let assContent = `[Script Info]
-Title: Video Automation Studio Subtitles
+Title: VAS On-Screen Text
 ScriptType: v4.00+
 PlayResX: ${resWidth}
 PlayResY: ${resHeight}
@@ -115,7 +118,6 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,2,20,20,40,1
 Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,7,20,20,30,1
 
 [Events]
@@ -125,11 +127,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         let currentTime = 0;
         this.script.scenes.forEach((scene, index) => {
             let duration = scene.duration || 5;
-
             if (index === 0 && renderConfig.bgmIntroDelay) {
                 currentTime += renderConfig.bgmIntroDelay;
             }
-
             const startStr = this.formatAssTime(currentTime);
             const endStr = this.formatAssTime(currentTime + duration);
 
@@ -137,33 +137,61 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 const ost = scene.onScreenText;
                 const posX = Math.round((ost.x / 100) * resWidth);
                 const posY = Math.round((ost.y / 100) * resHeight);
-                // [Bug #3] Scale font size from canvas px to video px
-                const canvasH = this.script.projectInfo?.canvasHeight || 640;
-                const canvasW = this.script.projectInfo?.canvasWidth || 360;
-                const scaleFont = isHorizontal ? (resWidth / canvasW) : (resHeight / canvasH);
-                const fontSize = Math.round((ost.fontSize || 48) * scaleFont);
+                const fontSize = Math.round((ost.fontSize || 48) * fontScale);
                 const fontFamily = ost.fontFamily || ost.font || 'Kanit';
                 const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
-                // Debug font scale
-                if (index === 0) console.log(`[FontScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} scale=${scaleFont.toFixed(2)} origSize=${ost.fontSize} -> ${fontSize}px`);
-                // Fade duration: 400ms in, 400ms out
+                if (index === 0) console.log(`[OST FontScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} scale=${fontScale.toFixed(2)} origSize=${ost.fontSize} -> ${fontSize}px`);
                 const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
                 const ostLines = this.buildOstDialogueLines({
-                    effect: this.getOstEffect(ost),
-                    startStr,
-                    endStr,
-                    currentTime,
-                    duration,
-                    posX,
-                    posY,
-                    fontFamily,
-                    fontSize,
-                    cleanTitle,
-                    fadeDur
+                    effect: this.getOstEffect(ost), startStr, endStr, currentTime, duration,
+                    posX, posY, fontFamily, fontSize, cleanTitle, fadeDur
                 });
                 assContent += ostLines.join('');
-
             }
+
+            currentTime += duration;
+            if (index < this.script.scenes.length - 1) {
+                currentTime += sceneGapSeconds;
+            }
+        });
+
+        fs.writeFileSync(outputPath, assContent, 'utf8');
+        return outputPath;
+    }
+
+    /**
+     * Generate an .ass file containing ONLY narration Subtitles (Default style).
+     * This layer is burned AFTER B-Roll & Overlay so subtitles are always visible.
+     */
+    generateSubtitleAssFile(outputPath, renderConfig, subtitles = null, sceneGapSeconds = 0) {
+        const { resHeight, resWidth, canvasH, canvasW, fontScale } = this._assLayout(renderConfig);
+        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale);
+        const subtitleFont = renderConfig.subtitleFontFamily || 'Inter';
+        console.log(`[SubtitleScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${renderConfig.subtitleFontSize}->${defaultFontSize}px`);
+
+        let assContent = `[Script Info]
+Title: VAS Subtitles
+ScriptType: v4.00+
+PlayResX: ${resWidth}
+PlayResY: ${resHeight}
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,2,20,20,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`;
+
+        let currentTime = 0;
+        this.script.scenes.forEach((scene, index) => {
+            let duration = scene.duration || 5;
+            if (index === 0 && renderConfig.bgmIntroDelay) {
+                currentTime += renderConfig.bgmIntroDelay;
+            }
+            const startStr = this.formatAssTime(currentTime);
+            const endStr = this.formatAssTime(currentTime + duration);
 
             if (scene.text) {
                 if (subtitles && subtitles[index] && Array.isArray(subtitles[index])) {
@@ -180,7 +208,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             }
 
             currentTime += duration;
-
             if (index < this.script.scenes.length - 1) {
                 currentTime += sceneGapSeconds;
             }
@@ -288,7 +315,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             let finalVideoMap = '[baseVideo]';
             currentInputIndex++;
 
-            // --- B-Rolls / Scene Images ---
+            // --- On-Screen Text (burned BEFORE B-Roll — shows only on DNA Cover) ---
+            if (renderConfig.enableSubs) {
+                const tempOstPath = path.join(this.workDir, 'temp_ost.ass');
+                try {
+                    this.generateOstAssFile(tempOstPath, renderConfig, SCENE_GAP_SECONDS);
+                    const escapedOst = tempOstPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                    const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
+                    complexFilters.push(`${finalVideoMap}subtitles='${escapedOst}':fontsdir='${fontsDir}'[videoWithOst]`);
+                    finalVideoMap = '[videoWithOst]';
+                } catch (err) {
+                    console.error('OST generation failed:', err);
+                }
+            }
+
+            // --- B-Rolls / Scene Images (overlaid ON TOP of DNA Cover + OST) ---
             let videoTime = 0;
             this.script.scenes.forEach((scene, index) => {
                 let actualDuration = scene.duration || 5;
@@ -304,7 +345,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                 if (scene.visualCues && scene.visualCues.length > 0) {
                     scene.visualCues.forEach((cue, cueIdx) => {
-                        if (cue.enabled === false) return; // [B-Roll Toggle] use DNA Cover for disabled B-Rolls
+                        if (cue.enabled === false) return;
                         if (!cue.imageFile) return;
                         const imgPath = path.join(this.workDir, cue.imageFile);
                         if (!fs.existsSync(imgPath)) return;
@@ -393,18 +434,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 finalVideoMap = '[finalVideo]';
             }
 
-            // --- Subtitles (TOPMOST LAYER — after B-Roll & Overlay so they're always visible) ---
+            // --- Subtitles (TOPMOST LAYER — always visible over B-Roll & Overlay) ---
             if (renderConfig.enableSubs) {
-                const tempAssPath = path.join(this.workDir, 'temp_subs.ass');
+                const tempSubPath = path.join(this.workDir, 'temp_subs.ass');
                 try {
-                    this.generateAssFile(tempAssPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
-                    const escapedPath = tempAssPath.replace(/\\/g, '/').replace(/:/g, '\\:');
-                    // Cloud: fonts are in a `fonts/` dir next to engine.js
+                    this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
+                    const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
                     const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}subtitles='${escapedPath}':fontsdir='${fontsDir}'[videoWithSubs]`);
+                    complexFilters.push(`${finalVideoMap}subtitles='${escapedSub}':fontsdir='${fontsDir}'[videoWithSubs]`);
                     finalVideoMap = '[videoWithSubs]';
                 } catch (err) {
-                    console.error("Subtitle generation failed:", err);
+                    console.error('Subtitle generation failed:', err);
                 }
             }
 
