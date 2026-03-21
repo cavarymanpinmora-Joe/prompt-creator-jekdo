@@ -30,6 +30,12 @@ const FONT_OPTIONS = ["Kanit", "Inter", "Sarabun", "Noto Sans Thai", "Prompt", "
 
 const DEFAULT_OST = { x: 30, y: 40, fontSize: 48, font: "Kanit", glowEffect: false };
 
+// Fixed internal canvas resolution (CapCut-style)
+const CANVAS_SIZES = {
+    vertical: { w: 360, h: 640 },   // 9:16
+    horizontal: { w: 640, h: 360 },   // 16:9
+} as const;
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function ExportPage() {
@@ -65,10 +71,30 @@ export default function ExportPage() {
     const [importingZip, setImportingZip] = useState(false);
     const CLOUD_RENDER_API = cloudRenderApi;
 
-    // Drag state
+    // Canvas refs & scale state (CapCut-style fixed resolution)
+    const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
     const isDragging = useRef(false);
     const dragStart = useRef({ mouseX: 0, mouseY: 0, ostX: 0, ostY: 0 });
+    const [previewScale, setPreviewScale] = useState(1);
+    const canvasSize = CANVAS_SIZES[orientation === 'vertical' ? 'vertical' : 'horizontal'];
+
+    // Auto-scale canvas to fit container
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+        const updateScale = () => {
+            const cw = container.clientWidth;
+            const ch = container.clientHeight;
+            const sx = cw / canvasSize.w;
+            const sy = ch / canvasSize.h;
+            setPreviewScale(Math.min(sx, sy, 1));  // never scale up beyond 1
+        };
+        updateScale();
+        const ro = new ResizeObserver(updateScale);
+        ro.observe(container);
+        return () => ro.disconnect();
+    }, [canvasSize.w, canvasSize.h]);
 
     // Derived helpers
     const audioCount = parsedChunks.filter((c) => c.audioBlob).length;
@@ -364,10 +390,9 @@ export default function ExportPage() {
                 }
                 scenes.push(scene);
             }
-            // [Bug #3] Capture canvas dimensions for accurate font scaling in engine
-            const canvasEl = canvasRef.current;
-            const canvasHeight = canvasEl?.offsetHeight || 640;
-            const canvasWidth = canvasEl?.offsetWidth || 360;
+            // Fixed canvas dimensions — always constant (CapCut-style)
+            const canvasWidth = canvasSize.w;
+            const canvasHeight = canvasSize.h;
             // [Bug #4] Determine bgm file extension and include bgMusic in projectInfo
             const bgmExt = bgmFile ? bgmFile.name.split('.').pop() || 'mp3' : null;
             const scriptJson: Record<string, unknown> = {
@@ -448,10 +473,9 @@ export default function ExportPage() {
                 }
                 scenes.push(scene);
             }
-            // [Bug #3] Capture canvas dimensions for accurate font scaling in engine
-            const canvasEl = canvasRef.current;
-            const canvasHeight = canvasEl?.offsetHeight || 640;
-            const canvasWidth = canvasEl?.offsetWidth || 360;
+            // Fixed canvas dimensions — always constant (CapCut-style)
+            const canvasWidth = canvasSize.w;
+            const canvasHeight = canvasSize.h;
             // [Bug #4] Determine bgm file extension and include bgMusic in projectInfo
             const bgmExt = bgmFile ? bgmFile.name.split('.').pop() || 'mp3' : null;
             const scriptJson: Record<string, unknown> = {
@@ -829,80 +853,89 @@ export default function ExportPage() {
                 {/* ═══ RIGHT COLUMN — Canvas ════════════════════════════════════════ */}
                 <div className="flex-1 flex flex-col gap-4 min-w-0">
 
-                    {/* ── Main Canvas ── */}
-                    <div
-                        ref={canvasRef}
-                        onMouseMove={handleMouseMove}
-                        onMouseUp={handleMouseUp}
-                        onMouseLeave={handleMouseUp}
-                        className="relative w-full rounded-xl overflow-hidden shadow-2xl border border-white/10 select-none"
-                        style={{ aspectRatio: orientation === 'vertical' ? "9/16" : "16/9", background: "#0a0a0f", cursor: isDragging.current ? "grabbing" : "default" }}
-                    >
-                        {/* Background image */}
-                        {canvasBg && (
-                            <img src={canvasBg} alt="canvas bg" className="absolute inset-0 w-full h-full object-cover" draggable={false} />
-                        )}
-                        {!canvasBg && (
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <p className="text-white/20 text-sm text-center">ไม่มี DNA Cover หรือภาพ B-Roll<br /><span className="text-xs">อัปโหลด DNA Cover ในขั้น Visuals</span></p>
-                            </div>
-                        )}
-
-                        {/* Overlay */}
-                        {overlayEnabled && overlayUrl && (
-                            <video src={overlayUrl} autoPlay loop muted style={{ opacity: overlayOpacity / 100, mixBlendMode: 'screen' }} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
-                        )}
-                        {overlayEnabled && !overlayUrl && <div className="absolute inset-0 bg-black/30 pointer-events-none" style={{ opacity: overlayOpacity / 100 }} />}
-
-                        {/* Draggable On-Screen Text Box */}
-                        {parsedChunks[selectedChunkIndex] && selectedBrollIndex === null && (
-                            <div
-                                onMouseDown={handleMouseDown}
-                                style={{
-                                    position: "absolute",
-                                    left: `${ost.x}%`,
-                                    top: `${ost.y}%`,
-                                    cursor: "grab",
-                                    userSelect: "none",
-                                }}
-                                className="group flex flex-col items-center justify-center text-center"
-                            >
-                                <div
-                                    style={{
-                                        fontFamily: `"${ost.font}", sans-serif`,
-                                        fontSize: `${ost.fontSize}px`,
-                                        color: "#ffffff",
-                                        textShadow: "0 2px 8px rgba(0,0,0,0.9)",
-                                        whiteSpace: "pre-wrap",
-                                        textAlign: "center",
-                                        animation: ost.glowEffect ? "breathingGlow 2s ease-in-out infinite" : "none",
-                                    }}
-                                    className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
-                                >
-                                    {parsedChunks[selectedChunkIndex].cue || "On-Screen Text"}
+                    {/* ── Main Canvas (CapCut-style: fixed internal resolution + CSS scale) ── */}
+                    <div ref={containerRef} className="relative w-full flex items-center justify-center" style={{ aspectRatio: orientation === 'vertical' ? '9/16' : '16/9', maxHeight: '70vh' }}>
+                        <div
+                            ref={canvasRef}
+                            onMouseMove={handleMouseMove}
+                            onMouseUp={handleMouseUp}
+                            onMouseLeave={handleMouseUp}
+                            className="relative rounded-xl overflow-hidden shadow-2xl border border-white/10 select-none"
+                            style={{
+                                width: canvasSize.w,
+                                height: canvasSize.h,
+                                background: '#0a0a0f',
+                                cursor: isDragging.current ? 'grabbing' : 'default',
+                                transform: `scale(${previewScale})`,
+                                transformOrigin: 'center center',
+                            }}
+                        >
+                            {/* Background image */}
+                            {canvasBg && (
+                                <img src={canvasBg} alt="canvas bg" className="absolute inset-0 w-full h-full object-cover" draggable={false} />
+                            )}
+                            {!canvasBg && (
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                    <p className="text-white/20 text-sm text-center">ไม่มี DNA Cover หรือภาพ B-Roll<br /><span className="text-xs">อัปโหลด DNA Cover ในขั้น Visuals</span></p>
                                 </div>
-                            </div>
-                        )}
+                            )}
 
-                        {/* Subtitle preview at bottom */}
-                        {parsedChunks[selectedChunkIndex] && (
-                            <div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none">
-                                <span style={{ fontFamily: `"${subtitleFont}", sans-serif`, fontSize: `${subtitleFontSize}px` }}
-                                    className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow backdrop-blur-sm">
-                                    ซับไตเติ้ล ตัวอย่าง / Subtitle Preview
-                                </span>
-                            </div>
-                        )}
+                            {/* Overlay */}
+                            {overlayEnabled && overlayUrl && (
+                                <video src={overlayUrl} autoPlay loop muted style={{ opacity: overlayOpacity / 100, mixBlendMode: 'screen' }} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+                            )}
+                            {overlayEnabled && !overlayUrl && <div className="absolute inset-0 bg-black/30 pointer-events-none" style={{ opacity: overlayOpacity / 100 }} />}
 
-                        {/* Canvas info badge */}
-                        <div className="absolute top-3 left-3 px-2 py-1 bg-black/60 rounded-full text-[9px] text-white/60 backdrop-blur-md pointer-events-none">
-                            Preview Editor · ฉาก {selectedChunkIndex + 1}/{parsedChunks.length || "-"}
+                            {/* Draggable On-Screen Text Box */}
+                            {parsedChunks[selectedChunkIndex] && selectedBrollIndex === null && (
+                                <div
+                                    onMouseDown={handleMouseDown}
+                                    style={{
+                                        position: 'absolute',
+                                        left: `${ost.x}%`,
+                                        top: `${ost.y}%`,
+                                        cursor: 'grab',
+                                        userSelect: 'none',
+                                    }}
+                                    className="group flex flex-col items-center justify-center text-center"
+                                >
+                                    <div
+                                        style={{
+                                            fontFamily: `"${ost.font}", sans-serif`,
+                                            fontSize: `${ost.fontSize}px`,
+                                            color: '#ffffff',
+                                            textShadow: '0 2px 8px rgba(0,0,0,0.9)',
+                                            whiteSpace: 'pre-wrap',
+                                            textAlign: 'center',
+                                            animation: ost.glowEffect ? 'breathingGlow 2s ease-in-out infinite' : 'none',
+                                        }}
+                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
+                                    >
+                                        {parsedChunks[selectedChunkIndex].cue || 'On-Screen Text'}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Subtitle preview at bottom */}
+                            {parsedChunks[selectedChunkIndex] && (
+                                <div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none">
+                                    <span style={{ fontFamily: `"${subtitleFont}", sans-serif`, fontSize: `${subtitleFontSize}px` }}
+                                        className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow backdrop-blur-sm">
+                                        ซับไตเติ้ล ตัวอย่าง / Subtitle Preview
+                                    </span>
+                                </div>
+                            )}
+
+                            {/* Canvas info badge */}
+                            <div className="absolute top-3 left-3 px-2 py-1 bg-black/60 rounded-full text-[9px] text-white/60 backdrop-blur-md pointer-events-none">
+                                Preview Editor · {canvasSize.w}×{canvasSize.h} · ฉาก {selectedChunkIndex + 1}/{parsedChunks.length || '-'}
+                            </div>
+                            {parsedChunks[selectedChunkIndex]?.subtitles && parsedChunks[selectedChunkIndex].subtitles!.length > 0 && (
+                                <div className="absolute top-3 right-3 px-2 py-1 bg-orange-500/30 border border-orange-500/50 rounded-full text-[9px] text-orange-300 backdrop-blur-md pointer-events-none flex items-center gap-1">
+                                    <CheckCircle size={9} /> Whisper timestamps
+                                </div>
+                            )}
                         </div>
-                        {parsedChunks[selectedChunkIndex]?.subtitles && parsedChunks[selectedChunkIndex].subtitles!.length > 0 && (
-                            <div className="absolute top-3 right-3 px-2 py-1 bg-orange-500/30 border border-orange-500/50 rounded-full text-[9px] text-orange-300 backdrop-blur-md pointer-events-none flex items-center gap-1">
-                                <CheckCircle size={9} /> Whisper timestamps
-                            </div>
-                        )}
                     </div>
 
 
