@@ -511,6 +511,9 @@ export default function ExportPage() {
                 resolutionHeight: resolutionHeight,
                 enableZoom: false,
                 orientation: orientation,
+                enableSubs: true,
+                subtitleFontFamily: subtitleFont || 'Kanit',
+                subtitleFontSize: subtitleFontSize || 36,
                 enableBgm: !!bgmFile,                                              // [Bug #5]
                 bgmDuckingVolume: bgmVolume !== undefined ? bgmVolume / 100 : 0.15, // [Bug #5] UI uses 0-100%, engine uses 0-1
                 bgmIntroDelay: introDuration || 0,                                  // [Bug #5]
