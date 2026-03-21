@@ -553,8 +553,10 @@ interface StudioState {
     // Global Typography
     subtitleFont: string;
     subtitleFontSize: number;
+    subtitleY: number;
     setSubtitleFont: (v: string) => void;
     setSubtitleFontSize: (v: number) => void;
+    setSubtitleY: (v: number) => void;
 
     // Media Timing / Render Options
     coverDuration: number;
@@ -656,8 +658,10 @@ export const useStudioStore = create<StudioState>((set) => ({
 
     subtitleFont: 'Kanit',
     subtitleFontSize: 36,
+    subtitleY: 85,
     setSubtitleFont: (v) => set({ subtitleFont: v }),
     setSubtitleFontSize: (v) => set({ subtitleFontSize: v }),
+    setSubtitleY: (v) => set({ subtitleY: v }),
 
     coverDuration: 4,
     brollDuration: 30,
@@ -678,7 +682,7 @@ export const useStudioStore = create<StudioState>((set) => ({
     resolutionHeight: 1080,
     setResolutionHeight: (v) => set({ resolutionHeight: v }),
 
-    orientation: 'vertical',
+    orientation: 'horizontal',
     setOrientation: (v) => set({ orientation: v }),
 
     packagingText: '',

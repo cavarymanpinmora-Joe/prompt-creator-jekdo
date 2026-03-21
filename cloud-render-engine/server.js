@@ -140,6 +140,40 @@ app.get('/status/:jobId', async (req, res) => {
 });
 
 // ──────────────────────────────────────────────
+// DELETE /cancel/:jobId — Cancel a render job
+// ──────────────────────────────────────────────
+app.delete('/cancel/:jobId', async (req, res) => {
+    const { jobId } = req.params;
+    try {
+        const job = await renderQueue.getJob(jobId);
+        if (!job) return res.status(404).json({ error: 'Job not found' });
+
+        const state = await job.getState();
+
+        if (state === 'waiting' || state === 'delayed') {
+            // Not started yet — just remove from queue
+            await job.remove();
+            console.log(`[Server] Cancelled waiting job: ${jobId}`);
+        } else if (state === 'active') {
+            // Running — write a cancel flag file; worker watches for this
+            const cancelFlag = path.join(__dirname, 'workdirs', jobId, '.cancel');
+            try { fse.ensureDirSync(path.dirname(cancelFlag)); } catch (_) { }
+            fs.writeFileSync(cancelFlag, '1');
+            // Also move job to failed state
+            await job.moveToFailed(new Error('Cancelled by user'), '0', true);
+            console.log(`[Server] Sent cancel signal for active job: ${jobId}`);
+        } else {
+            return res.status(400).json({ error: `Job cannot be cancelled (state: ${state})` });
+        }
+
+        res.json({ success: true, jobId, message: `Job ${jobId} cancelled` });
+    } catch (err) {
+        console.error('[Server] Cancel error:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ──────────────────────────────────────────────
 // GET /download/:jobId — Download rendered MP4
 // ──────────────────────────────────────────────
 app.get('/download/:jobId', (req, res) => {

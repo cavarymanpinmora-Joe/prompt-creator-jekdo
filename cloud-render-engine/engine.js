@@ -173,7 +173,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         const { resHeight, resWidth, canvasH, canvasW, fontScale } = this._assLayout(renderConfig);
         const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale);
         const subtitleFont = renderConfig.subtitleFontFamily || 'Inter';
-        console.log(`[SubtitleScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${renderConfig.subtitleFontSize}->${defaultFontSize}px`);
+        const subtitleYPercent = renderConfig.subtitleY || 85;
+        const subY = Math.round((subtitleYPercent / 100) * resHeight);
+        const subX = Math.round(resWidth / 2); // Center horizontally
+        console.log(`[SubtitleScale] video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${defaultFontSize}px Y=${subtitleYPercent}% (${subY}px)`);
 
         let assContent = `[Script Info]
 Title: VAS Subtitles
@@ -205,11 +208,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         const pStart = this.formatAssTime(currentTime + phrase.start);
                         const pEnd = this.formatAssTime(currentTime + phrase.end);
                         const cleanText = phrase.text.replace(/\r?\n/g, '\\N');
-                        assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
+                        assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,{\\pos(${subX},${subY})}${cleanText}\n`;
                     });
                 } else {
                     const cleanText = scene.text.replace(/\r?\n/g, '\\N');
-                    assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
+                    assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,{\\pos(${subX},${subY})}${cleanText}\n`;
                 }
             }
 
@@ -613,6 +616,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 .save(outputPath);
 
             this.currentProcess = command;
+
+            // Start a polling interval to listen for the cancel flag file
+            const cancelFlagPath = path.join(this.workDir, '.cancel');
+            const cancelInterval = setInterval(() => {
+                if (fs.existsSync(cancelFlagPath)) {
+                    console.log(`[_runRenderCommand] Detected cancel flag for job. Killing ffmpeg...`);
+                    clearInterval(cancelInterval);
+                    if (this.currentProcess) {
+                        try {
+                            this.currentProcess.kill('SIGKILL');
+                        } catch (e) { }
+                    }
+                }
+            }, 2000);
+
+            // Clear interval on process end or error
+            command.on('end', () => clearInterval(cancelInterval));
+            command.on('error', () => clearInterval(cancelInterval));
         });
     }
 

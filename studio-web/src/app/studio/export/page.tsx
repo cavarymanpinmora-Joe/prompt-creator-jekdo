@@ -45,7 +45,7 @@ export default function ExportPage() {
         packagingText, setPackagingText, activeChunks, activeCues,
         bgmFile, setBgm, overlayEnabled, setOverlayEnabled, overlayFile, overlayUrl, overlayOpacity, setOverlay, setOverlayOpacity,
         setParsedChunks, setScriptText, updateChunk,
-        subtitleFont, subtitleFontSize, setSubtitleFont, setSubtitleFontSize,
+        subtitleFont, subtitleFontSize, subtitleY, setSubtitleFont, setSubtitleFontSize, setSubtitleY,
         coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
         setCoverDuration, setBrollDuration, setIntroDuration, setOutroDuration, setBgmVolume,
         fadeEnabled, fadeDuration, setFadeEnabled, setFadeDuration,
@@ -75,7 +75,8 @@ export default function ExportPage() {
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
     const isDragging = useRef(false);
-    const dragStart = useRef({ mouseX: 0, mouseY: 0, ostX: 0, ostY: 0 });
+    const isDraggingSubtitle = useRef(false);
+    const dragStart = useRef({ mouseX: 0, mouseY: 0, ostX: 0, ostY: 0, subY: 0 });
     const [previewScale, setPreviewScale] = useState(1);
     const canvasSize = CANVAS_SIZES[orientation === 'vertical' ? 'vertical' : 'horizontal'];
 
@@ -118,20 +119,44 @@ export default function ExportPage() {
             mouseY: e.clientY,
             ostX: ost.x,
             ostY: ost.y,
+            subY: subtitleY,
         };
-    }, [ost]);
+    }, [ost, subtitleY]);
+
+    const handleSubtitleMouseDown = useCallback((e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation(); // Prevent OST drag
+        isDraggingSubtitle.current = true;
+        dragStart.current = {
+            mouseX: e.clientX,
+            mouseY: e.clientY,
+            ostX: ost.x,
+            ostY: ost.y,
+            subY: subtitleY,
+        };
+    }, [ost, subtitleY]);
 
     const handleMouseMove = useCallback((e: React.MouseEvent) => {
-        if (!isDragging.current || !canvasRef.current) return;
+        if (!canvasRef.current) return;
         const rect = canvasRef.current.getBoundingClientRect();
-        const dx = ((e.clientX - dragStart.current.mouseX) / rect.width) * 100;
-        const dy = ((e.clientY - dragStart.current.mouseY) / rect.height) * 100;
-        const newX = Math.max(0, Math.min(90, dragStart.current.ostX + dx));
-        const newY = Math.max(0, Math.min(90, dragStart.current.ostY + dy));
-        updateChunk(selectedChunkIndex, { onScreenText: { ...ost, x: newX, y: newY } });
-    }, [ost, selectedChunkIndex, updateChunk]);
 
-    const handleMouseUp = useCallback(() => { isDragging.current = false; }, []);
+        if (isDraggingSubtitle.current) {
+            const dy = ((e.clientY - dragStart.current.mouseY) / rect.height) * 100;
+            const newY = Math.max(0, Math.min(95, dragStart.current.subY + dy));
+            setSubtitleY(newY);
+        } else if (isDragging.current) {
+            const dx = ((e.clientX - dragStart.current.mouseX) / rect.width) * 100;
+            const dy = ((e.clientY - dragStart.current.mouseY) / rect.height) * 100;
+            const newX = Math.max(0, Math.min(90, dragStart.current.ostX + dx));
+            const newY = Math.max(0, Math.min(90, dragStart.current.ostY + dy));
+            updateChunk(selectedChunkIndex, { onScreenText: { ...ost, x: newX, y: newY } });
+        }
+    }, [ost, selectedChunkIndex, updateChunk, setSubtitleY]);
+
+    const handleMouseUp = useCallback(() => {
+        isDragging.current = false;
+        isDraggingSubtitle.current = false;
+    }, []);
 
     // ── Sync All Text ────────────────────────────────────────────────────────
 
@@ -430,6 +455,20 @@ export default function ExportPage() {
 
     // ── Cloud Render ─────────────────────────────────────────────────────────
 
+    async function handleCancelRender() {
+        if (!cloudJobId) return;
+        try {
+            const res = await fetch(`${CLOUD_RENDER_API}/cancel/${cloudJobId}`, { method: 'DELETE' });
+            if (res.ok) {
+                setRendering(false);
+                setCloudStatus({ state: 'ยกเลิกแล้ว', progress: 0, isReady: false });
+                setError('ยกเลิก Render แล้ว');
+            }
+        } catch (e) {
+            setError('Cancel failed: ' + String(e));
+        }
+    }
+
     async function handleCloudRender() {
         setRendering(true); setDone(false); setError(""); setCloudJobId("");
         setCloudStatus({ state: "กำลังเตรียมไฟล์ ZIP...", progress: 0, isReady: false });
@@ -515,6 +554,7 @@ export default function ExportPage() {
                 enableSubs: true,
                 subtitleFontFamily: subtitleFont || 'Kanit',
                 subtitleFontSize: subtitleFontSize || 36,
+                subtitleY: subtitleY || 85,
                 enableBgm: !!bgmFile,                                              // [Bug #5]
                 bgmDuckingVolume: bgmVolume !== undefined ? bgmVolume / 100 : 0.15, // [Bug #5] UI uses 0-100%, engine uses 0-1
                 bgmIntroDelay: introDuration || 0,                                  // [Bug #5]
@@ -686,10 +726,19 @@ export default function ExportPage() {
                     {/* Media Assets */}
                     <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-blue-900/5 to-black/30">
                         <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><Music className="text-blue-400" size={13} /> Media Assets</h3>
-                        <label className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[11px] text-white/70 flex justify-center items-center gap-1.5 mb-2 cursor-pointer transition-colors">
-                            <Music size={12} /> {bgmFile ? bgmFile.name : "เลือกเพลง BGM"}
-                            <input type="file" accept="audio/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setBgm(f, URL.createObjectURL(f)); } }} />
-                        </label>
+                        {/* BGM File picker + remove button */}
+                        <div className="flex items-center gap-1.5 mb-2">
+                            <label className="flex-1 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[11px] text-white/70 flex justify-center items-center gap-1.5 cursor-pointer transition-colors">
+                                <Music size={12} /> {bgmFile ? bgmFile.name : "เลือกเพลง BGM"}
+                                <input type="file" accept="audio/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setBgm(f, URL.createObjectURL(f)); } }} />
+                            </label>
+                            {bgmFile && (
+                                <button onClick={() => setBgm(null, null)} title="เอา BGM ออก"
+                                    className="flex-shrink-0 w-7 h-7 flex items-center justify-center bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 rounded-lg text-red-400 transition-colors text-sm">
+                                    ✕
+                                </button>
+                            )}
+                        </div>
                         <div className="grid grid-cols-2 gap-2 text-[10px] mb-2 px-1">
                             <div>
                                 <p className="text-white/50 mb-1">Intro Delay (s) <span className="opacity-50">(เริ่มเสียงดัง)</span></p>
@@ -709,10 +758,19 @@ export default function ExportPage() {
                         <hr className="border-white/5 mb-3" />
                         <h4 className="text-[11px] text-white/70 mb-2 px-1 flex items-center gap-2"><Video size={12} /> Video Overlay (Smoke / Dust)</h4>
                         <div className="bg-black/20 rounded-lg p-2 border border-white/5 space-y-2">
-                            <label className="w-full py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[10px] text-white/70 flex justify-center items-center gap-1.5 cursor-pointer transition-colors">
-                                <Upload size={10} /> {overlayFile ? overlayFile.name : "Upload Overlay (.mp4)"}
-                                <input type="file" accept="video/mp4" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setOverlay(f, URL.createObjectURL(f)); setOverlayEnabled(true); } }} />
-                            </label>
+                            {/* Overlay File picker + remove button */}
+                            <div className="flex items-center gap-1.5">
+                                <label className="flex-1 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[10px] text-white/70 flex justify-center items-center gap-1.5 cursor-pointer transition-colors">
+                                    <Upload size={10} /> {overlayFile ? overlayFile.name : "Upload Overlay (.mp4)"}
+                                    <input type="file" accept="video/mp4" className="hidden" onChange={(e) => { if (e.target.files?.[0]) { const f = e.target.files[0]; setOverlay(f, URL.createObjectURL(f)); setOverlayEnabled(true); } }} />
+                                </label>
+                                {overlayFile && (
+                                    <button onClick={() => { setOverlay(null, null); setOverlayEnabled(false); }} title="เอา Overlay ออก"
+                                        className="flex-shrink-0 w-7 h-7 flex items-center justify-center bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 rounded-lg text-red-400 transition-colors text-sm">
+                                        ✕
+                                    </button>
+                                )}
+                            </div>
                             <div className="flex items-center gap-2 px-1">
                                 <span className="text-[10px] text-white/50 w-12 text-right">Opacity:</span>
                                 <input type="range" min={0} max={100} value={overlayOpacity} onChange={(e) => setOverlayOpacity(Number(e.target.value))} className="flex-1 accent-blue-500 h-1 cursor-pointer" />
@@ -829,10 +887,20 @@ export default function ExportPage() {
                             className="w-full py-2.5 rounded-lg font-bold text-white text-xs bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 flex items-center justify-center gap-2 disabled:opacity-50 mb-2">
                             {building ? <><Loader2 size={13} className="animate-spin" /> สร้าง ZIP...</> : <><FileArchive size={13} /> Download All (.zip)</>}
                         </button>
-                        <button onClick={handleCloudRender} disabled={rendering || building || parsedChunks.length === 0 || cloudStatus.isReady}
-                            className="w-full py-2.5 rounded-lg font-bold text-white text-xs bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 flex items-center justify-center gap-2 disabled:opacity-50">
-                            {rendering ? <><Loader2 size={13} className="animate-spin" /> {cloudStatus.state || 'กำลังส่งขึ้น Cloud...'}</> : <><Upload size={13} /> 🚀 Cloud Render ({resolutionHeight}p)</>}
-                        </button>
+                        {/* Cloud Render Button + Cancel Button */}
+                        <div className="flex gap-2">
+                            <button onClick={handleCloudRender} disabled={rendering || building || parsedChunks.length === 0 || cloudStatus.isReady}
+                                className="flex-1 py-2.5 rounded-lg font-bold text-white text-xs bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 flex items-center justify-center gap-2 disabled:opacity-50">
+                                {rendering ? <><Loader2 size={13} className="animate-spin" /> {cloudStatus.state || 'กำลังส่งขึ้น Cloud...'}</> : <><Upload size={13} /> 🚀 Cloud Render ({resolutionHeight}p)</>}
+                            </button>
+                            {rendering && cloudJobId && (
+                                <button onClick={handleCancelRender}
+                                    className="px-3 py-2.5 rounded-lg font-bold text-white text-xs bg-red-600 hover:bg-red-500 flex items-center justify-center gap-1.5 transition-colors"
+                                    title="ยกเลิก Render">
+                                    ✕ ยกเลิก
+                                </button>
+                            )}
+                        </div>
                         {(rendering || cloudStatus.isReady || cloudJobId) && (
                             <div className="mt-2 bg-indigo-900/20 border border-indigo-500/30 rounded-lg p-2">
                                 <div className="flex justify-between text-[10px] text-indigo-300 mb-1">
@@ -922,9 +990,20 @@ export default function ExportPage() {
 
                             {/* Subtitle preview at bottom */}
                             {parsedChunks[selectedChunkIndex] && (
-                                <div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none">
+                                <div
+                                    onMouseDown={handleSubtitleMouseDown}
+                                    style={{
+                                        position: 'absolute',
+                                        left: 0,
+                                        right: 0,
+                                        top: `${subtitleY}%`,
+                                        cursor: 'ns-resize', // indicate vertical drag
+                                        userSelect: 'none',
+                                    }}
+                                    className="text-center group flex justify-center"
+                                >
                                     <span style={{ fontFamily: `"${subtitleFont}", sans-serif`, fontSize: `${subtitleFontSize}px` }}
-                                        className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow backdrop-blur-sm">
+                                        className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow backdrop-blur-sm border border-transparent group-hover:border-white/30 transition-colors">
                                         ซับไตเติ้ล ตัวอย่าง / Subtitle Preview
                                     </span>
                                 </div>
