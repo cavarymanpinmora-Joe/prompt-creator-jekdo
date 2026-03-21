@@ -5233,15 +5233,15 @@ async function studioDownloadZip() {
     } catch (error) {
         console.error("ZIP Generation Error:", error);
         showToast("❌ เกิดข้อผิดพลาดในการสร้างไฟล์ ZIP", "error");
-    } finally {
-        downloadBtn.disabled = false;
-        downloadBtn.innerHTML = originalText;
-    }
+} finally {
+    downloadBtn.disabled = false;
+    downloadBtn.innerHTML = originalText;
+}
 }
 window.studioDownloadZip = studioDownloadZip;
 
 // --- Cloud Render Implementation ---
-const CLOUD_RENDER_API = 'http://136.110.23.3:3001';
+const CLOUD_RENDER_API = 'http://34.124.188.225:3001';
 
 async function studioCloudRender() {
     const cloudBtn = document.getElementById('studioCloudRenderBtn');

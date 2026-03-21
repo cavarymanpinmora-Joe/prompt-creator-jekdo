@@ -63,7 +63,7 @@ export default function ExportPage() {
     const [selectedBrollIndex, setSelectedBrollIndex] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
-    const CLOUD_RENDER_API = "http://35.186.144.71:3001";
+    const CLOUD_RENDER_API = "http://34.124.188.225:3001";
 
     // Drag state
     const canvasRef = useRef<HTMLDivElement>(null);
