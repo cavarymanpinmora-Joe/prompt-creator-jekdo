@@ -145,6 +145,7 @@ export default function ExportPage() {
     const router = useRouter();
     const {
         parsedChunks, dnaCoverFile, dnaCoverUrl, scriptText, setStep,
+        topicInput,
         packagingText, setPackagingText, activeChunks, activeCues,
         bgmFile, setBgm, overlayEnabled, setOverlayEnabled, overlayFile, overlayUrl, overlayOpacity, setOverlay, setOverlayOpacity,
         setParsedChunks, setScriptText, updateChunk,
@@ -548,7 +549,7 @@ export default function ExportPage() {
             const bgmExt = bgmFile ? bgmFile.name.split('.').pop() || 'mp3' : null;
             const scriptJson: Record<string, unknown> = {
                 projectInfo: {
-                    title: scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
+                    title: topicInput || scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
                     overlayEnabled, overlayOpacity,
                     bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file
@@ -654,7 +655,7 @@ export default function ExportPage() {
             const bgmExt = bgmFile ? bgmFile.name.split('.').pop() || 'mp3' : null;
             const scriptJson: Record<string, unknown> = {
                 projectInfo: {
-                    title: scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
+                    title: topicInput || scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
                     overlayEnabled, overlayOpacity,
                     bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file

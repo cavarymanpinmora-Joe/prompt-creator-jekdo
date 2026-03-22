@@ -95,12 +95,12 @@ const worker = new Worker(
 
             // --- Step 5: Upload to Google Drive ---
             const { uploadToDrive } = require('./gdrive');
+            const projectTitle = scriptData.projectInfo?.title || 'Video';
             let gdriveUrl = null;
             try {
-                // Upload MP4
-                gdriveUrl = await uploadToDrive(outputPath, 'video/mp4', `render_${jobId}.mp4`);
-                // Upload ZIP
-                await uploadToDrive(zipPath, 'application/zip', `project_${jobId}.zip`);
+                // Upload MP4 and ZIP into a subfolder named after the project title
+                gdriveUrl = await uploadToDrive(outputPath, 'video/mp4', `render_${jobId}.mp4`, projectTitle);
+                await uploadToDrive(zipPath, 'application/zip', `project_${jobId}.zip`, projectTitle);
             } catch (e) {
                 console.error(`[Worker] GDrive upload failed:`, e.message);
             }
