@@ -184,7 +184,11 @@ app.get('/download/:jobId', (req, res) => {
         return res.status(404).json({ error: 'File not ready or not found' });
     }
 
-    res.download(outputPath, `render_${jobId}.mp4`, (err) => {
+    const rawTitle = req.query.title ? String(req.query.title) : '';
+    const safeTitle = rawTitle.replace(/[\/\\:*?"<>|]/g, '-').trim().substring(0, 100);
+    const downloadName = safeTitle ? `${safeTitle}.mp4` : `render_${jobId}.mp4`;
+
+    res.download(outputPath, downloadName, (err) => {
         if (err) {
             console.error('[Server] Download error:', err.message);
         }

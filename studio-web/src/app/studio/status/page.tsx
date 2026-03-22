@@ -264,19 +264,15 @@ export default function StatusPage() {
                                                         <ExternalLink size={12} /> Google Drive
                                                     </a>
                                                 )}
-                                                <a href={`${CLOUD_RENDER_API}/download-zip/${job.jobId}`} target="_blank" rel="noreferrer"
-                                                    className="p-2 bg-white/5 hover:bg-amber-900/30 border border-white/10 hover:border-amber-500/30 rounded-lg text-white/40 hover:text-amber-300 transition-all" title="โหลด ZIP">
-                                                    <FileArchive size={14} />
-                                                </a>
                                                 <a
-                                                    href={job.status === 'completed' ? (job.downloadUrl || `${CLOUD_RENDER_API}/download/${job.jobId}`) : '#'}
+                                                    href={job.status === 'completed' ? `${CLOUD_RENDER_API}/download/${job.jobId}?title=${encodeURIComponent(job.projectName)}` : '#'}
                                                     target="_blank" rel="noreferrer"
                                                     onClick={e => job.status !== 'completed' && e.preventDefault()}
                                                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${job.status === 'completed'
                                                         ? 'bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-300'
                                                         : 'bg-white/5 border border-white/5 text-white/20 cursor-not-allowed'
                                                         }`}>
-                                                    <Download size={12} /> MP4
+                                                    <Download size={12} /> ↓ MP4
                                                 </a>
                                                 <button onClick={() => removeJob(job.jobId)}
                                                     className="p-2 bg-white/5 hover:bg-red-900/20 border border-white/10 hover:border-red-500/30 rounded-lg text-white/25 hover:text-red-400 transition-all" title="ลบ">
