@@ -28,7 +28,10 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 
 const FONT_OPTIONS = ["Kanit", "Inter", "Sarabun", "Noto Sans Thai", "Prompt", "Mitr"];
 
-const DEFAULT_OST = { x: 30, y: 40, fontSize: 48, font: "Kanit", glowEffect: false };
+const DEFAULT_OST = { x: 30, y: 40, fontSize: 48, font: "Kanit", glowEffect: false, color: "#ffffff" };
+const DEFAULT_OST_HOOK1 = { x: 50, y: 20, fontSize: 50, font: "Kanit", glowEffect: true, color: "#ffcc00" };
+const DEFAULT_OST_HOOK2 = { x: 50, y: 45, fontSize: 56, font: "Kanit", glowEffect: true, color: "#ffffff" };
+const DEFAULT_OST_HOOK3 = { x: 50, y: 70, fontSize: 64, font: "Kanit", glowEffect: true, color: "#ff3333" };
 
 // Fixed internal canvas resolution (CapCut-style)
 const CANVAS_SIZES = {
@@ -74,7 +77,7 @@ export default function ExportPage() {
     // Canvas refs & scale state (CapCut-style fixed resolution)
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
-    const isDragging = useRef(false);
+    const draggingOstIdx = useRef<1 | 2 | 3 | null>(null);
     const isDraggingSubtitle = useRef(false);
     const dragStart = useRef({ mouseX: 0, mouseY: 0, ostX: 0, ostY: 0, subY: 0 });
     const [previewScale, setPreviewScale] = useState(1);
@@ -104,24 +107,33 @@ export default function ExportPage() {
     const pkgPrompt = currentPersona?.packagingPrompt;
 
     // Get/set OnScreenText for selected chunk
-    const ost = parsedChunks[selectedChunkIndex]?.onScreenText ?? { ...DEFAULT_OST };
+    const isHook = selectedChunkIndex === 0;
+    const ost = parsedChunks[selectedChunkIndex]?.onScreenText ?? (isHook ? { ...DEFAULT_OST_HOOK1 } : { ...DEFAULT_OST });
+    const ost2 = parsedChunks[selectedChunkIndex]?.onScreenText2 ?? { ...DEFAULT_OST_HOOK2 };
+    const ost3 = parsedChunks[selectedChunkIndex]?.onScreenText3 ?? { ...DEFAULT_OST_HOOK3 };
     function setOst(data: Partial<typeof DEFAULT_OST>) {
         updateChunk(selectedChunkIndex, { onScreenText: { ...ost, ...data } });
+    }
+    function setOst2(data: Partial<typeof DEFAULT_OST_HOOK2>) {
+        updateChunk(selectedChunkIndex, { onScreenText2: { ...ost2, ...data } });
+    }
+    function setOst3(data: Partial<typeof DEFAULT_OST_HOOK3>) {
+        updateChunk(selectedChunkIndex, { onScreenText3: { ...ost3, ...data } });
     }
 
     // ── Drag & Drop ──────────────────────────────────────────────────────────
 
-    const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    const handleMouseDownOst = useCallback((e: React.MouseEvent, idx: 1 | 2 | 3, currentOst: any) => {
         e.preventDefault();
-        isDragging.current = true;
+        draggingOstIdx.current = idx;
         dragStart.current = {
             mouseX: e.clientX,
             mouseY: e.clientY,
-            ostX: ost.x,
-            ostY: ost.y,
+            ostX: currentOst.x,
+            ostY: currentOst.y,
             subY: subtitleY,
         };
-    }, [ost, subtitleY]);
+    }, [subtitleY]);
 
     const handleSubtitleMouseDown = useCallback((e: React.MouseEvent) => {
         e.preventDefault();
@@ -130,11 +142,11 @@ export default function ExportPage() {
         dragStart.current = {
             mouseX: e.clientX,
             mouseY: e.clientY,
-            ostX: ost.x,
-            ostY: ost.y,
+            ostX: 0,
+            ostY: 0,
             subY: subtitleY,
         };
-    }, [ost, subtitleY]);
+    }, [subtitleY]);
 
     const handleMouseMove = useCallback((e: React.MouseEvent) => {
         if (!canvasRef.current) return;
@@ -144,25 +156,31 @@ export default function ExportPage() {
             const dy = ((e.clientY - dragStart.current.mouseY) / rect.height) * 100;
             const newY = Math.max(0, Math.min(95, dragStart.current.subY + dy));
             setSubtitleY(newY);
-        } else if (isDragging.current) {
+        } else if (draggingOstIdx.current !== null) {
             const dx = ((e.clientX - dragStart.current.mouseX) / rect.width) * 100;
             const dy = ((e.clientY - dragStart.current.mouseY) / rect.height) * 100;
             const newX = Math.max(0, Math.min(90, dragStart.current.ostX + dx));
             const newY = Math.max(0, Math.min(90, dragStart.current.ostY + dy));
-            updateChunk(selectedChunkIndex, { onScreenText: { ...ost, x: newX, y: newY } });
+
+            if (draggingOstIdx.current === 1) updateChunk(selectedChunkIndex, { onScreenText: { ...ost, x: newX, y: newY } });
+            else if (draggingOstIdx.current === 2) updateChunk(selectedChunkIndex, { onScreenText2: { ...ost2, x: newX, y: newY } });
+            else if (draggingOstIdx.current === 3) updateChunk(selectedChunkIndex, { onScreenText3: { ...ost3, x: newX, y: newY } });
         }
-    }, [ost, selectedChunkIndex, updateChunk, setSubtitleY]);
+    }, [ost, ost2, ost3, selectedChunkIndex, updateChunk, setSubtitleY]);
 
     const handleMouseUp = useCallback(() => {
-        isDragging.current = false;
+        draggingOstIdx.current = null;
         isDraggingSubtitle.current = false;
     }, []);
 
     // ── Sync All Text ────────────────────────────────────────────────────────
 
     function handleSyncAllText() {
-        const scene0ost = parsedChunks[0]?.onScreenText ?? { ...DEFAULT_OST };
-        const updated = parsedChunks.map(c => ({ ...c, onScreenText: { ...scene0ost, ...c.onScreenText, x: scene0ost.x, y: scene0ost.y, fontSize: scene0ost.fontSize, font: scene0ost.font, glowEffect: scene0ost.glowEffect } }));
+        const sceneSyncOst = parsedChunks[1]?.onScreenText ?? { ...DEFAULT_OST }; // Scene 2
+        const updated = parsedChunks.map((c, idx) => {
+            if (idx === 0) return c; // Don't overwrite Hook
+            return { ...c, onScreenText: { ...sceneSyncOst, ...c.onScreenText, x: sceneSyncOst.x, y: sceneSyncOst.y, fontSize: sceneSyncOst.fontSize, font: sceneSyncOst.font, glowEffect: sceneSyncOst.glowEffect, color: sceneSyncOst.color } };
+        });
         setParsedChunks(updated);
     }
 
@@ -384,10 +402,18 @@ export default function ExportPage() {
                 const sceneOst = chunk.onScreenText ?? DEFAULT_OST;
                 const scene: Record<string, unknown> = {
                     id: i + 1,
-                    onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect },
+                    onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect, color: sceneOst.color },
                     text: chunk.text, duration: chunk.audioDuration || 5,
                     subtitles: chunk.subtitles || [],
                 };
+                if (i === 0 && chunk.cue2) {
+                    const ost2 = chunk.onScreenText2 ?? DEFAULT_OST_HOOK2;
+                    scene.onScreenText2 = { text: chunk.cue2, x: ost2.x, y: ost2.y, fontSize: ost2.fontSize, font: ost2.font, glowEffect: ost2.glowEffect, color: ost2.color };
+                }
+                if (i === 0 && chunk.cue3) {
+                    const ost3 = chunk.onScreenText3 ?? DEFAULT_OST_HOOK3;
+                    scene.onScreenText3 = { text: chunk.cue3, x: ost3.x, y: ost3.y, fontSize: ost3.fontSize, font: ost3.font, glowEffect: ost3.glowEffect, color: ost3.color };
+                }
                 if (chunk.audioBlob) {
                     const dur = await getAudioDuration(chunk.audioBlob);
                     scene.duration = Math.ceil(dur);
@@ -481,10 +507,18 @@ export default function ExportPage() {
                 const sceneOst = chunk.onScreenText ?? DEFAULT_OST;
                 const scene: Record<string, unknown> = {
                     id: i + 1,
-                    onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect },
+                    onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect, color: sceneOst.color },
                     text: chunk.text, duration: chunk.audioDuration || 5,
                     subtitles: chunk.subtitles || [],
                 };
+                if (i === 0 && chunk.cue2) {
+                    const ost2 = chunk.onScreenText2 ?? DEFAULT_OST_HOOK2;
+                    scene.onScreenText2 = { text: chunk.cue2, x: ost2.x, y: ost2.y, fontSize: ost2.fontSize, font: ost2.font, glowEffect: ost2.glowEffect, color: ost2.color };
+                }
+                if (i === 0 && chunk.cue3) {
+                    const ost3 = chunk.onScreenText3 ?? DEFAULT_OST_HOOK3;
+                    scene.onScreenText3 = { text: chunk.cue3, x: ost3.x, y: ost3.y, fontSize: ost3.fontSize, font: ost3.font, glowEffect: ost3.glowEffect, color: ost3.color };
+                }
                 console.log(`[CloudRender] Scene ${i + 1}: OST fontSize=${sceneOst.fontSize}px font=${sceneOst.font}`);
                 if (chunk.audioBlob) {
                     const dur = await getAudioDuration(chunk.audioBlob);
@@ -653,48 +687,98 @@ export default function ExportPage() {
 
                     {/* On-Screen Title per scene */}
                     {parsedChunks[selectedChunkIndex] && (
-                        <div className="glass-card p-4 rounded-xl border border-violet-500/20 bg-gradient-to-b from-violet-900/10 to-black/30">
-                            <h3 className="text-xs font-semibold text-violet-300 mb-2 flex items-center gap-1.5">🚀 On-Screen Title (ฉาก {selectedChunkIndex + 1})</h3>
-                            <textarea
-                                value={parsedChunks[selectedChunkIndex].cue}
-                                onChange={(e) => updateChunk(selectedChunkIndex, { cue: e.target.value })}
-                                rows={2}
-                                className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500/60 mb-3 resize-none scrollbar-thin scrollbar-thumb-white/10"
-                                placeholder="กด Shift + Enter เพื่อขึ้นบรรทัดใหม่"
-                                onKeyDown={(e) => { e.stopPropagation(); }}
-                            />
+                        <div className="glass-card p-4 flex flex-col gap-3 rounded-xl border border-violet-500/20 bg-gradient-to-b from-violet-900/10 to-black/30">
+                            <h3 className="text-xs font-semibold text-violet-300 flex items-center gap-1.5">🚀 On-Screen Title (ฉาก {selectedChunkIndex + 1})</h3>
 
-                            {/* Font per scene */}
-                            <div className="flex gap-2 mb-3">
-                                <select value={ost.font} onChange={(e) => setOst({ font: e.target.value })}
+                            {/* --- Line 1 (or default) --- */}
+                            <div className="space-y-2 p-2 rounded-lg bg-black/20 border border-white/5">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[10px] text-white/40 w-12">{isHook ? 'บรรทัด 1' : 'ข้อความ'}</span>
+                                    {isHook && <input type="color" value={ost.color || '#ffcc00'} onChange={e => setOst({ color: e.target.value })} className="w-4 h-4 p-0 border-0 rounded cursor-pointer" />}
+                                </div>
+                                <textarea
+                                    value={parsedChunks[selectedChunkIndex]?.cue || ''}
+                                    onChange={(e) => updateChunk(selectedChunkIndex, { cue: e.target.value })}
+                                    rows={isHook ? 1 : 2}
+                                    className="w-full bg-black/50 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500/60 resize-none scrollbar-thin scrollbar-thumb-white/10"
+                                    placeholder={isHook ? "ข้อความบรรทัด 1" : "กด Shift + Enter เพื่อขึ้นบรรทัดใหม่"}
+                                    onKeyDown={(e) => { e.stopPropagation(); }}
+                                />
+                                <div className="flex gap-2 text-white/50 text-[10px]">
+                                    <div className="flex items-center flex-1 gap-2">
+                                        <span className="w-8">Size</span>
+                                        <input type="range" min="16" max="120" value={ost.fontSize} onChange={(e) => setOst({ fontSize: parseInt(e.target.value) })} className="flex-1 accent-violet-500 h-1.5 cursor-pointer" />
+                                        <span className="w-6 font-mono text-white/80">{ost.fontSize}</span>
+                                    </div>
+                                    <button onClick={() => setOst({ glowEffect: !ost.glowEffect })} className={`px-2 py-0.5 rounded border transition-colors ${ost.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>✨ Glow</button>
+                                </div>
+                            </div>
+
+                            {/* --- Hook Line 2 --- */}
+                            {isHook && (
+                                <div className="space-y-2 p-2 rounded-lg bg-black/20 border border-white/5">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[10px] text-white/40 w-12">บรรทัด 2</span>
+                                        <input type="color" value={ost2.color || '#ffffff'} onChange={e => setOst2({ color: e.target.value })} className="w-4 h-4 p-0 border-0 rounded cursor-pointer" />
+                                    </div>
+                                    <textarea
+                                        value={parsedChunks[0]?.cue2 || ''}
+                                        onChange={(e) => updateChunk(0, { cue2: e.target.value })}
+                                        rows={1}
+                                        className="w-full bg-black/50 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500/60 resize-none scrollbar-thin scrollbar-thumb-white/10"
+                                        placeholder="ข้อความบรรทัด 2"
+                                        onKeyDown={(e) => { e.stopPropagation(); }}
+                                    />
+                                    <div className="flex gap-2 text-white/50 text-[10px]">
+                                        <div className="flex items-center flex-1 gap-2">
+                                            <span className="w-8">Size</span>
+                                            <input type="range" min="16" max="120" value={ost2.fontSize} onChange={(e) => setOst2({ fontSize: parseInt(e.target.value) })} className="flex-1 accent-violet-500 h-1.5 cursor-pointer" />
+                                            <span className="w-6 font-mono text-white/80">{ost2.fontSize}</span>
+                                        </div>
+                                        <button onClick={() => setOst2({ glowEffect: !ost2.glowEffect })} className={`px-2 py-0.5 rounded border transition-colors ${ost2.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>✨ Glow</button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* --- Hook Line 3 --- */}
+                            {isHook && (
+                                <div className="space-y-2 p-2 rounded-lg bg-black/20 border border-white/5">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[10px] text-white/40 w-12">บรรทัด 3</span>
+                                        <input type="color" value={ost3.color || '#ff3333'} onChange={e => setOst3({ color: e.target.value })} className="w-4 h-4 p-0 border-0 rounded cursor-pointer" />
+                                    </div>
+                                    <textarea
+                                        value={parsedChunks[0]?.cue3 || ''}
+                                        onChange={(e) => updateChunk(0, { cue3: e.target.value })}
+                                        rows={1}
+                                        className="w-full bg-black/50 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500/60 resize-none scrollbar-thin scrollbar-thumb-white/10"
+                                        placeholder="ข้อความบรรทัด 3"
+                                        onKeyDown={(e) => { e.stopPropagation(); }}
+                                    />
+                                    <div className="flex gap-2 text-white/50 text-[10px]">
+                                        <div className="flex items-center flex-1 gap-2">
+                                            <span className="w-8">Size</span>
+                                            <input type="range" min="16" max="120" value={ost3.fontSize} onChange={(e) => setOst3({ fontSize: parseInt(e.target.value) })} className="flex-1 accent-violet-500 h-1.5 cursor-pointer" />
+                                            <span className="w-6 font-mono text-white/80">{ost3.fontSize}</span>
+                                        </div>
+                                        <button onClick={() => setOst3({ glowEffect: !ost3.glowEffect })} className={`px-2 py-0.5 rounded border transition-colors ${ost3.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>✨ Glow</button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Global Font for OST */}
+                            <div className="flex gap-2 mt-1 px-1">
+                                <span className="text-[10px] text-white/50 self-center">Font Family</span>
+                                <select value={ost.font} onChange={(e) => {
+                                    setOst({ font: e.target.value });
+                                    if (isHook) { setOst2({ font: e.target.value }); setOst3({ font: e.target.value }); }
+                                }}
                                     className="flex-1 bg-black/40 border border-white/10 text-white text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-violet-500/60">
                                     {FONT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
                                 </select>
-                                <button onClick={() => setOst({ glowEffect: !ost.glowEffect })}
-                                    className={`px-2 py-1.5 text-[10px] rounded-lg border transition-colors whitespace-nowrap ${ost.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>
-                                    ✨ Glow
-                                </button>
                             </div>
 
-                            {/* Font size */}
-                            <div className="mb-3">
-                                <div className="flex justify-between text-[10px] text-white/50 mb-1">
-                                    <span>Font Size</span><span className="text-white font-mono">{ost.fontSize}px</span>
-                                </div>
-                                <input type="range" min={16} max={120} value={ost.fontSize} onChange={(e) => setOst({ fontSize: Number(e.target.value) })}
-                                    className="w-full accent-violet-500 h-1.5 cursor-pointer" />
-                            </div>
-
-                            {/* X/Y position display */}
-                            <div className="grid grid-cols-2 gap-2 text-[10px] text-white/50">
-                                <div className="bg-black/30 rounded-lg px-2 py-1.5 text-center">
-                                    X: <span className="text-white font-mono">{ost.x.toFixed(0)}%</span>
-                                </div>
-                                <div className="bg-black/30 rounded-lg px-2 py-1.5 text-center">
-                                    Y: <span className="text-white font-mono">{ost.y.toFixed(0)}%</span>
-                                </div>
-                            </div>
-                            <p className="text-[9px] text-violet-400/70 mt-2 text-center">ลากกล่องข้อความบน Canvas เพื่อปรับตำแหน่ง</p>
+                            <p className="text-[9px] text-violet-400/70 mt-1 text-center">ลากกล่องข้อความบน Canvas เพื่อปรับตำแหน่ง</p>
                         </div>
                     )}
 
@@ -937,7 +1021,7 @@ export default function ExportPage() {
                                 width: canvasSize.w,
                                 height: canvasSize.h,
                                 background: '#0a0a0f',
-                                cursor: isDragging.current ? 'grabbing' : 'default',
+                                cursor: (draggingOstIdx.current !== null || isDraggingSubtitle.current) ? 'grabbing' : 'default',
                                 transform: `scale(${previewScale})`,
                                 transformOrigin: 'center center',
                             }}
@@ -958,16 +1042,17 @@ export default function ExportPage() {
                             )}
                             {overlayEnabled && !overlayUrl && <div className="absolute inset-0 bg-black/30 pointer-events-none" style={{ opacity: overlayOpacity / 100 }} />}
 
-                            {/* Draggable On-Screen Text Box */}
+                            {/* Draggable On-Screen Text Box 1 */}
                             {parsedChunks[selectedChunkIndex] && selectedBrollIndex === null && (
                                 <div
-                                    onMouseDown={handleMouseDown}
+                                    onMouseDown={(e) => handleMouseDownOst(e, 1, ost)}
                                     style={{
                                         position: 'absolute',
                                         left: `${ost.x}%`,
                                         top: `${ost.y}%`,
                                         cursor: 'grab',
                                         userSelect: 'none',
+                                        zIndex: 10,
                                     }}
                                     className="group flex flex-col items-center justify-center text-center"
                                 >
@@ -975,7 +1060,7 @@ export default function ExportPage() {
                                         style={{
                                             fontFamily: `"${ost.font}", sans-serif`,
                                             fontSize: `${ost.fontSize}px`,
-                                            color: '#ffffff',
+                                            color: ost.color || '#ffffff',
                                             textShadow: '0 2px 8px rgba(0,0,0,0.9)',
                                             whiteSpace: 'pre-wrap',
                                             textAlign: 'center',
@@ -983,7 +1068,69 @@ export default function ExportPage() {
                                         }}
                                         className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
                                     >
-                                        {parsedChunks[selectedChunkIndex].cue || 'On-Screen Text'}
+                                        {parsedChunks[selectedChunkIndex]?.cue || 'On-Screen Text'}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Draggable On-Screen Text Box 2 (Hook Only) */}
+                            {isHook && selectedBrollIndex === null && parsedChunks[0]?.cue2 && (
+                                <div
+                                    onMouseDown={(e) => handleMouseDownOst(e, 2, ost2)}
+                                    style={{
+                                        position: 'absolute',
+                                        left: `${ost2.x}%`,
+                                        top: `${ost2.y}%`,
+                                        cursor: 'grab',
+                                        userSelect: 'none',
+                                        zIndex: 11,
+                                    }}
+                                    className="group flex flex-col items-center justify-center text-center"
+                                >
+                                    <div
+                                        style={{
+                                            fontFamily: `"${ost2.font}", sans-serif`,
+                                            fontSize: `${ost2.fontSize}px`,
+                                            color: ost2.color || '#ffffff',
+                                            textShadow: '0 2px 8px rgba(0,0,0,0.9)',
+                                            whiteSpace: 'pre-wrap',
+                                            textAlign: 'center',
+                                            animation: ost2.glowEffect ? 'breathingGlow 2s ease-in-out infinite' : 'none',
+                                        }}
+                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
+                                    >
+                                        {parsedChunks[0]?.cue2}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Draggable On-Screen Text Box 3 (Hook Only) */}
+                            {isHook && selectedBrollIndex === null && parsedChunks[0]?.cue3 && (
+                                <div
+                                    onMouseDown={(e) => handleMouseDownOst(e, 3, ost3)}
+                                    style={{
+                                        position: 'absolute',
+                                        left: `${ost3.x}%`,
+                                        top: `${ost3.y}%`,
+                                        cursor: 'grab',
+                                        userSelect: 'none',
+                                        zIndex: 12,
+                                    }}
+                                    className="group flex flex-col items-center justify-center text-center"
+                                >
+                                    <div
+                                        style={{
+                                            fontFamily: `"${ost3.font}", sans-serif`,
+                                            fontSize: `${ost3.fontSize}px`,
+                                            color: ost3.color || '#ff3333',
+                                            textShadow: '0 2px 8px rgba(0,0,0,0.9)',
+                                            whiteSpace: 'pre-wrap',
+                                            textAlign: 'center',
+                                            animation: ost3.glowEffect ? 'breathingGlow 2s ease-in-out infinite' : 'none',
+                                        }}
+                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
+                                    >
+                                        {parsedChunks[0]?.cue3}
                                     </div>
                                 </div>
                             )}

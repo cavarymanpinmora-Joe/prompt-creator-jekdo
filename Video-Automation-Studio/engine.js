@@ -34,10 +34,23 @@ class VideoEngine {
         };
     }
 
-    buildOstDialogueLines({ effect, startStr, endStr, currentTime, duration, posX, posY, fontFamily, fontSize, cleanTitle, fadeDur }) {
-        const baseTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\bord1.2\\shad2\\4c&H000000&\\fad(${fadeDur},${fadeDur})}`;
+    hexColorToAss(hex) {
+        if (!hex) return '';
+        hex = hex.replace('#', '');
+        if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+        if (hex.length !== 6) return '';
+        const r = hex.substring(0, 2).toUpperCase();
+        const g = hex.substring(2, 4).toUpperCase();
+        const b = hex.substring(4, 6).toUpperCase();
+        return `\\1c&H${b}${g}${r}&`;
+    }
+
+    buildOstDialogueLines({ effect, startStr, endStr, currentTime, duration, posX, posY, fontFamily, fontSize, color, cleanTitle, fadeDur }) {
+        const colorTag = this.hexColorToAss(color);
+        const baseTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}${colorTag}\\b1\\bord1.2\\shad2\\4c&H000000&\\fad(${fadeDur},${fadeDur})}`;
         if (effect === 'none') {
             return [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+
         }
         if (effect === 'glow') {
             return [
@@ -127,30 +140,39 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             const startStr = this.formatAssTime(currentTime);
             const endStr = this.formatAssTime(currentTime + duration);
 
-            // Layer 1: On-Screen Title (if present and has text)
-            if (scene.onScreenText && scene.onScreenText.text) {
-                const ost = scene.onScreenText;
-                const posX = Math.round((ost.x / 100) * resWidth);
-                const posY = Math.round((ost.y / 100) * resHeight);
-                const fontSize = Math.round((ost.fontSize || 48) * resScale);
-                const fontFamily = ost.fontFamily || ost.font || 'Kanit';
-                const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
-                const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
-                const ostLines = this.buildOstDialogueLines({
-                    effect: this.getOstEffect(ost),
-                    startStr,
-                    endStr,
-                    currentTime,
-                    duration,
-                    posX,
-                    posY,
-                    fontFamily,
-                    fontSize,
-                    cleanTitle,
-                    fadeDur
-                });
-                assContent += ostLines.join('');
-            }
+            // Layer 1-3: On-Screen Titles (Hook support for 3 lines)
+            const ostLayers = [
+                scene.onScreenText,
+                scene.onScreenText2,
+                scene.onScreenText3
+            ];
+
+            ostLayers.forEach(ost => {
+                if (ost && ost.text) {
+                    const posX = Math.round((ost.x / 100) * resWidth);
+                    const posY = Math.round((ost.y / 100) * resHeight);
+                    const fontSize = Math.round((ost.fontSize || 48) * resScale);
+                    const fontFamily = ost.fontFamily || ost.font || 'Kanit';
+                    const color = ost.color;
+                    const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
+                    const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
+                    const ostLines = this.buildOstDialogueLines({
+                        effect: this.getOstEffect(ost),
+                        startStr,
+                        endStr,
+                        currentTime,
+                        duration,
+                        posX,
+                        posY,
+                        fontFamily,
+                        fontSize,
+                        color,
+                        cleanTitle,
+                        fadeDur
+                    });
+                    assContent += ostLines.join('');
+                }
+            });
 
             // Layer 0: Narration Subtitle (bottom-center, default style)
             if (scene.text) {

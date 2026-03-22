@@ -16,10 +16,13 @@ export interface OnScreenText {
     fontSize: number;   // px
     font: string;       // font-family
     glowEffect: boolean;
+    color?: string;     // Hex color code (e.g. #ffcc00)
 }
 
 export interface SceneChunk {
-    cue: string;       // ON-SCREEN TEXT label
+    cue: string;       // ON-SCREEN TEXT label (Hook line 1 or normal scene)
+    cue2?: string;     // Hook line 2
+    cue3?: string;     // Hook line 3
     text: string;      // Narration text
     audioUrl?: string;
     audioBlob?: Blob;
@@ -30,6 +33,8 @@ export interface SceneChunk {
     imagePrompt?: string;     // Default image prompt for this chunk
     subtitles?: { text: string; start: number; end: number }[]; // Word/Phrase level timestamps
     onScreenText?: OnScreenText;  // Per-scene text position & style
+    onScreenText2?: OnScreenText; // Hook line 2 style
+    onScreenText3?: OnScreenText; // Hook line 3 style
 }
 
 export interface IdeaCard {
