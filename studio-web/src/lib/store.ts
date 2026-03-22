@@ -780,6 +780,7 @@ export interface RenderJob {
     progress: number;
     error?: string;
     gdriveUrl?: string;
+    downloadUrl?: string;
     createdAt: number;
 }
 

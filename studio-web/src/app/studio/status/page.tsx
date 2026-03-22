@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRenderQueueStore, useSettingsStore } from "@/lib/store";
 import {
     Download, Activity, Trash2, FileArchive, Loader2,
-    CheckCircle2, XCircle, ExternalLink, Clock, Cpu, RefreshCw
+    CheckCircle2, XCircle, ExternalLink, Clock, Cpu, RefreshCw, Ban
 } from "lucide-react";
 
 function formatDuration(ms: number): string {
@@ -43,7 +43,20 @@ export default function StatusPage() {
     const { jobs, updateJob, removeJob, clearCompleted } = useRenderQueueStore();
     const { cloudRenderApi } = useSettingsStore();
     const [now, setNow] = useState(Date.now());
+    const [cancelling, setCancelling] = useState<string | null>(null);
     const CLOUD_RENDER_API = cloudRenderApi;
+
+    async function handleCancel(jobId: string) {
+        setCancelling(jobId);
+        try {
+            const res = await fetch(`${CLOUD_RENDER_API}/cancel/${jobId}`, { method: 'DELETE' });
+            if (res.ok) {
+                useRenderQueueStore.getState().updateJob(jobId, { status: 'failed', error: 'ยกเลิกโดยผู้ใช้' });
+            }
+        } catch { /* silent */ } finally {
+            setCancelling(null);
+        }
+    }
 
     // Polling + live clock
     useEffect(() => {
@@ -62,6 +75,7 @@ export default function StatusPage() {
                             progress: data.progress || 0,
                             error: data.error,
                             gdriveUrl: data.gdriveUrl,
+                            downloadUrl: data.downloadUrl ? `${CLOUD_RENDER_API}${data.downloadUrl}` : undefined,
                         });
                     }
                 } catch { /* silent */ }
@@ -175,13 +189,24 @@ export default function StatusPage() {
                                 ))}
                             </div>
 
-                            {/* Stats row */}
-                            <div className="flex items-center gap-4 text-[11px] text-white/40">
-                                <span className="flex items-center gap-1"><Cpu size={11} /> NVIDIA L4 GPU</span>
-                                <span className="text-white/10">|</span>
-                                <span>1080p • H264 NVENC</span>
-                                <span className="text-white/10">|</span>
-                                <span>ระบบจะแจ้งเมื่อเสร็จสิ้น</span>
+                            {/* Stats row + Cancel button */}
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-4 text-[11px] text-white/40">
+                                    <span className="flex items-center gap-1"><Cpu size={11} /> NVIDIA L4 GPU</span>
+                                    <span className="text-white/10">|</span>
+                                    <span>1080p • H264 NVENC</span>
+                                    <span className="text-white/10">|</span>
+                                    <span>ระบบจะแจ้งเมื่อเสร็จสิ้น</span>
+                                </div>
+                                <button
+                                    onClick={() => handleCancel(activeJob.jobId)}
+                                    disabled={cancelling === activeJob.jobId}
+                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/40 border border-red-500/30 text-red-300 rounded-lg text-xs font-medium transition-colors disabled:opacity-50">
+                                    {cancelling === activeJob.jobId
+                                        ? <Loader2 size={11} className="animate-spin" />
+                                        : <Ban size={11} />}
+                                    ยกเลิก
+                                </button>
                             </div>
                         </div>
                     )}
@@ -233,29 +258,26 @@ export default function StatusPage() {
 
                                             {/* Actions */}
                                             <div className="flex items-center gap-2 shrink-0">
-                                                {job.gdriveUrl ? (
+                                                {job.gdriveUrl && (
                                                     <a href={job.gdriveUrl} target="_blank" rel="noreferrer"
                                                         className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/30 text-emerald-300 rounded-lg text-xs font-medium transition-colors">
                                                         <ExternalLink size={12} /> Google Drive
                                                     </a>
-                                                ) : (
-                                                    <>
-                                                        <a href={`${CLOUD_RENDER_API}/download-zip/${job.jobId}`} target="_blank" rel="noreferrer"
-                                                            className="p-2 bg-white/5 hover:bg-amber-900/30 border border-white/10 hover:border-amber-500/30 rounded-lg text-white/40 hover:text-amber-300 transition-all" title="โหลด ZIP">
-                                                            <FileArchive size={14} />
-                                                        </a>
-                                                        <a
-                                                            href={job.status === 'completed' ? `${CLOUD_RENDER_API}/download/${job.jobId}` : '#'}
-                                                            target="_blank" rel="noreferrer"
-                                                            onClick={e => job.status !== 'completed' && e.preventDefault()}
-                                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${job.status === 'completed'
-                                                                ? 'bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-300'
-                                                                : 'bg-white/5 border border-white/5 text-white/20 cursor-not-allowed'
-                                                                }`}>
-                                                            <Download size={12} /> MP4
-                                                        </a>
-                                                    </>
                                                 )}
+                                                <a href={`${CLOUD_RENDER_API}/download-zip/${job.jobId}`} target="_blank" rel="noreferrer"
+                                                    className="p-2 bg-white/5 hover:bg-amber-900/30 border border-white/10 hover:border-amber-500/30 rounded-lg text-white/40 hover:text-amber-300 transition-all" title="โหลด ZIP">
+                                                    <FileArchive size={14} />
+                                                </a>
+                                                <a
+                                                    href={job.status === 'completed' ? (job.downloadUrl || `${CLOUD_RENDER_API}/download/${job.jobId}`) : '#'}
+                                                    target="_blank" rel="noreferrer"
+                                                    onClick={e => job.status !== 'completed' && e.preventDefault()}
+                                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${job.status === 'completed'
+                                                        ? 'bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-300'
+                                                        : 'bg-white/5 border border-white/5 text-white/20 cursor-not-allowed'
+                                                        }`}>
+                                                    <Download size={12} /> MP4
+                                                </a>
                                                 <button onClick={() => removeJob(job.jobId)}
                                                     className="p-2 bg-white/5 hover:bg-red-900/20 border border-white/10 hover:border-red-500/30 rounded-lg text-white/25 hover:text-red-400 transition-all" title="ลบ">
                                                     <Trash2 size={12} />
