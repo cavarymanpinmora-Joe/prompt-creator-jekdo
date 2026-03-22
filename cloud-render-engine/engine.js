@@ -171,13 +171,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
 
         let currentTime = 0;
+        const totalScenes = this.script.scenes.length;
         this.script.scenes.forEach((scene, index) => {
             let duration = scene.duration || 5;
             if (index === 0 && renderConfig.bgmIntroDelay) {
                 currentTime += renderConfig.bgmIntroDelay;
             }
-            const startStr = this.formatAssTime(currentTime);
-            const endStr = this.formatAssTime(currentTime + duration);
+            // OST timing: Hook (scene 1) starts at 0s with BGM, last scene extends by outroDelay
+            const ostStart = (index === 0 && renderConfig.bgmIntroDelay) ? 0 : currentTime;
+            const ostEndExtra = (index === totalScenes - 1 && renderConfig.bgmOutroDelay) ? renderConfig.bgmOutroDelay : 0;
+            const startStr = this.formatAssTime(ostStart);
+            const endStr = this.formatAssTime(currentTime + duration + ostEndExtra);
 
             // Layer 1-3: On-Screen Titles (Hook support for 3 lines)
             const ostLayers = [
