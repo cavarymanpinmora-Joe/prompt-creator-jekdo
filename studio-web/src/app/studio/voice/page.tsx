@@ -72,6 +72,12 @@ export default function VoicePage() {
         const total = parsedChunks.length;
         for (let i = 0; i < total; i++) {
             setGeneratingProgress({ current: i + 1, total });
+
+            // ข้ามการสร้างเสียง หากฉากนี้มีเสียงอยู่แล้ว (อัปโหลดเองหรือเคยสร้างไว้)
+            if (parsedChunks[i]?.audioUrl) {
+                continue;
+            }
+
             await generateVoiceForChunk(i);
         }
         setGeneratingAll(false);

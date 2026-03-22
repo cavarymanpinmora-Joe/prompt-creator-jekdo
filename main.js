@@ -243,7 +243,7 @@ let state = {
     // Provider settings
     aiProvider: localStorage.getItem("ai_provider") || "gemini",
     apiKey: localStorage.getItem("gemini_api_key") || "",
-    modelName: (['gemini-2.5-flash-preview-04-17', 'gemini-3.1-flash-preview', 'gemini-3-flash'].includes(localStorage.getItem("gemini_model"))) ? "gemini-3-flash-preview" : (localStorage.getItem("gemini_model") || "gemini-3-flash-preview"),
+    modelName: (['gemini-2.5-flash-preview-04-17', 'gemini-3.1-flash-preview', 'gemini-3-flash'].includes(localStorage.getItem("gemini_model"))) ? "gemini-3-flash-preview" : (localStorage.getItem("gemini_model") === "gemini-3.1-pro-exp-03-25" ? "gemini-3.1-pro-preview" : (localStorage.getItem("gemini_model") || "gemini-3-flash-preview")),
     openaiApiKey: localStorage.getItem("openai_api_key") || "",
     openaiModel: localStorage.getItem("openai_model") || "gpt-4o-mini",
     // TTS Provider settings

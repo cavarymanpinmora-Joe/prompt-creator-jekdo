@@ -95,7 +95,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                             className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 appearance-none"
                                         >
                                             <option value="gemini-3-flash-preview">Gemini 3 Flash (Default)</option>
-                                            <option value="gemini-3.1-pro-exp-03-25">Gemini 3.1 Pro</option>
+                                            <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro</option>
                                             <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
                                         </select>
                                     </div>
