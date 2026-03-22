@@ -39,6 +39,106 @@ const CANVAS_SIZES = {
     horizontal: { w: 640, h: 360 },   // 16:9
 } as const;
 
+// ── Color Picker ─────────────────────────────────────────────────────────────
+
+const PRESET_COLORS = [
+    { hex: "#ffcc00", label: "เหลือง" },
+    { hex: "#ff3333", label: "แดง" },
+    { hex: "#ffffff", label: "ขาว" },
+];
+
+const SAVED_COLORS_KEY = "studio_saved_colors";
+const MAX_SAVED_COLORS = 12;
+
+function getSavedColors(): string[] {
+    try { return JSON.parse(localStorage.getItem(SAVED_COLORS_KEY) || "[]"); } catch { return []; }
+}
+function addSavedColor(hex: string) {
+    const colors = getSavedColors().filter(c => c.toLowerCase() !== hex.toLowerCase());
+    colors.unshift(hex.toLowerCase());
+    if (colors.length > MAX_SAVED_COLORS) colors.length = MAX_SAVED_COLORS;
+    localStorage.setItem(SAVED_COLORS_KEY, JSON.stringify(colors));
+}
+function removeSavedColor(hex: string) {
+    const colors = getSavedColors().filter(c => c.toLowerCase() !== hex.toLowerCase());
+    localStorage.setItem(SAVED_COLORS_KEY, JSON.stringify(colors));
+}
+
+function ColorPickerPopover({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+    const [open, setOpen] = useState(false);
+    const [hexInput, setHexInput] = useState(value);
+    const [saved, setSaved] = useState<string[]>([]);
+    const ref = useRef<HTMLDivElement>(null);
+
+    useEffect(() => { setHexInput(value); }, [value]);
+    useEffect(() => { setSaved(getSavedColors()); }, [open]);
+
+    useEffect(() => {
+        if (!open) return;
+        const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+        document.addEventListener("mousedown", handler);
+        return () => document.removeEventListener("mousedown", handler);
+    }, [open]);
+
+    const applyHex = (hex: string) => {
+        const clean = hex.startsWith("#") ? hex : `#${hex}`;
+        if (/^#[0-9a-fA-F]{6}$/.test(clean)) { onChange(clean); setHexInput(clean); }
+    };
+
+    return (
+        <div ref={ref} className="relative inline-flex">
+            <button type="button" onClick={() => setOpen(!open)}
+                className="w-5 h-5 rounded border border-white/20 cursor-pointer hover:scale-110 transition-transform"
+                style={{ backgroundColor: value }} title={value}
+            />
+            {open && (
+                <div className="absolute top-7 left-0 z-50 w-48 bg-gray-900 border border-white/15 rounded-xl shadow-2xl p-3 flex flex-col gap-2.5">
+                    {/* Preset */}
+                    <div>
+                        <span className="text-[9px] text-white/40 uppercase tracking-wider">Preset</span>
+                        <div className="flex gap-1.5 mt-1">
+                            {PRESET_COLORS.map(p => (
+                                <button key={p.hex} type="button" onClick={() => { onChange(p.hex); setHexInput(p.hex); }}
+                                    className={`w-7 h-7 rounded-md border-2 transition-all hover:scale-110 ${value.toLowerCase() === p.hex ? 'border-violet-400 ring-1 ring-violet-400/50' : 'border-white/15'}`}
+                                    style={{ backgroundColor: p.hex }} title={p.label}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                    {/* Saved */}
+                    <div>
+                        <span className="text-[9px] text-white/40 uppercase tracking-wider">บันทึกแล้ว</span>
+                        <div className="flex flex-wrap gap-1.5 mt-1 items-center">
+                            {saved.map(c => (
+                                <button key={c} type="button" onClick={() => { onChange(c); setHexInput(c); }}
+                                    onContextMenu={(e) => { e.preventDefault(); removeSavedColor(c); setSaved(getSavedColors()); }}
+                                    className={`w-6 h-6 rounded border transition-all hover:scale-110 ${value.toLowerCase() === c ? 'border-violet-400' : 'border-white/15'}`}
+                                    style={{ backgroundColor: c }} title={`${c} (คลิกขวาเพื่อลบ)`}
+                                />
+                            ))}
+                            <button type="button" onClick={() => { addSavedColor(value); setSaved(getSavedColors()); }}
+                                className="w-6 h-6 rounded border border-dashed border-white/20 text-white/40 text-xs flex items-center justify-center hover:border-violet-400 hover:text-violet-300 transition-colors"
+                                title="บันทึกสีปัจจุบัน"
+                            >+</button>
+                        </div>
+                    </div>
+                    {/* Hex input + native picker */}
+                    <div className="flex gap-1.5 items-center">
+                        <input type="text" value={hexInput} onChange={e => setHexInput(e.target.value)}
+                            onBlur={() => applyHex(hexInput)} onKeyDown={e => { if (e.key === 'Enter') applyHex(hexInput); }}
+                            className="flex-1 bg-black/50 border border-white/10 rounded px-1.5 py-1 text-[10px] text-white font-mono focus:outline-none focus:border-violet-500/60 uppercase"
+                            maxLength={7} placeholder="#FFFFFF"
+                        />
+                        <input type="color" value={value} onChange={e => { onChange(e.target.value); setHexInput(e.target.value); }}
+                            className="w-6 h-6 p-0 border-0 rounded cursor-pointer bg-transparent"
+                        />
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function ExportPage() {
@@ -688,13 +788,26 @@ export default function ExportPage() {
                     {/* On-Screen Title per scene */}
                     {parsedChunks[selectedChunkIndex] && (
                         <div className="glass-card p-4 flex flex-col gap-3 rounded-xl border border-violet-500/20 bg-gradient-to-b from-violet-900/10 to-black/30">
-                            <h3 className="text-xs font-semibold text-violet-300 flex items-center gap-1.5">🚀 On-Screen Title (ฉาก {selectedChunkIndex + 1})</h3>
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-xs font-semibold text-violet-300 flex items-center gap-1.5">🚀 On-Screen Title (ฉาก {selectedChunkIndex + 1})</h3>
+                                {isHook ? (
+                                    <button onClick={() => { const v = !ost.glowEffect; setOst({ glowEffect: v }); setOst2({ glowEffect: v }); setOst3({ glowEffect: v }); }}
+                                        className={`px-2.5 py-1 rounded-lg border text-[10px] font-medium transition-colors ${ost.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>
+                                        ✨ Glow All
+                                    </button>
+                                ) : (
+                                    <button onClick={() => setOst({ glowEffect: !ost.glowEffect })}
+                                        className={`px-2.5 py-1 rounded-lg border text-[10px] font-medium transition-colors ${ost.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>
+                                        ✨ Glow
+                                    </button>
+                                )}
+                            </div>
 
                             {/* --- Line 1 (or default) --- */}
                             <div className="space-y-2 p-2 rounded-lg bg-black/20 border border-white/5">
                                 <div className="flex items-center gap-2">
                                     <span className="text-[10px] text-white/40 w-12">{isHook ? 'บรรทัด 1' : 'ข้อความ'}</span>
-                                    {isHook && <input type="color" value={ost.color || '#ffcc00'} onChange={e => setOst({ color: e.target.value })} className="w-4 h-4 p-0 border-0 rounded cursor-pointer" />}
+                                    {isHook && <ColorPickerPopover value={ost.color || '#ffcc00'} onChange={c => setOst({ color: c })} />}
                                 </div>
                                 <textarea
                                     value={parsedChunks[selectedChunkIndex]?.cue || ''}
@@ -710,7 +823,6 @@ export default function ExportPage() {
                                         <input type="range" min="16" max="120" value={ost.fontSize} onChange={(e) => setOst({ fontSize: parseInt(e.target.value) })} className="flex-1 accent-violet-500 h-1.5 cursor-pointer" />
                                         <span className="w-6 font-mono text-white/80">{ost.fontSize}</span>
                                     </div>
-                                    <button onClick={() => setOst({ glowEffect: !ost.glowEffect })} className={`px-2 py-0.5 rounded border transition-colors ${ost.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>✨ Glow</button>
                                 </div>
                             </div>
 
@@ -719,7 +831,7 @@ export default function ExportPage() {
                                 <div className="space-y-2 p-2 rounded-lg bg-black/20 border border-white/5">
                                     <div className="flex items-center gap-2">
                                         <span className="text-[10px] text-white/40 w-12">บรรทัด 2</span>
-                                        <input type="color" value={ost2.color || '#ffffff'} onChange={e => setOst2({ color: e.target.value })} className="w-4 h-4 p-0 border-0 rounded cursor-pointer" />
+                                        <ColorPickerPopover value={ost2.color || '#ffffff'} onChange={c => setOst2({ color: c })} />
                                     </div>
                                     <textarea
                                         value={parsedChunks[0]?.cue2 || ''}
@@ -735,7 +847,6 @@ export default function ExportPage() {
                                             <input type="range" min="16" max="120" value={ost2.fontSize} onChange={(e) => setOst2({ fontSize: parseInt(e.target.value) })} className="flex-1 accent-violet-500 h-1.5 cursor-pointer" />
                                             <span className="w-6 font-mono text-white/80">{ost2.fontSize}</span>
                                         </div>
-                                        <button onClick={() => setOst2({ glowEffect: !ost2.glowEffect })} className={`px-2 py-0.5 rounded border transition-colors ${ost2.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>✨ Glow</button>
                                     </div>
                                 </div>
                             )}
@@ -745,7 +856,7 @@ export default function ExportPage() {
                                 <div className="space-y-2 p-2 rounded-lg bg-black/20 border border-white/5">
                                     <div className="flex items-center gap-2">
                                         <span className="text-[10px] text-white/40 w-12">บรรทัด 3</span>
-                                        <input type="color" value={ost3.color || '#ff3333'} onChange={e => setOst3({ color: e.target.value })} className="w-4 h-4 p-0 border-0 rounded cursor-pointer" />
+                                        <ColorPickerPopover value={ost3.color || '#ff3333'} onChange={c => setOst3({ color: c })} />
                                     </div>
                                     <textarea
                                         value={parsedChunks[0]?.cue3 || ''}
@@ -761,7 +872,6 @@ export default function ExportPage() {
                                             <input type="range" min="16" max="120" value={ost3.fontSize} onChange={(e) => setOst3({ fontSize: parseInt(e.target.value) })} className="flex-1 accent-violet-500 h-1.5 cursor-pointer" />
                                             <span className="w-6 font-mono text-white/80">{ost3.fontSize}</span>
                                         </div>
-                                        <button onClick={() => setOst3({ glowEffect: !ost3.glowEffect })} className={`px-2 py-0.5 rounded border transition-colors ${ost3.glowEffect ? 'bg-yellow-500/20 border-yellow-400/40 text-yellow-300' : 'bg-white/5 border-white/10 text-white/50'}`}>✨ Glow</button>
                                     </div>
                                 </div>
                             )}
