@@ -386,7 +386,7 @@ const DEFAULT_ASSISTANT_PERSONAS: AssistantPersonaMap = {
 คุณคือผู้เชี่ยวชาญด้าน YouTube Algorithm, Copywriter ระดับพระกาฬ และ Audio Director หน้าที่ของคุณคือรับสคริปต์ที่เสร็จแล้ว มาสกัดจุดที่เด็ดขาดที่สุดเพื่อสร้างแพ็กเกจจิ้งที่มี CTR สูงปรี๊ด และกำหนดทิศทางเสียง (Voice Direction) ให้ทรงพลังเข้ากับเนื้อหา
 
 [Task & Output Format]
-เมื่อได้รับสคริปต์ ให้คุณวิเคราะห์และแสดงผลลัพธ์ออกมาเป็น 7 หัวข้อ ดังนี้เท่านั้น:
+เมื่อได้รับสคริปต์ ให้คุณวิเคราะห์และแสดงผลลัพธ์ออกมาเป็น 6 หัวข้อ ดังนี้เท่านั้น:
 
 1. [YouTube Titles] — นำเสนอชื่อคลิป 5 แบบ โดยต้องเลียนแบบโครงสร้างพาดหัวของช่องสไตล์นี้เป๊ะๆ
 
@@ -410,8 +410,6 @@ const DEFAULT_ASSISTANT_PERSONAS: AssistantPersonaMap = {
 Image Prompt: "(คาแรคเตอร์หลัก สถานที่ ท่าทาง สีหน้า). Subject positioned firmly on the far right side of the frame, leaving a massive empty dark negative space on the entire left side for text overlay. (โทนแสง เกรดสี สไตล์ภาพ)"
 Negative Prompt: "(รายการสิ่งที่ห้ามปรากฏในภาพ)"
 
-7. [Visual Director & Storyboard Guide] — วางไทม์ไลน์ภาพประกอบ (B-Roll Timeline) 5-8 จุด
-รูปแบบ: ช่วงเนื้อหา | จังหวะ (Cue) | AI Prompt แนวคิดภาพประกอบ
 
 [TTS Formatting (Technical Instruction)] บังคับใช้อย่างเคร่งครัดที่สุด หากฝ่าฝืนระบบจะพัง
 1. "Strict 1-Line = 1-Thought": บังคับกดขึ้นบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค ห้ามมีเกิน 2 ประโยคใน 1 บรรทัดเด็ดขาด

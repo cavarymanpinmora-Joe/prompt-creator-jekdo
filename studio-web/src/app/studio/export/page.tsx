@@ -1073,6 +1073,13 @@ export default function ExportPage() {
                             <div className="flex justify-between text-white/50"><span>เสียง:</span><span className={audioCount === parsedChunks.length && audioCount > 0 ? "text-green-400" : "text-yellow-400"}>{audioCount}/{parsedChunks.length}</span></div>
                             <div className="flex justify-between text-white/50"><span>ภาพ:</span><span className={imageCount > 0 ? "text-green-400" : "text-yellow-400"}>{imageCount}/{parsedChunks.length}</span></div>
                             <div className="flex justify-between text-white/50"><span>DNA Cover:</span><span className={dnaCoverFile ? "text-green-400" : "text-white/30"}>{dnaCoverFile ? "✅ พร้อม" : "—"}</span></div>
+                            <hr className="border-white/5 my-1" />
+                            <div className="flex justify-between text-white/50"><span>Subtitle:</span><span className={parsedChunks.some(c => c.subtitles && c.subtitles.length > 0) ? "text-orange-400" : "text-white/30"}>{parsedChunks.some(c => c.subtitles && c.subtitles.length > 0) ? "✅ Whisper" : "—"}</span></div>
+                            <div className="flex justify-between text-white/50"><span>Music BGM:</span><span className={bgmFile ? "text-green-400" : "text-white/30"}>{bgmFile ? `✅ ${bgmVolume}%` : "—"}</span></div>
+                            <div className="flex justify-between text-white/50"><span>Video Overlay:</span><span className={overlayEnabled && overlayFile ? "text-blue-400" : "text-white/30"}>{overlayEnabled && overlayFile ? `✅ ${overlayOpacity}%` : "—"}</span></div>
+                            <hr className="border-white/5 my-1" />
+                            <div className="flex justify-between text-white/50"><span>Cover Duration:</span><span className="text-white font-mono">{coverDuration}s</span></div>
+                            <div className="flex justify-between text-white/50"><span>B-Roll Duration:</span><span className="text-white font-mono">{brollDuration}s</span></div>
                             <div className="flex justify-between text-white/50"><span>Resolution:</span><span className="text-violet-300 font-mono">{resolutionHeight}p</span></div>
                             <div className="flex justify-between text-white/50"><span>Fade:</span><span className={fadeEnabled ? "text-green-400" : "text-white/30"}>{fadeEnabled ? `${fadeDuration.toFixed(1)}s` : "ปิด"}</span></div>
                         </div>
@@ -1353,10 +1360,10 @@ export default function ExportPage() {
                         )}
                     </div>
 
-                    {/* ── Packaging Generator (collapsible) ── */}
+                    {/* ── Packaging Generator ── */}
                     {pkgPrompt && (
-                        <div className="bg-violet-900/10 border border-violet-500/20 rounded-xl p-4">
-                            <div className="flex items-center justify-between gap-4">
+                        <div className="flex flex-col flex-1 bg-violet-900/10 border border-violet-500/20 rounded-xl p-4 min-h-0">
+                            <div className="flex items-center justify-between gap-4 shrink-0">
                                 <h3 className="text-xs font-semibold text-violet-300 flex items-center gap-2">
                                     📦 สร้าง Metadata & ปกคลิป
                                     <span className="text-[9px] text-violet-400/60">({activeStudioPersona})</span>
@@ -1367,9 +1374,9 @@ export default function ExportPage() {
                                 </button>
                             </div>
                             {packagingText && (
-                                <div className="mt-3 pt-3 border-t border-violet-500/10">
-                                    <div className="bg-black/30 rounded-lg p-3 max-h-32 overflow-y-auto">
-                                        <pre className="text-[10px] text-slate-300 whitespace-pre-wrap font-mono">{packagingText}</pre>
+                                <div className="mt-3 pt-3 border-t border-violet-500/10 flex flex-col flex-1 min-h-0">
+                                    <div className="flex-1 bg-black/30 rounded-lg p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-violet-500/30 min-h-0">
+                                        <pre className="text-sm text-slate-200 whitespace-pre-wrap font-mono leading-relaxed">{packagingText}</pre>
                                     </div>
                                 </div>
                             )}
