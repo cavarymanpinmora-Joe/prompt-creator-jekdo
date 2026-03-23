@@ -40,6 +40,21 @@ class VideoEngine {
         };
     }
 
+    /**
+     * Normalize Thai combining marks for better libass rendering.
+     * 1. Removes duplicate adjacent identical above-base marks.
+     * 2. Ensures sara (vowel) marks appear before tone marks (canonical order).
+     */
+    _normalizeThai(text) {
+        if (!text) return text;
+        const sara  = '\u0E31\u0E34\u0E35\u0E36\u0E37\u0E47';
+        const tone  = '\u0E48\u0E49\u0E4A\u0E4B';
+        const above = sara + tone + '\u0E4C\u0E4D\u0E4E';
+        const dupRe  = new RegExp(`([${above}])\\1+`, 'g');
+        const swapRe = new RegExp(`([${tone}])([${sara}])`, 'g');
+        return text.replace(dupRe, '$1').replace(swapRe, '$2$1');
+    }
+
     hexColorToAss(hex) {
         if (!hex) return '';
         hex = hex.replace('#', '');
@@ -197,7 +212,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     const fontSize = Math.round((ost.fontSize || 48) * fontScale);
                     const fontFamily = ost.fontFamily || ost.font || 'Kanit';
                     const color = ost.color;
-                    const cleanTitle = ost.text.replace(/\r?\n/g, '\\N');
+                    const cleanTitle = this._normalizeThai(ost.text).replace(/\r?\n/g, '\\N');
                     if (index === 0) console.log(`[OST FontScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} scale=${fontScale.toFixed(2)} origSize=${ost.fontSize} -> ${fontSize}px`);
                     const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
                     const ostLines = this.buildOstDialogueLines({
@@ -244,7 +259,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,2,20,20,40,1
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,8,20,20,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -264,11 +279,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     subtitles[index].forEach(phrase => {
                         const pStart = this.formatAssTime(currentTime + phrase.start);
                         const pEnd = this.formatAssTime(currentTime + phrase.end);
-                        const cleanText = phrase.text.replace(/\r?\n/g, '\\N');
+                        const cleanText = this._normalizeThai(phrase.text).replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,{\\pos(${subX},${subY})}${cleanText}\n`;
                     });
                 } else {
-                    const cleanText = scene.text.replace(/\r?\n/g, '\\N');
+                    const cleanText = this._normalizeThai(scene.text).replace(/\r?\n/g, '\\N');
                     assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,{\\pos(${subX},${subY})}${cleanText}\n`;
                 }
             }
