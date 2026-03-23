@@ -68,7 +68,7 @@ class VideoEngine {
 
     buildOstDialogueLines({ effect, startStr, endStr, currentTime, duration, posX, posY, fontFamily, fontSize, color, cleanTitle, fadeDur }) {
         const colorTag = this.hexColorToAss(color);
-        const baseTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}${colorTag}\\b1\\bord1.2\\shad2\\4c&H000000&\\fad(${fadeDur},${fadeDur})}`;
+        const baseTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}${colorTag}\\bord2.5\\shad2\\4c&H000000&\\fad(${fadeDur},${fadeDur})}`;
         if (effect === 'none') {
             return [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
         }
@@ -99,8 +99,8 @@ class VideoEngine {
 
                 // Add the pulsing glow layers for this chunk of time
                 // \\fad MUST be inside the {...} override block
-                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H80DBFF&\\3a&HA0&\\bord6\\blur6\\shad0\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\n`);
-                lines.push(`Dialogue: 3,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3c&H9BE8FF&\\3a&HB0&\\bord4\\blur3\\shad0\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\n`);
+                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\1a&HFF&\\3c&H80DBFF&\\3a&HA0&\\bord6\\blur6\\shad0\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\n`);
+                lines.push(`Dialogue: 3,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\1a&HFF&\\3c&H9BE8FF&\\3a&HB0&\\bord4\\blur3\\shad0\\fad(${fadeInMs},${fadeOutMs})}${cleanTitle}\n`);
 
                 t += cycleDuration;
             }
@@ -134,7 +134,7 @@ class VideoEngine {
                 const segmentMs = Math.max(120, Math.round((segEnd - segStart) * 1000));
                 const segFadeIn = Math.min(160, Math.round(segmentMs * 0.35));
                 const segFadeOut = Math.min(220, Math.round(segmentMs * 0.45));
-                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\clip(${bandLeft},${top},${bandRight},${bottom})\\1c&HEDF8FF&\\1a&H54&\\bord0\\blur0.8\\shad0\\fad(${segFadeIn},${segFadeOut})}${cleanTitle}\n`);
+                lines.push(`Dialogue: 2,${segStartStr},${segEndStr},Title,,0,0,0,,{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\clip(${bandLeft},${top},${bandRight},${bottom})\\1c&HEDF8FF&\\1a&H54&\\bord0\\blur0.8\\shad0\\fad(${segFadeIn},${segFadeOut})}${cleanTitle}\n`);
             }
             t += cycleDuration;
         }
@@ -179,7 +179,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,8,20,20,30,1
+Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,3,3,8,20,20,30,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -259,7 +259,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,2,8,20,20,40,1
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,8,20,20,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
