@@ -164,7 +164,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,5,20,20,30,1
+Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,8,20,20,30,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -229,7 +229,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     generateSubtitleAssFile(outputPath, renderConfig, subtitles = null, sceneGapSeconds = 0) {
         const { resHeight, resWidth, canvasH, canvasW, fontScale } = this._assLayout(renderConfig);
         const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale);
-        const subtitleFont = renderConfig.subtitleFontFamily || 'Inter';
+        const subtitleFont = renderConfig.subtitleFontFamily || 'Sarabun';
         const subtitleYPercent = renderConfig.subtitleY || 85;
         const subY = Math.round((subtitleYPercent / 100) * resHeight);
         const subX = Math.round(resWidth / 2); // Center horizontally
