@@ -39,8 +39,12 @@ export interface SceneChunk {
 
 export interface IdeaCard {
     title: string;
-    description: string;
-    hook: string;
+    description?: string;
+    hook?: string;
+    problem?: string;
+    hookAngle?: string;
+    scriptDirection?: string;
+    targetEmotion?: string;
 }
 
 // ── Persona Types ──────────────────────────────────────────────────────────
@@ -662,7 +666,7 @@ export const useStudioStore = create<StudioState>((set) => ({
     setOverlayOpacity: (v) => set({ overlayOpacity: v }),
 
     subtitleFont: 'Kanit',
-    subtitleFontSize: 36,
+    subtitleFontSize: 26,
     subtitleY: 85,
     setSubtitleFont: (v) => set({ subtitleFont: v }),
     setSubtitleFontSize: (v) => set({ subtitleFontSize: v }),

@@ -732,7 +732,7 @@
                     <div class="step-connector"></div>
                     <div class="studio-step" data-step="5">
                         <div class="step-number">5</div>
-                        <div class="step-label"><i class="fa-solid fa-download"></i> ส่งออก</div>
+                        <div class="step-label"><i class="fa-solid fa-clapperboard"></i> จัดฉาก</div>
                     </div>
                 </div>
 
@@ -866,6 +866,38 @@
                                 <select id="studioVoiceSelect" class="form-select"></select>
                                 <small id="studioVoiceProviderHint"
                                     style="color: var(--text-gray); opacity: 0.7;"></small>
+                                <!-- Inline API Key Quick-Edit -->
+                                <div id="studioInlineKeyRow"
+                                    style="display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+                                    <span id="studioInlineKeyStatus"
+                                        style="font-size: 0.78rem; color: var(--text-gray); opacity: 0.7;"></span>
+                                    <button id="studioInlineKeyBtn" onclick="studioToggleInlineKey()"
+                                        style="font-size: 0.75rem; padding: 3px 10px; border-radius: 7px; background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.35); color: #c4b5fd; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                                        <i class="fa-solid fa-key"></i> แก้ไข Key
+                                    </button>
+                                </div>
+                                <!-- Inline Key Input (hidden by default) -->
+                                <div id="studioInlineKeyPanel" style="display: none; margin-top: 8px;">
+                                    <div style="display: flex; gap: 8px; align-items: center;">
+                                        <div class="password-wrapper" style="flex: 1;">
+                                            <input type="password" id="studioInlineKeyInput"
+                                                placeholder="วาง API Key ที่นี่..."
+                                                style="width: 100%; font-size: 0.85rem; padding: 8px 40px 8px 12px; border-radius: 10px; background: rgba(0,0,0,0.3); border: 1px solid rgba(139,92,246,0.4); color: #e2e8f0;">
+                                            <button id="studioInlineKeyToggle"
+                                                onclick="studioToggleInlineKeyVisibility()" title="Show/Hide"
+                                                style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color: var(--text-gray); cursor:pointer; font-size:0.9rem;"><i
+                                                    class="fa-solid fa-eye"></i></button>
+                                        </div>
+                                        <button onclick="studioSaveInlineKey()"
+                                            style="padding: 8px 16px; border-radius: 10px; background: linear-gradient(135deg, rgba(139,92,246,0.4), rgba(99,102,241,0.4)); border: 1px solid rgba(139,92,246,0.5); color: #c4b5fd; font-weight: 600; cursor: pointer; font-size: 0.85rem; white-space: nowrap;">
+                                            <i class="fa-solid fa-floppy-disk"></i> Save
+                                        </button>
+                                        <button onclick="studioCancelInlineKey()"
+                                            style="padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: var(--text-gray); cursor: pointer; font-size: 0.85rem;">
+                                            ยกเลิก
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- Tone Preset Dropdown -->
@@ -1058,7 +1090,7 @@
                             <i class="fa-solid fa-arrow-left"></i> กลับ: สร้างเสียง
                         </button>
                         <button class="btn-generate studio-next-btn" style="flex:2;" onclick="studioGoToStep(5)">
-                            ถัดไป: ส่งออก <i class="fa-solid fa-arrow-right"></i>
+                            ถัดไป: จัดฉาก <i class="fa-solid fa-arrow-right"></i>
                         </button>
                     </div>
                 </div>
@@ -1067,8 +1099,8 @@
                 <div class="studio-panel" id="studioStep5" style="display: none;">
                     <section class="glass-panel">
                         <div class="panel-header">
-                            <h2><i class="fa-solid fa-download" style="color: #10b981;"></i> กล่อง 5:
-                                ส่งออกวัตถุดิบ (Export Assets)</h2>
+                            <h2><i class="fa-solid fa-clapperboard" style="color: #10b981;"></i> กล่อง 5: จัดฉาก
+                                (Director)</h2>
                         </div>
                         <div class="panel-content" style="text-align: center; padding: 2rem;">
                             <i class="fa-solid fa-file-zipper"

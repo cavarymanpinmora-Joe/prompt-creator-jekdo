@@ -149,6 +149,7 @@ export default function IdeatorPage() {
     // REMOVED LOCAL STATE FOR LENGTH, USING GLOBAL useStudioStore Instead
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [seriesThinking, setSeriesThinking] = useState("");
 
     // --- Auto Generate Persona State ---
     const [showAutoForm, setShowAutoForm] = useState(false);
@@ -232,15 +233,19 @@ ${lengthInstruction}
 - บังคับใช้เงื่อนไข [Length vs Points Rule] (กฎบังคับโครงสร้างตายตัว) ตามที่กำหนดในกล่องบทบาท Ideator ของคุณอย่างเคร่งครัด
 - หัวข้อต้องสามารถนำไปเขียนสคริปต์ให้ได้ความยาวประมาณ ${len ? len.min.toLocaleString() + '-' + len.max.toLocaleString() : '4,000-5,000'} ตัวอักษร โดยไม่ต้องยืดเนื้อหา
 
-[OUTPUT FORMAT] 
-ตอบเป็น JSON array ONLY ไม่มีข้อความอื่น:
-[{"title":"...","description":"...","hook":"..."}]
-ทุกอย่างเป็นภาษาไทย โดยวิเคราะห์เนื้อหาให้ตอบสนองตาม System ที่ตั้งไว้`;
+[OUTPUT FORMAT]
+ตอบเป็น JSON Object ดิบๆ เท่านั้น ห้ามมี Markdown ห้ามอธิบาย:
+{"ideas":[{"title":"...","problem":"...","hookAngle":"...","scriptDirection":"...","targetEmotion":"..."}],"seriesThinking":"..."}
+ทุกอย่างเป็นภาษาไทย สร้าง 5 ideas เสมอ และใส่ seriesThinking เป็นข้อความสั้นๆ ว่าหัวข้อใดเหมาะทำเป็นซีรีส์และเหตุผล
+โดยวิเคราะห์เนื้อหาให้ตอบสนองตาม System ที่ตั้งไว้`;
 
             const raw = await callAI(prompt);
-            const match = raw.match(/\[[\s\S]*\]/);
-            const ideas = JSON.parse(match ? match[0] : raw);
+            const match = raw.match(/\{[\s\S]*\}/);
+            const parsed = JSON.parse(match ? match[0] : raw);
+            const ideas = parsed.ideas || (Array.isArray(parsed) ? parsed : []);
+            const series = parsed.seriesThinking || "";
             setGeneratedIdeas(ideas);
+            setSeriesThinking(series);
         } catch (e: unknown) {
             setError(`เกิดข้อผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -248,7 +253,7 @@ ${lengthInstruction}
         }
     }
 
-    function selectIdea(idea: { title: string; description: string; hook: string }) {
+    function selectIdea(idea: IdeaCard) {
         setSelectedIdea(idea);
         setTopicInput(idea.title);
         setStep(2);
@@ -360,12 +365,35 @@ ${lengthInstruction}
                         <div key={i} className="glass-card p-4 hover:border-purple-500/40 transition-all cursor-pointer group" onClick={() => selectIdea(idea)}>
                             <div className="flex items-start justify-between gap-3">
                                 <div className="flex-1">
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-400 text-xs flex items-center justify-center font-bold">{i + 1}</span>
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-400 text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
                                         <h4 className="font-semibold text-white group-hover:text-purple-300 transition-colors">{idea.title}</h4>
                                     </div>
-                                    <p className="text-sm text-slate-400 mb-2">{idea.description}</p>
-                                    {idea.hook && <p className="text-xs text-slate-500 italic">"{idea.hook}"</p>}
+                                    {idea.problem && (
+                                        <div className="mb-1.5 flex items-start gap-1.5">
+                                            <span className="text-[10px] text-red-400/70 font-bold uppercase shrink-0 mt-0.5">Pain</span>
+                                            <p className="text-xs text-slate-400">{idea.problem}</p>
+                                        </div>
+                                    )}
+                                    {idea.hookAngle && (
+                                        <div className="mb-1.5 flex items-start gap-1.5">
+                                            <span className="text-[10px] text-yellow-400/70 font-bold uppercase shrink-0 mt-0.5">Hook</span>
+                                            <p className="text-xs text-slate-300 italic">&ldquo;{idea.hookAngle}&rdquo;</p>
+                                        </div>
+                                    )}
+                                    {idea.scriptDirection && (
+                                        <div className="mb-1.5 flex items-start gap-1.5">
+                                            <span className="text-[10px] text-blue-400/70 font-bold uppercase shrink-0 mt-0.5">Dir</span>
+                                            <p className="text-xs text-slate-400">{idea.scriptDirection}</p>
+                                        </div>
+                                    )}
+                                    {idea.targetEmotion && (
+                                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/20 text-violet-300 text-[10px]">
+                                            🎯 {idea.targetEmotion}
+                                        </span>
+                                    )}
+                                    {!idea.problem && idea.description && <p className="text-sm text-slate-400 mb-1">{idea.description}</p>}
+                                    {!idea.hookAngle && idea.hook && <p className="text-xs text-slate-500 italic">&ldquo;{idea.hook}&rdquo;</p>}
                                 </div>
                                 <button className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-1">
                                     เลือก <ArrowRight size={12} />
@@ -373,6 +401,12 @@ ${lengthInstruction}
                             </div>
                         </div>
                     ))}
+                    {seriesThinking && (
+                        <div className="glass-card p-4 border-amber-500/20 bg-amber-500/5">
+                            <h4 className="text-xs font-bold text-amber-400 mb-2">📺 Series Thinking</h4>
+                            <p className="text-xs text-slate-400 whitespace-pre-wrap">{seriesThinking}</p>
+                        </div>
+                    )}
                 </div>
             )}
 

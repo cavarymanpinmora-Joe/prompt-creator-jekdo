@@ -1470,9 +1470,123 @@ function studioPopulateVoiceDropdown() {
         if (els.studioTonePresetGroup) els.studioTonePresetGroup.style.display = 'block';
         if (els.studioTonePreset) studioOnTonePresetChange(); // This will handle prompt group visibility
     }
+
+    // Always refresh inline key status when provider changes
+    studioUpdateInlineKeyStatus();
 }
 
-// --- Tone Control Functions ---
+// -----------------------------------------------
+// --- Inline API Key Quick-Edit (Box 3) ---
+// Reads/writes same localStorage keys as Settings modal
+// so both places stay in sync automatically.
+// -----------------------------------------------
+
+function studioGetProviderKeyInfo() {
+    const p = state.ttsProvider;
+    if (p === 'kie') {
+        return {
+            label: 'Kie.ai API Key',
+            currentKey: state.kieApiKey || '',
+            lsKey: 'kie_api_key',
+            stateKey: 'kieApiKey',
+            settingsEl: document.getElementById('kieApiKey')
+        };
+    } else if (p === 'elevenlabs') {
+        return {
+            label: 'ElevenLabs API Key',
+            currentKey: state.elevenLabsApiKey || '',
+            lsKey: 'elevenlabs_api_key',
+            stateKey: 'elevenLabsApiKey',
+            settingsEl: document.getElementById('elevenLabsApiKey')
+        };
+    } else {
+        return {
+            label: 'Gemini API Key',
+            currentKey: state.apiKey || '',
+            lsKey: 'gemini_api_key',
+            stateKey: 'apiKey',
+            settingsEl: document.getElementById('apiKey')
+        };
+    }
+}
+
+function studioUpdateInlineKeyStatus() {
+    const statusEl = document.getElementById('studioInlineKeyStatus');
+    const rowEl = document.getElementById('studioInlineKeyRow');
+    if (!statusEl || !rowEl) return;
+    const info = studioGetProviderKeyInfo();
+    if (info.currentKey) {
+        const masked = '●●●●' + info.currentKey.slice(-4);
+        statusEl.textContent = `🔑 ${masked}`;
+        statusEl.style.color = '#6ee7b7';
+        statusEl.style.opacity = '1';
+    } else {
+        statusEl.textContent = '⚠️ ยังไม่มี Key';
+        statusEl.style.color = '#fca5a5';
+        statusEl.style.opacity = '1';
+    }
+    rowEl.style.display = 'flex';
+}
+
+function studioToggleInlineKey() {
+    const panel = document.getElementById('studioInlineKeyPanel');
+    const inp = document.getElementById('studioInlineKeyInput');
+    if (!panel || !inp) return;
+    const isOpen = panel.style.display !== 'none';
+    if (isOpen) {
+        panel.style.display = 'none';
+    } else {
+        const info = studioGetProviderKeyInfo();
+        inp.value = info.currentKey;
+        inp.placeholder = `วาง ${info.label} ที่นี่...`;
+        panel.style.display = 'block';
+        inp.focus();
+    }
+}
+window.studioToggleInlineKey = studioToggleInlineKey;
+
+function studioSaveInlineKey() {
+    const inp = document.getElementById('studioInlineKeyInput');
+    const panel = document.getElementById('studioInlineKeyPanel');
+    if (!inp) return;
+    const newKey = inp.value.trim();
+    const info = studioGetProviderKeyInfo();
+
+    // Update state
+    state[info.stateKey] = newKey;
+    // Save to localStorage (same key as Settings modal)
+    localStorage.setItem(info.lsKey, newKey);
+    // Sync Settings modal input so it reflects the change
+    if (info.settingsEl) info.settingsEl.value = newKey;
+
+    // Close panel and refresh status
+    if (panel) panel.style.display = 'none';
+    studioUpdateInlineKeyStatus();
+
+    // Re-populate voice dropdown to clear any "no key" warning
+    studioPopulateVoiceDropdown();
+
+    showToast(`✅ บันทึก ${info.label} เรียบร้อย`, 'success');
+}
+window.studioSaveInlineKey = studioSaveInlineKey;
+
+function studioCancelInlineKey() {
+    const panel = document.getElementById('studioInlineKeyPanel');
+    if (panel) panel.style.display = 'none';
+}
+window.studioCancelInlineKey = studioCancelInlineKey;
+
+function studioToggleInlineKeyVisibility() {
+    const inp = document.getElementById('studioInlineKeyInput');
+    const btn = document.getElementById('studioInlineKeyToggle');
+    if (!inp || !btn) return;
+    const isPassword = inp.type === 'password';
+    inp.type = isPassword ? 'text' : 'password';
+    btn.innerHTML = isPassword ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+}
+window.studioToggleInlineKeyVisibility = studioToggleInlineKeyVisibility;
+
+
 
 // State for recommended voices
 let _recommendedVoices = { male: null, female: null };

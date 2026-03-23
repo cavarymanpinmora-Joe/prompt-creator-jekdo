@@ -28,10 +28,10 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 
 const FONT_OPTIONS = ["Kanit", "Inter", "Sarabun", "Noto Sans Thai", "Prompt", "Mitr"];
 
-const DEFAULT_OST = { x: 30, y: 40, fontSize: 48, font: "Kanit", glowEffect: false, color: "#ffffff" };
-const DEFAULT_OST_HOOK1 = { x: 50, y: 20, fontSize: 50, font: "Kanit", glowEffect: true, color: "#ffcc00" };
+const DEFAULT_OST = { x: 30, y: 40, fontSize: 40, font: "Kanit", glowEffect: false, color: "#ffffff" };
+const DEFAULT_OST_HOOK1 = { x: 50, y: 20, fontSize: 40, font: "Kanit", glowEffect: true, color: "#ffffff" };
 const DEFAULT_OST_HOOK2 = { x: 50, y: 45, fontSize: 56, font: "Kanit", glowEffect: true, color: "#ffffff" };
-const DEFAULT_OST_HOOK3 = { x: 50, y: 70, fontSize: 64, font: "Kanit", glowEffect: true, color: "#ff3333" };
+const DEFAULT_OST_HOOK3 = { x: 50, y: 70, fontSize: 64, font: "Kanit", glowEffect: true, color: "#ffffff" };
 
 // Fixed internal canvas resolution (CapCut-style)
 const CANVAS_SIZES = {

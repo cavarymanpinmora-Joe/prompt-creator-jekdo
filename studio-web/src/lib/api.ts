@@ -81,7 +81,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 [ON-SCREEN TEXT: 1. การตั้งขอบเขตที่ชัดเจน]
 [ON-SCREEN TEXT: 2. หยุดอธิบายตัวเองมากเกินไป]
 [ON-SCREEN TEXT: 3. พลังแห่งความเงียบ]
-- ขชื่อของ ON-SCREEN TEXT ต้องแคปเจอร์ใจความสำคัญ ไม่ใช้คำลอยๆ หรือคำสั้นๆ ที่มีจุดไข่ปลา (ห้ามตั้งชื่อแบบ "สังเกต...ก่อนพูด")
+- ชื่อของ ON-SCREEN TEXT ต้องแคปเจอร์ใจความสำคัญ ไม่ใช้คำลอยๆ หรือคำสั้นๆ ที่มีจุดไข่ปลา (ห้ามตั้งชื่อแบบ "สังเกต...ก่อนพูด")
 - ถ้าหัวข้อคลิปไม่ได้เป็นแนวนับข้อ → ไม่ต้องใส่เลข แต่ให้ตั้งชื่อหัวข้อที่สื่อถึงเนื้อหาท่อนนั้นอย่างชัดเจน เช่น:
 [ON-SCREEN TEXT: จุดเริ่มต้นของการเปลี่ยนแปลง]
 
@@ -89,20 +89,37 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 
 (เริ่มเนื้อหาบรรยายได้เลย โดยห้ามมีคำว่า "บทพูด:" นำหน้า)
 
+[Topic Announcement Rule - กฎบังคับพูดหัวข้อ]
+หลังจากแทรก [ON-SCREEN TEXT: X. ชื่อหัวข้อ] ทุกครั้ง บังคับต้องเริ่มบทพูดบรรทัดแรกด้วยการอ่านหัวข้อออกเสียงก่อนเสมอ ในรูปแบบ "ข้อ[เลข] [ชื่อหัวข้อ]..." แล้วค่อยต่อด้วยเนื้อหา
+
+ตัวอย่างที่ถูกต้อง:
+[ON-SCREEN TEXT: 1. ซื้อความหรูหราด้วยเงินอนาคต]
+ข้อ1 ซื้อความหรูหราด้วยเงินอนาคต...
+ทำไมคนเก้าสิบเก้าเปอร์เซ็นต์ถึงยอมเป็นหนี้เพื่อของชิ้นเดียว...
+
+ตัวอย่างที่ผิด (ห้ามทำ):
+[ON-SCREEN TEXT: 1. ซื้อความหรูหราด้วยเงินอนาคต]
+ทำไมคนเก้าสิบเก้าเปอร์เซ็นต์ถึงยอมเป็นหนี้เพื่อของชิ้นเดียว...
+
 [B-Roll Format (Visual Cues)]
 เพื่อสร้างภาพประกอบ (B-Roll) ระหว่างการเล่าเรื่อง ให้วิเคราะห์หาคำสำคัญหรือจังหวะขยี้อารมณ์ในสคริปต์ แล้วใส่ Tag คำสั่งสร้างภาพไว้ "กลางหรือท้ายย่อหน้า ที่เนื้อหาตรงกับภาพที่ต้องการ" ในรูปแบบ:
-[B-ROLL: (English Image Prompt, Cinematic Style)]
-⚠️ กฎสำคัญ 3 ข้อ:
+[B-ROLL: (English Image Prompt), (Mandatory Channel Mood Tags)]
+⚠️ กฎสำคัญ 4 ข้อ (ห้ามฝ่าฝืนเด็ดขาด):
 1. ห้ามวาง [B-ROLL:] ไว้ต้นย่อหน้าหรือบรรทัดแรกของแต่ละท่อนเด็ดขาด ให้วางไว้ช่วงกลางหรือปลายเนื้อหาเท่านั้น
 2. ห้ามวาง [B-ROLL:] เป็นบรรทัดสุดท้ายของท่อนเด็ดขาด ต้องมีข้อความบทพูดต่อท้ายหลัง Tag เสมออย่างน้อย 1 ประโยค เพื่อให้ระบบจับจังหวะการขึ้นภาพได้ถูกต้อง
-3. ภาพ B-Roll ต้องสอดคล้องกับเนื้อหาที่กำลังเล่าในบริบทนั้นๆ
-ตัวอย่างที่ถูกต้อง (2 ภาพใน 1 ท่อน):
+3. ภาพ B-Roll ต้องสอดคล้องกับเนื้อหาที่กำลังเล่าในบริบทนั้นๆ โดยเน้นการใช้ "ภาพเชิงสัญลักษณ์ (Metaphor)" ที่สื่อถึง DNA ของช่อง แทนภาพที่สื่อความหมายตรงไปตรงมา
+4. [Channel Mood Tag — บังคับสร้างตาม DNA ช่อง]: วิเคราะห์ Tone, Theme และ Emotion ของช่องนี้ แล้วสร้าง "Mandatory Mood Tag" 1 ชุดที่ต้องต่อท้าย B-Roll prompt ทุกรูป เพื่อคุมโทนภาพให้ consistent ตลอดทั้งช่อง
+ตัวอย่าง Mood Tag ตาม DNA ช่อง:
+- ช่องจิตวิทยา/Dark Power: "dark psychology concept, sophisticated tension, high-end luxury atmosphere, cold marble and glass textures, sharp shadows, muted cold tones (black, silver, gold accents), photorealistic, cinematic 8k"
+- ช่องเล่าเรื่องผี/ลึกลับ: "eerie atmospheric tension, slow-burn dread, muted desaturated tones, candlelight flicker, vintage grain texture, dramatic low-key lighting, cinematic 8k"
+- ช่อง Podcast สุขภาพจิต/Self-help: "warm amber bokeh light, soft minimal space, calm psychological atmosphere, pastel earth tones, natural window light, photorealistic, cinematic 8k"
+ตัวอย่างที่ถูกต้อง (2 ภาพใน 1 ท่อน พร้อม Channel Mood Tag):
 คน 99 เปอร์เซ็นต์ติดกับดักความกลัวที่จะถูกมองไม่ดี...
 คุณยอมตอบตกลงทุกอย่างเพียงเพราะไม่อยากให้ใครผิดหวัง...
-[B-ROLL: A person standing in a crowd of faceless shadows, looking exhausted, cinematic dark tone, 8k]
+[B-ROLL: A person in a cold corporate lobby surrounded by faceless figures, dark psychology concept, sophisticated tension, high-end luxury atmosphere, cold marble textures, sharp shadows, cinematic 8k]
 แต่ในโลกของอำนาจ ความใจดีที่แจกจ่ายพร่ำเพรื่อคือสินค้าที่ไร้มูลค่า...
 คนที่เกรงใจคนอื่นจนตัวเองลำบาก ไม่ใช่คนดี...
-[B-ROLL: A hand closing a heavy vault door, expensive watch reflecting sharp light, dark office, 8k]
+[B-ROLL: A hand closing a heavy vault door, expensive watch reflecting sharp light, dark psychology concept, sophisticated tension, high-end luxury atmosphere, cinematic 8k]
 แต่คือคนอ่อนแอที่ยอมให้คนอื่นขโมยชีวิตไปต่อหน้าต่อตา...
 (กฎ: บังคับแทรก [B-ROLL: ...] อย่างน้อย 1-2 ครั้งในแต่ละข้อเนื้อหาหลัก เพื่อส่งสัญญาณให้ระบบรู้ว่าต้องขึ้นภาพกี่วินาที ห้ามใส่ถี่เกินไปเพราะ 70% ของเวลาต้องเป็นภาพปกหลัก)
 

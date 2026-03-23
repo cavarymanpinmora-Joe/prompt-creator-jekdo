@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Mic, Loader2, ArrowLeft, ArrowRight, Volume2, Copy, Download, Upload, Sparkles, MessageSquareQuote } from "lucide-react";
+import { Mic, Loader2, ArrowLeft, ArrowRight, Volume2, Copy, Download, Upload, Sparkles, MessageSquareQuote, Key, Eye, EyeOff, Save } from "lucide-react";
 import { useStudioStore, usePersonaStore, useSettingsStore, ELEVENLABS_V3_VOICES, TTS_TONE_PRESETS } from "@/lib/store";
 import { generateTTS, generateVoiceToneRecommendation } from "@/lib/api";
 
@@ -25,7 +25,7 @@ export default function VoicePage() {
         recommendedVoiceLabel, setRecommendedVoiceLabel
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
-    const { ttsProvider, elevenLabsApiKey, kieApiKey, setSettings } = useSettingsStore();
+    const { ttsProvider, elevenLabsApiKey, kieApiKey, geminiApiKey, setSettings } = useSettingsStore();
 
     // State initialization
     const [generatingAll, setGeneratingAll] = useState(false);
@@ -33,6 +33,28 @@ export default function VoicePage() {
     const [generatingProgress, setGeneratingProgress] = useState<{ current: number; total: number } | null>(null);
     const [loadingIdx, setLoadingIdx] = useState<number | null>(null);
     const [error, setError] = useState("");
+    const [showKeyEdit, setShowKeyEdit] = useState(false);
+    const [keyEditValue, setKeyEditValue] = useState("");
+    const [showKeyText, setShowKeyText] = useState(false);
+
+    // Helper: get current provider's key info
+    const getKeyInfo = () => {
+        if (ttsProvider === 'kie') return { label: 'Kie.ai API Key', currentKey: kieApiKey || '', field: 'kieApiKey' as const };
+        if (ttsProvider === 'elevenlabs') return { label: 'ElevenLabs API Key', currentKey: elevenLabsApiKey || '', field: 'elevenLabsApiKey' as const };
+        return { label: 'Gemini API Key', currentKey: geminiApiKey || '', field: 'geminiApiKey' as const };
+    };
+
+    const handleOpenKeyEdit = () => {
+        setKeyEditValue(getKeyInfo().currentKey);
+        setShowKeyEdit(true);
+        setShowKeyText(false);
+    };
+
+    const handleSaveKey = () => {
+        const { field } = getKeyInfo();
+        setSettings({ [field]: keyEditValue.trim() } as any);
+        setShowKeyEdit(false);
+    };
 
     // Auto-select valid default voice when TTS Provider changes
     useEffect(() => {
@@ -186,18 +208,65 @@ export default function VoicePage() {
                             </select>
                         )}
 
-                        {/* Warnings & Badges */}
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            {ttsProvider === 'elevenlabs' && !elevenLabsApiKey && (
-                                <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ กรุณาตั้งค่า ElevenLabs API Key ใน Settings</span>
-                            )}
-                            {ttsProvider === 'kie' && !kieApiKey && (
-                                <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ กรุณาตั้งค่า Kie.ai API Key ใน Settings</span>
-                            )}
-                            {ttsProvider === 'gemini' && recommendedVoiceLabel && (
-                                <div className="px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center gap-1.5 shadow-[0_0_10px_rgba(59,130,246,0.2)]">
-                                    <Sparkles size={12} />
-                                    {recommendedVoiceLabel}
+                        {/* Warnings, Badges & Inline Key Edit */}
+                        <div className="mt-3 space-y-2">
+                            <div className="flex flex-wrap gap-2 items-center">
+                                {/* Key status badge */}
+                                {(() => {
+                                    const { currentKey, label } = getKeyInfo();
+                                    return currentKey ? (
+                                        <span className="text-xs text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded flex items-center gap-1">
+                                            <Key size={10} /> ●●●●{currentKey.slice(-4)}
+                                        </span>
+                                    ) : (
+                                        <span className="text-xs text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded">⚠️ ยังไม่มี {label}</span>
+                                    );
+                                })()}
+                                <button
+                                    onClick={handleOpenKeyEdit}
+                                    className="text-xs flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/10 border border-purple-500/30 text-purple-300 hover:bg-purple-500/20 transition-all"
+                                >
+                                    <Key size={11} /> แก้ไข Key
+                                </button>
+                                {ttsProvider === 'gemini' && recommendedVoiceLabel && (
+                                    <div className="px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center gap-1.5 shadow-[0_0_10px_rgba(59,130,246,0.2)]">
+                                        <Sparkles size={12} />
+                                        {recommendedVoiceLabel}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Inline Key Edit Panel */}
+                            {showKeyEdit && (
+                                <div className="flex gap-2 items-center mt-1">
+                                    <div className="relative flex-1">
+                                        <input
+                                            type={showKeyText ? 'text' : 'password'}
+                                            value={keyEditValue}
+                                            onChange={(e) => setKeyEditValue(e.target.value)}
+                                            placeholder={`วาง ${getKeyInfo().label} ที่นี่...`}
+                                            className="w-full bg-black/40 border border-purple-500/40 rounded-lg px-3 py-2 text-sm text-white pr-9 focus:outline-none focus:border-purple-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowKeyText(v => !v)}
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                        >
+                                            {showKeyText ? <EyeOff size={14} /> : <Eye size={14} />}
+                                        </button>
+                                    </div>
+                                    <button
+                                        onClick={handleSaveKey}
+                                        className="px-3 py-2 rounded-lg bg-purple-600/40 border border-purple-500/50 text-purple-200 text-sm font-semibold hover:bg-purple-600/60 transition-all flex items-center gap-1.5 whitespace-nowrap"
+                                    >
+                                        <Save size={13} /> Save
+                                    </button>
+                                    <button
+                                        onClick={() => setShowKeyEdit(false)}
+                                        className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-400 text-sm hover:bg-white/10 transition-all"
+                                    >
+                                        ยกเลิก
+                                    </button>
                                 </div>
                             )}
                         </div>

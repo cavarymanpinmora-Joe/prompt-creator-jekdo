@@ -201,7 +201,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     if (index === 0) console.log(`[OST FontScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} scale=${fontScale.toFixed(2)} origSize=${ost.fontSize} -> ${fontSize}px`);
                     const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
                     const ostLines = this.buildOstDialogueLines({
-                        effect: this.getOstEffect(ost), startStr, endStr, currentTime, duration,
+                        effect: this.getOstEffect(ost), startStr, endStr,
+                        // Fix: use ostStart as loop base time so Hook scene glow
+                        // starts at 0s (with BGM), not at bgmIntroDelay offset
+                        currentTime: ostStart,
+                        duration,
                         posX, posY, fontFamily, fontSize, color, cleanTitle, fadeDur
                     });
                     assContent += ostLines.join('');
