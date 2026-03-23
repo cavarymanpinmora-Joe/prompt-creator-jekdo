@@ -139,7 +139,7 @@ class VideoEngine {
         const canvasW = this.script.projectInfo?.canvasWidth || 360;
         // CSS and ASS font renderers produce different visual sizes for the same px value.
         // This calibration factor corrects for the difference (especially for Thai text).
-        const CSS_ASS_CORRECTION = 1.7;
+        const CSS_ASS_CORRECTION = 1.6;
         const rawScale = isHorizontal ? (resWidth / canvasW) : (resHeight / canvasH);
         const fontScale = rawScale * CSS_ASS_CORRECTION;
         console.log(`[_assLayout] orientation=${renderConfig.orientation} video=${resWidth}x${resHeight}`);
