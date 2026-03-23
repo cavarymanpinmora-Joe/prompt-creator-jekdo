@@ -153,6 +153,7 @@ export default function ExportPage() {
         coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
         setCoverDuration, setBrollDuration, setIntroDuration, setOutroDuration, setBgmVolume,
         fadeEnabled, fadeDuration, setFadeEnabled, setFadeDuration,
+        voiceSpeed, setVoiceSpeed,
         resolutionHeight, setResolutionHeight,
         orientation, setOrientation,
     } = useStudioStore();
@@ -690,6 +691,7 @@ export default function ExportPage() {
                 subtitleFontFamily: subtitleFont || 'Kanit',
                 subtitleFontSize: subtitleFontSize || 36,
                 subtitleY: subtitleY || 85,
+                voiceSpeed: voiceSpeed || 1.0,
                 enableBgm: !!bgmFile,                                              // [Bug #5]
                 bgmDuckingVolume: bgmVolume !== undefined ? bgmVolume / 100 : 0.15, // [Bug #5] UI uses 0-100%, engine uses 0-1
                 bgmIntroDelay: introDuration || 0,                                  // [Bug #5]
@@ -1047,6 +1049,31 @@ export default function ExportPage() {
                                     <span className="text-[10px] text-white font-mono w-10 text-right">{fadeDuration.toFixed(1)}s</span>
                                 </div>
                             )}
+                        </div>
+
+                        <hr className="border-white/5 mb-3" />
+
+                        {/* Voice Speed Slider */}
+                        <div className="mb-3">
+                            <div className="flex items-center justify-between mb-2">
+                                <p className="text-[10px] text-white/50">🎙️ ความเร็วบทพูด (Voice Speed)</p>
+                                <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                                    voiceSpeed < 0.85 ? 'text-blue-300 bg-blue-500/20' :
+                                    voiceSpeed < 1.0 ? 'text-green-300 bg-green-500/20' :
+                                    voiceSpeed > 1.0 ? 'text-yellow-300 bg-yellow-500/20' :
+                                    'text-white/50 bg-white/5'
+                                }`}>
+                                    {voiceSpeed === 1.0 ? 'ปกติ' : `${voiceSpeed.toFixed(2)}x`}
+                                </span>
+                            </div>
+                            <input type="range" min={0.5} max={1.5} step={0.05} value={voiceSpeed}
+                                onChange={(e) => setVoiceSpeed(parseFloat(e.target.value))}
+                                className="w-full accent-green-500 h-1.5 cursor-pointer" />
+                            <div className="flex justify-between text-[9px] text-white/25 mt-0.5 px-0.5">
+                                <span>0.5x ช้ามาก</span>
+                                <span>1.0x ปกติ</span>
+                                <span>1.5x เร็วขึ้น</span>
+                            </div>
                         </div>
 
                         <hr className="border-white/5 mb-3" />

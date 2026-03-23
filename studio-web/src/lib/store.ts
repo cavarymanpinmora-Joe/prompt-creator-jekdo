@@ -583,6 +583,10 @@ interface StudioState {
     setFadeEnabled: (v: boolean) => void;
     setFadeDuration: (v: number) => void;
 
+    // Voice Speed
+    voiceSpeed: number;
+    setVoiceSpeed: (v: number) => void;
+
     // Render resolution
     resolutionHeight: number;
     setResolutionHeight: (v: number) => void;
@@ -683,8 +687,11 @@ export const useStudioStore = create<StudioState>((set) => ({
 
     fadeEnabled: true,
     fadeDuration: 0.8,
-    setFadeEnabled: (v) => set({ fadeEnabled: v }),
-    setFadeDuration: (v) => set({ fadeDuration: v }),
+    setFadeEnabled: (v: boolean) => set({ fadeEnabled: v }),
+    setFadeDuration: (v: number) => set({ fadeDuration: v }),
+
+    voiceSpeed: 1.0,
+    setVoiceSpeed: (v: number) => set({ voiceSpeed: v }),
 
     resolutionHeight: 1080,
     setResolutionHeight: (v) => set({ resolutionHeight: v }),

@@ -164,7 +164,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,7,20,20,30,1
+Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,3,5,20,20,30,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -316,7 +316,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 bgmDuckingVolume: config.bgmDuckingVolume !== undefined ? config.bgmDuckingVolume : 0.15,
                 enableSubs: config.enableSubs !== undefined ? config.enableSubs : true,
                 subtitleFontSize: config.subtitleFontSize || 36,
-                subtitleFontFamily: config.subtitleFontFamily || 'Inter'
+                subtitleFontFamily: config.subtitleFontFamily || 'Inter',
+                subtitleY: config.subtitleY !== undefined ? config.subtitleY : 85,
+                voiceSpeed: config.voiceSpeed !== undefined ? parseFloat(config.voiceSpeed) : 1.0
             };
 
             const isHorizontal = renderConfig.orientation === 'horizontal';
@@ -344,7 +346,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             const totalGapDuration = SCENE_GAP_SECONDS * numGaps;
 
             this.script.scenes.forEach((scene, index) => {
-                let duration = scene.duration || 5;
+                const voiceSpeed = renderConfig.voiceSpeed || 1.0;
+                let duration = (scene.duration || 5) / voiceSpeed;
                 originalVideoDuration += duration;
 
                 if (index === 0 && renderConfig.bgmIntroDelay) {
@@ -398,7 +401,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             // --- B-Rolls / Scene Images (overlaid ON TOP of DNA Cover + OST) ---
             let videoTime = 0;
             this.script.scenes.forEach((scene, index) => {
-                let actualDuration = scene.duration || 5;
+                const voiceSpeed = renderConfig.voiceSpeed || 1.0;
+                let actualDuration = (scene.duration || 5) / voiceSpeed;
                 if (index === 0 && renderConfig.bgmIntroDelay) {
                     actualDuration += renderConfig.bgmIntroDelay;
                 }
@@ -535,37 +539,43 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 if (audioInputsCount > 1) {
                     if (SCENE_GAP_SECONDS > 0) {
                         const paddedStreams = [];
+                        const voiceSpeed = renderConfig.voiceSpeed || 1.0;
+                        const atempoFilter = voiceSpeed !== 1.0 ? `,atempo=${voiceSpeed}` : '';
                         for (let i = 0; i < audioInputsCount; i++) {
-                            const sceneDur = this.script.scenes[i]?.duration || 5;
+                            const sceneDur = (this.script.scenes[i]?.duration || 5) / voiceSpeed;
                             // [Audio Fade] Fade in 0.4s at start, fade out 0.4s before end of each scene
                             const AUDIO_FADE = 0.4;
                             const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
                             if (i < audioInputsCount - 1) {
                                 const padDuration = sceneDur + SCENE_GAP_SECONDS;
-                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE},apad,atrim=0:${padDuration}[aPad_${i}]`);
+                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE},apad,atrim=0:${padDuration}[aPad_${i}]`);
                                 paddedStreams.push(`[aPad_${i}]`);
                             } else {
-                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
+                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
                                 paddedStreams.push(`[aFaded_${i}]`);
                             }
                         }
                         complexFilters.push(`${paddedStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
                     } else {
+                        const voiceSpeed = renderConfig.voiceSpeed || 1.0;
+                        const atempoFilter = voiceSpeed !== 1.0 ? `,atempo=${voiceSpeed}` : '';
                         const audioStreams = [];
                         for (let i = 0; i < audioInputsCount; i++) {
-                            const sceneDur = this.script.scenes[i]?.duration || 5;
+                            const sceneDur = (this.script.scenes[i]?.duration || 5) / voiceSpeed;
                             const AUDIO_FADE = 0.4;
                             const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
-                            complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
+                            complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
                             audioStreams.push(`[aFaded_${i}]`);
                         }
                         complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
                     }
                 } else {
-                    const sceneDur = this.script.scenes[0]?.duration || 5;
+                    const voiceSpeed = renderConfig.voiceSpeed || 1.0;
+                    const atempoFilter = voiceSpeed !== 1.0 ? `,atempo=${voiceSpeed}` : '';
+                    const sceneDur = (this.script.scenes[0]?.duration || 5) / voiceSpeed;
                     const AUDIO_FADE = 0.4;
                     const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
-                    complexFilters.push(`[${audioStartIdx}:a]afade=t=in:d=${AUDIO_FADE},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[baseAudioRaw]`);
+                    complexFilters.push(`[${audioStartIdx}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[baseAudioRaw]`);
                 }
 
                 if (renderConfig.bgmIntroDelay > 0) {
