@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Scroll, Loader2, ArrowLeft, ArrowRight, PenLine } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, SceneChunk, VisualCue } from "@/lib/store";
 import { callAI } from "@/lib/api";
+import LoadingOverlay from "@/components/LoadingOverlay";
 
 // Parse script into scene chunks by [ON-SCREEN TEXT] markers
 function parseScript(text: string): SceneChunk[] {
@@ -263,6 +264,8 @@ ${lengthInstruction}
                     </div>
                 </div>
             )}
+
+            <LoadingOverlay show={loading} title="📝 กำลังสร้างสคริปต์..." subtitle="AI กำลังเขียนบทตาม Persona ของคุณ อาจใช้เวลา 30-60 วินาที" />
         </div>
     );
 }

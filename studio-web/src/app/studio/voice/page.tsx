@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Mic, Loader2, ArrowLeft, ArrowRight, Volume2, Copy, Download, Upload, Sparkles, MessageSquareQuote, Key, Eye, EyeOff, Save } from "lucide-react";
 import { useStudioStore, usePersonaStore, useSettingsStore, ELEVENLABS_V3_VOICES, TTS_TONE_PRESETS } from "@/lib/store";
 import { generateTTS, generateVoiceToneRecommendation } from "@/lib/api";
+import LoadingOverlay from "@/components/LoadingOverlay";
 
 const GEMINI_VOICES = [
     { id: "Kore", label: "Kore (ชาย - เป็นทางการ)" },
@@ -77,12 +78,12 @@ export default function VoicePage() {
             const url = URL.createObjectURL(blob);
 
             // Clean cue text for filename (use cue instead of text)
-            const cueText = chunk.cue ? chunk.cue.replace(/[^a-zA-Z0-9ก-๛]/g, "") : `Scene${idx + 1}`;
+            const cueText = chunk.cue ? chunk.cue.replace(/[^a-zA-Z0-9ก-๛]/g, "") : `Scene${idx + 1} `;
             const filename = `Scene${idx + 1}_${cueText}.wav`;
 
             updateChunk(idx, { audioBlob: blob, audioUrl: url, audioFilename: filename });
         } catch (e: unknown) {
-            setError(`Scene ${idx + 1}: ${e instanceof Error ? e.message : String(e)}`);
+            setError(`Scene ${idx + 1}: ${e instanceof Error ? e.message : String(e)} `);
         } finally {
             setLoadingIdx(null);
         }
@@ -281,7 +282,7 @@ export default function VoicePage() {
                     className="w-full py-3.5 rounded-xl font-bold text-lg text-white bg-gradient-to-br from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-[0_0_20px_rgba(168,85,247,0.3)] transition-all disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2"
                 >
                     {generatingAll ? (
-                        <><Loader2 size={20} className="animate-spin" /> กำลังสร้างเสียงทั้งหมด...{generatingProgress ? ` (${generatingProgress.current}/${generatingProgress.total})` : ''}</>
+                        <><Loader2 size={20} className="animate-spin" /> กำลังสร้างเสียงทั้งหมด...{generatingProgress ? ` (${generatingProgress.current} / ${generatingProgress.total})` : ''}</>
                     ) : (
                         <><Volume2 size={20} /> สร้างเสียงทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
                     )}
@@ -292,7 +293,7 @@ export default function VoicePage() {
                     const doneCount = parsedChunks.filter(c => c.audioUrl).length;
                     const color = doneCount === parsedChunks.length ? 'text-green-400 bg-green-500/10 border-green-500/20' : 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20';
                     return (
-                        <div className={`mt-4 px-4 py-3 rounded-xl border text-sm flex items-center gap-2 ${color}`}>
+                        <div className={`mt - 4 px - 4 py - 3 rounded - xl border text - sm flex items - center gap - 2 ${color} `}>
                             <Volume2 size={16} />
                             เสียงพร้อมแล้ว: <strong>{doneCount}/{parsedChunks.length} ฉาก</strong>
                             {doneCount === parsedChunks.length && ' ✅ พร้อม Export!'}
@@ -345,7 +346,7 @@ export default function VoicePage() {
                                 <div className="flex-1">
                                     <h3 className="text-sm font-bold text-indigo-400 mb-2 flex items-center gap-2">
                                         <Volume2 size={14} />
-                                        {chunk.cue || `ฉากที่ ${i + 1}`}
+                                        {chunk.cue || `ฉากที่ ${i + 1} `}
                                     </h3>
                                     <p className="text-sm text-slate-300 leading-relaxed mb-3 line-clamp-3" title={chunk.text}>{chunk.text}</p>
 
@@ -409,6 +410,7 @@ export default function VoicePage() {
                     ถัดไป: สร้างภาพ <ArrowRight size={14} />
                 </button>
             </div>
+            <LoadingOverlay show={generatingAll} title="🎙️ กำลังสร้างเสียง..." subtitle="กำลังแปลงข้อความเป็นเสียงพูดทีละฉาก" progress={generatingProgress} />
         </div>
     );
 }

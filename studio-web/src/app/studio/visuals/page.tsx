@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { Image as ImageIcon, Loader2, ArrowLeft, ArrowRight, Upload, X, Wand2, Copy } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore } from "@/lib/store";
 import { callAI, generateImage } from "@/lib/api";
+import LoadingOverlay from "@/components/LoadingOverlay";
 
 export default function VisualsPage() {
     const router = useRouter();
-    const { 
-        parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue, 
-        updateChunk, setStep, activeChunks, setActiveChunks, activeCues, setActiveCues 
+    const {
+        parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue,
+        updateChunk, setStep, activeChunks, setActiveChunks, activeCues, setActiveCues
     } = useStudioStore();
     const { imageProvider, fluxModel, fluxBaseUrl, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
@@ -216,9 +217,9 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                     {imageProvider === 'flux' && (
                         <div className="mt-3">
                             <label className="block text-[10px] text-slate-500 mb-1">Flux Base URL (สำหรับ Phoenix)</label>
-                            <input 
-                                type="text" 
-                                value={fluxBaseUrl} 
+                            <input
+                                type="text"
+                                value={fluxBaseUrl}
                                 onChange={(e) => setSettings({ fluxBaseUrl: e.target.value })}
                                 placeholder="https://your-flux-api.com"
                                 className="w-full bg-[#0d1117] border border-slate-700/50 rounded-lg px-3 py-1.5 text-xs text-amber-200/80 placeholder:text-slate-600 focus:border-amber-500/50 outline-none transition-colors"
@@ -369,9 +370,9 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                                         <Upload size={12} /> อัพโหลดภาพ
                                                         <input type="file" className="hidden" accept="image/*" onChange={(e) => handleUploadFile(i, j, e)} />
                                                     </label>
-                                                    
+
                                                     <div className="w-px h-6 bg-white/10 mx-1"></div>
-                                                    
+
                                                     <label className="flex items-center cursor-pointer ml-1" title="เปิด/ปิดการสร้างภาพนี้">
                                                         <div className="relative">
                                                             <input
@@ -436,9 +437,9 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                                         <Upload size={12} /> อัพโหลดภาพ
                                                         <input type="file" className="hidden" accept="image/*" onChange={(e) => handleUploadFile(i, undefined, e)} />
                                                     </label>
-                                                    
+
                                                     <div className="w-px h-6 bg-white/10 mx-1"></div>
-                                                    
+
                                                     <label className="flex items-center cursor-pointer ml-1" title="เปิด/ปิดการสร้างภาพนี้">
                                                         <div className="relative">
                                                             <input
@@ -474,17 +475,17 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
 
             {/* Image Modal Lightbox */}
             {enlargedImage && (
-                <div 
+                <div
                     className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm transition-all"
                     onClick={() => setEnlargedImage(null)}
                 >
                     <div className="relative max-w-6xl max-h-[90vh] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
-                        <img 
-                            src={enlargedImage} 
-                            alt="Enlarged view" 
-                            className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl border border-white/10" 
+                        <img
+                            src={enlargedImage}
+                            alt="Enlarged view"
+                            className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl border border-white/10"
                         />
-                        <button 
+                        <button
                             onClick={() => setEnlargedImage(null)}
                             className="absolute -top-4 -right-4 bg-red-500 text-white rounded-full p-2 hover:bg-red-600 shadow-xl border border-white/20 transition-transform hover:scale-105"
                         >
@@ -493,6 +494,7 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                     </div>
                 </div>
             )}
+            <LoadingOverlay show={generatingAll} title="🎨 กำลังสร้างภาพ..." subtitle="กำลังสร้างภาพ B-Roll ทีละรูป" progress={generatingProgress} />
         </div>
     );
 }

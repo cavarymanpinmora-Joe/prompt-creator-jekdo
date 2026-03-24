@@ -9,6 +9,7 @@ import {
 import { useStudioStore, usePersonaStore, useSettingsStore, useRenderQueueStore } from "@/lib/store";
 import JSZip from "jszip";
 import { callAI } from "@/lib/api";
+import LoadingOverlay from "@/components/LoadingOverlay";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -1057,12 +1058,11 @@ export default function ExportPage() {
                         <div className="mb-3">
                             <div className="flex items-center justify-between mb-2">
                                 <p className="text-[10px] text-white/50">🎙️ ความเร็วบทพูด (Voice Speed)</p>
-                                <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                                    voiceSpeed < 0.85 ? 'text-blue-300 bg-blue-500/20' :
-                                    voiceSpeed < 1.0 ? 'text-green-300 bg-green-500/20' :
-                                    voiceSpeed > 1.0 ? 'text-yellow-300 bg-yellow-500/20' :
-                                    'text-white/50 bg-white/5'
-                                }`}>
+                                <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${voiceSpeed < 0.85 ? 'text-blue-300 bg-blue-500/20' :
+                                        voiceSpeed < 1.0 ? 'text-green-300 bg-green-500/20' :
+                                            voiceSpeed > 1.0 ? 'text-yellow-300 bg-yellow-500/20' :
+                                                'text-white/50 bg-white/5'
+                                    }`}>
                                     {voiceSpeed === 1.0 ? 'ปกติ' : `${voiceSpeed.toFixed(2)}x`}
                                 </span>
                             </div>
@@ -1430,6 +1430,8 @@ export default function ExportPage() {
                     50% { text-shadow: 0 0 20px rgba(255,200,50,0.8), 0 2px 8px rgba(0,0,0,0.9); }
                 }
             `}</style>
+
+            <LoadingOverlay show={rendering} title="🚀 กำลังเตรียม Cloud Render..." subtitle="กำลังบีบอัดไฟล์ ZIP และส่งขึ้น Cloud" />
         </div>
     );
 }

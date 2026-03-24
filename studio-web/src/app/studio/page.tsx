@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Lightbulb, Loader2, ArrowRight, UserPlus, Edit3, Trash2, Upload, CheckCircle2, ChevronRight, X, FileText, Image as ImageIcon, Settings, Play, Film, MessageSquare, Type, Package, Wand2 } from "lucide-react";
-import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData } from "@/lib/store";
+import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData, SceneChunk, VisualCue, IdeaCard } from "@/lib/store";
 import { callAI, generateAutoPersona } from "@/lib/api";
+import LoadingOverlay from "@/components/LoadingOverlay";
 
 const LENGTH_OPTIONS = [
     { value: "5-8", label: "5-8 นาที (Short)" },
@@ -137,6 +138,8 @@ export default function IdeatorPage() {
         setSelectedIdea,
         setTopicInput,
         setStep,
+        setScriptText,
+        setParsedChunks,
     } = useStudioStore();
     const { geminiApiKey } = useSettingsStore();
 
@@ -156,6 +159,7 @@ export default function IdeatorPage() {
     const [autoChannelName, setAutoChannelName] = useState("");
     const [autoToneStyle, setAutoToneStyle] = useState("");
     const [isGeneratingAuto, setIsGeneratingAuto] = useState(false);
+    const [isGeneratingScript, setIsGeneratingScript] = useState(false);
 
     // Initial check for settings
     useEffect(() => {
@@ -253,11 +257,92 @@ ${lengthInstruction}
         }
     }
 
-    function selectIdea(idea: IdeaCard) {
+    // ── parseScript (duplicated from script/page.tsx for auto-generate) ──
+    function parseScript(text: string): SceneChunk[] {
+        const chunks: SceneChunk[] = [];
+        const blocks = text.split(/\[?ON-SCREEN TEXT\]?:?/i);
+        for (let i = 0; i < blocks.length; i++) {
+            const block = blocks[i].trim();
+            if (!block) continue;
+            let cue = ""; let rawBody = "";
+            if (i === 0 && !/^[\s]*\[?ON-SCREEN TEXT\]?:?/i.test(text)) {
+                cue = "Intro / Hook"; rawBody = block;
+            } else {
+                const lines = block.split(/\n/);
+                cue = lines[0].trim().replace(/\]$/, '').trim();
+                rawBody = lines.slice(1).join("\n").trim();
+            }
+            const visualCues: VisualCue[] = [];
+            const brollRegex = /\[B-ROLL:\s*(.*?)\]/gi;
+            let brollMatch;
+            while ((brollMatch = brollRegex.exec(rawBody)) !== null) {
+                const contextStart = Math.max(0, brollMatch.index - 40);
+                const triggerText = rawBody.substring(contextStart, brollMatch.index).trim();
+                visualCues.push({ prompt: brollMatch[1].trim(), triggerText });
+            }
+            const cleanText = rawBody.replace(/\[B-ROLL:.*?\]/gi, "").replace(/\n\s*\n/g, "\n").trim();
+            if (cue || cleanText) chunks.push({ cue, text: cleanText, visualCues });
+        }
+        if (chunks.length === 0 && text.trim()) {
+            chunks.push({ cue: "Full Script", text: text.trim().replace(/\[B-ROLL:.*?\]/gi, ""), visualCues: [] });
+        }
+        return chunks;
+    }
+
+    async function selectIdea(idea: IdeaCard) {
         setSelectedIdea(idea);
         setTopicInput(idea.title);
-        setStep(2);
-        router.push("/studio/script");
+        setIsGeneratingScript(true);
+        setError("");
+        try {
+            const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
+                '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
+                '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
+                '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
+                '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+            };
+            let lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
+            if (length && LENGTH_MAP[length]) {
+                const len = LENGTH_MAP[length];
+                lengthInstruction = `ความยาวระดับที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`;
+            }
+            const rawSystemPrompt = currentPersona?.rolePrompt || '';
+            const systemPrompt = rawSystemPrompt
+                .replace(/\[STRICT VERBATIM RULE.*?ห้ามสรุปความ\]/gi, "")
+                .replace(/\*\*\[DO NOT MODIFY THIS FASTENED SECTION.*?\]\*\*/gi, "")
+                .replace(/\*\*\[DO NOT SUMMARIZE THIS BLOCK.*?\]\*\*/gi, "");
+            const userPrompt = `${idea.title}
+
+=== กฎเรื่องความยาว (STRICT LENGTH RULES) ===
+${lengthInstruction}
+⚠️ กฎสำคัญมาก:
+- ความยาวสคริปต์ทั้งหมดต้องอยู่ระหว่าง ${LENGTH_MAP[length]?.min.toLocaleString() || '4,000'}-${LENGTH_MAP[length]?.max.toLocaleString() || '5,000'} ตัวอักษรเท่านั้น
+- ห้ามเกิน ${LENGTH_MAP[length]?.max.toLocaleString() || '5,000'} ตัวอักษรโดยเด็ดขาด
+- ถ้าเนื้อหายาวเกิน ให้ตัดให้สั้นลง กระชับขึ้น
+- นับจำนวนตัวอักษรก่อนส่งผลลัพธ์ ถ้าเกินให้ย่อลงทันที
+=== จบกฎเรื่องความยาว ===
+
+สิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา
+(เนื้อหาพากย์ของหัวข้อนั้นๆ รวมกันเป็นก้อนเดียว ห้ามซอยย่อยเป็นฉากเล็กๆ แต่สามารถแทรก [B-ROLL: ...] ไว้ระหว่างบรรทัดได้ตามปกติ)
+
+=== กฎจำกัดความยาวต่อบรรทัด (MAX LINE LENGTH — OVERRIDE) ===
+⚠️ กฎนี้มีความสำคัญสูงสุด บังคับใช้เหนือกว่าทุกกฎอื่น:
+- บังคับจำกัดความยาวต่อบรรทัดไม่เกิน 50 ตัวอักษร (ไม่นับจุดไข่ปลา)
+- หากประโยคยาวเกิน 50 ตัวอักษร บังคับตัดเป็นหลายบรรทัด (กด Enter) ตามจังหวะหายใจธรรมชาติ
+- ห้ามใช้ช่องว่าง (Space) แทนการขึ้นบรรทัดใหม่เด็ดขาด ต้องกด Enter เท่านั้น
+- 1 บรรทัด = 1 ท่อนสั้นๆ ที่อ่านจบได้ในหายใจเดียว
+=== จบกฎจำกัดความยาวต่อบรรทัด ===`;
+            const prompt = systemPrompt ? `${systemPrompt}\n\n---\n\n${userPrompt}` : userPrompt;
+            const result = await callAI(prompt);
+            setScriptText(result);
+            setParsedChunks(parseScript(result));
+            setStep(2);
+            router.push("/studio/script");
+        } catch (e: unknown) {
+            setError(`สร้างบทไม่สำเร็จ: ${e instanceof Error ? e.message : String(e)}`);
+        } finally {
+            setIsGeneratingScript(false);
+        }
     }
 
     return (
@@ -496,6 +581,11 @@ ${lengthInstruction}
                     </div>
                 </div>
             )}
+
+            {/* Loading Overlays */}
+            <LoadingOverlay show={isGeneratingAuto} title="🧬 กำลังคราฟต์ DNA..." subtitle="AI กำลังวิเคราะห์และสร้างบทบาท 3 กล่องให้คุณ อาจใช้เวลา 15-30 วินาที" />
+            <LoadingOverlay show={loading} title="💡 กำลังคิดหัวข้อ..." subtitle="AI กำลังวิเคราะห์และสร้างไอเดียที่ตรง DNA ช่องของคุณ" />
+            <LoadingOverlay show={isGeneratingScript} title="📝 กำลังสร้างสคริปต์..." subtitle="AI กำลังเขียนบทจากหัวข้อที่เลือก อาจใช้เวลา 30-60 วินาที" />
         </div>
     );
 }
