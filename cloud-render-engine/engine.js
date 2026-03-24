@@ -47,10 +47,10 @@ class VideoEngine {
      */
     _normalizeThai(text) {
         if (!text) return text;
-        const sara  = '\u0E31\u0E34\u0E35\u0E36\u0E37\u0E47';
-        const tone  = '\u0E48\u0E49\u0E4A\u0E4B';
+        const sara = '\u0E31\u0E34\u0E35\u0E36\u0E37\u0E47';
+        const tone = '\u0E48\u0E49\u0E4A\u0E4B';
         const above = sara + tone + '\u0E4C\u0E4D\u0E4E';
-        const dupRe  = new RegExp(`([${above}])\\1+`, 'g');
+        const dupRe = new RegExp(`([${above}])\\1+`, 'g');
         const swapRe = new RegExp(`([${tone}])([${sara}])`, 'g');
         return text.replace(dupRe, '$1').replace(swapRe, '$2$1');
     }
@@ -406,7 +406,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     this.generateOstAssFile(tempOstPath, renderConfig, SCENE_GAP_SECONDS);
                     const escapedOst = tempOstPath.replace(/\\/g, '/').replace(/:/g, '\\:');
                     const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}subtitles='${escapedOst}':fontsdir='${fontsDir}':shaping=complex[videoWithOst]`);
+                    complexFilters.push(`${finalVideoMap}ass='${escapedOst}':fontsdir='${fontsDir}':shaping=complex[videoWithOst]`);
                     finalVideoMap = '[videoWithOst]';
                 } catch (err) {
                     console.error('OST generation failed:', err);
@@ -526,7 +526,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
                     const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
                     const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}subtitles='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[videoWithSubs]`);
+                    complexFilters.push(`${finalVideoMap}ass='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[videoWithSubs]`);
                     finalVideoMap = '[videoWithSubs]';
                 } catch (err) {
                     console.error('Subtitle generation failed:', err);
