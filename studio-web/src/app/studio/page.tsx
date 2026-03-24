@@ -311,6 +311,13 @@ ${lengthInstruction}
                 .replace(/\[STRICT VERBATIM RULE.*?ห้ามสรุปความ\]/gi, "")
                 .replace(/\*\*\[DO NOT MODIFY THIS FASTENED SECTION.*?\]\*\*/gi, "")
                 .replace(/\*\*\[DO NOT SUMMARIZE THIS BLOCK.*?\]\*\*/gi, "");
+            const PER_SECTION_DENSITY: Record<string, { minPerSection: number, sections: string }> = {
+                '5-8': { minPerSection: 500, sections: '3-4 ข้อ' },
+                '8-10': { minPerSection: 700, sections: '4-5 ข้อ' },
+                '16-20': { minPerSection: 900, sections: '7-10 ข้อ' },
+                '20-30': { minPerSection: 1200, sections: '8-11 ข้อ' },
+            };
+            const density = PER_SECTION_DENSITY[length];
             const userPrompt = `${idea.title}
 
 === กฎเรื่องความยาว (STRICT LENGTH RULES) ===
@@ -321,6 +328,15 @@ ${lengthInstruction}
 - ถ้าเนื้อหายาวเกิน ให้ตัดให้สั้นลง กระชับขึ้น
 - นับจำนวนตัวอักษรก่อนส่งผลลัพธ์ ถ้าเกินให้ย่อลงทันที
 === จบกฎเรื่องความยาว ===
+
+=== กฎความยาวต่อข้อเนื้อหา (PER-SECTION DENSITY RULE — OVERRIDE) ===
+⚠️ กฎนี้สำคัญมากที่สุด บังคับใช้เหนือกว่าทุกกฎอื่น:
+- คลิปนี้ต้องมี ${density?.sections || '4-5 ข้อ'} เนื้อหาหลัก
+- บังคับความยาวขั้นต่ำต่อ 1 ข้อเนื้อหา: ${density?.minPerSection?.toLocaleString() || '700'} ตัวอักษรขึ้นไป
+- ห้ามเขียนข้อใดข้อหนึ่งสั้นกว่าเกณฑ์ขั้นต่ำเด็ดขาด
+- แต่ละข้อต้องมี: อธิบายแนวคิดหลัก + ยกตัวอย่าง/Case Study + เทคนิคปฏิบัติจริง + ประโยคเชื่อมข้อถัดไป
+- ถ้าเนื้อหาในข้อใดสั้นเกินไป ให้เพิ่ม Deep Dive ลงรายละเอียด ยกเคสใหม่ หรือเพิ่มมุมมองเพิ่มเติม
+=== จบกฎความยาวต่อข้อ ===
 
 สิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา
 (เนื้อหาพากย์ของหัวข้อนั้นๆ รวมกันเป็นก้อนเดียว ห้ามซอยย่อยเป็นฉากเล็กๆ แต่สามารถแทรก [B-ROLL: ...] ไว้ระหว่างบรรทัดได้ตามปกติ)
