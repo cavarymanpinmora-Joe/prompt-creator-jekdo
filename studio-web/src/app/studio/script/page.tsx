@@ -40,9 +40,11 @@ function parseScript(text: string): SceneChunk[] {
         const brollRegex = /\[B-ROLL:\s*(.*?)\]/gi;
         let brollMatch;
         while ((brollMatch = brollRegex.exec(rawBody)) !== null) {
-            // Find text context (last 40 chars before tag) for triggering
-            const contextStart = Math.max(0, brollMatch.index - 40);
-            const triggerText = rawBody.substring(contextStart, brollMatch.index).trim();
+            // Find text AFTER the B-ROLL tag for triggering (more reliable for subtitle matching)
+            const afterTag = rawBody.substring(brollMatch.index + brollMatch[0].length);
+            // Clean up leading whitespace/punctuation and take first 40 chars
+            const cleanAfter = afterTag.replace(/^[\s.,!?;:"'\[\]()\n]+/, '');
+            const triggerText = cleanAfter.substring(0, 40).trim();
 
             visualCues.push({
                 prompt: brollMatch[1].trim(),

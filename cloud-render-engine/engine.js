@@ -437,9 +437,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                         let bRollStart = coverDuration;
                         if (sceneSubs.length > 0 && cue.triggerText) {
-                            const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()]+/g, '').substring(0, 8);
+                            const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
                             if (cleanTrigger.length > 0) {
-                                const match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()]+/g, '').includes(cleanTrigger));
+                                // Sliding window: try progressively shorter/offset substrings
+                                let match = null;
+                                const maxLen = Math.min(cleanTrigger.length, 20);
+                                for (let offset = 0; offset <= 4 && !match; offset++) {
+                                    const fragment = cleanTrigger.substring(offset, offset + maxLen);
+                                    if (fragment.length >= 4) {
+                                        match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '').includes(fragment));
+                                    }
+                                }
                                 if (match) {
                                     bRollStart = Math.max(match.start, coverDuration);
                                 }
@@ -461,11 +469,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 for (let j = 0; j < overlays.length; j++) {
                     const overlay = overlays[j];
                     const remainingAfterStart = actualDuration - overlay.bRollStart;
-                    let displayDuration = Math.min(remainingAfterStart, bRollDuration);
+                    let displayDuration;
 
                     if (j < overlays.length - 1) {
-                        const timeToNext = overlays[j + 1].bRollStart - overlay.bRollStart;
-                        if (timeToNext > 0) displayDuration = Math.min(displayDuration, timeToNext);
+                        // Continuous flow: extend this B-roll until the next one starts (no DNA gap)
+                        displayDuration = overlays[j + 1].bRollStart - overlay.bRollStart;
+                    } else {
+                        // Last B-roll: extend until scene ends
+                        displayDuration = remainingAfterStart;
                     }
 
                     if (displayDuration > 0 && overlay.bRollStart < actualDuration) {
@@ -482,8 +493,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         }
 
                         if (renderConfig.enableFade) {
+                            const isFirst = (j === 0);
+                            const isLast = (j === overlays.length - 1);
                             const fadeOutStart = Math.max(0, displayDuration - FADE_DURATION_SEC);
-                            bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
+                            // Continuous flow: fade-in only on first B-roll, fade-out only on last
+                            if (isFirst && isLast) {
+                                bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
+                            } else if (isFirst) {
+                                bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1`;
+                            } else if (isLast) {
+                                bRollFilter += `,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
+                            }
+                            // Middle B-rolls: no fade (seamless transition)
+                            if (!isFirst && !isLast) {
+                                bRollFilter += `,colorchannelmixer=aa=1`;
+                            }
                         } else {
                             bRollFilter += `,colorchannelmixer=aa=1`;
                         }
@@ -619,7 +643,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                 if (hasAudio) {
                     const voiceStart = renderConfig.bgmIntroDelay || 0;
-                    const voiceEnd = voiceStart + originalVideoDuration;
+                    // Include scene gap durations so BGM doesn't ramp up before speech ends
+                    const voiceEnd = voiceStart + originalVideoDuration + totalGapDuration;
 
                     complexFilters.push(`[baseAudio]apad,atrim=0:${totalDuration}[paddedVoice]`);
 
