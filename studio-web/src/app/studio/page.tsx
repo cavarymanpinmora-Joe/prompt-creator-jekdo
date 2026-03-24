@@ -428,38 +428,13 @@ ${lengthInstruction}
                             placeholder="เช่น: ขอหัวข้อเกี่ยวกับการพัฒนาตัวเอง, ขอ Idea คลิปเกี่ยวกับ AI..."
                         />
                     </div>
-                    <div className="flex gap-3">
-                        <div className="flex-1">
-                            <label className="block text-sm text-slate-400 mb-2">ความยาวเป้าหมาย</label>
-                            <select value={length} onChange={(e) => setLength(e.target.value)}>
-                                {LENGTH_OPTIONS.map((o) => (
-                                    <option key={o.value} value={o.value}>{o.label}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="shrink-0">
-                            <label className="block text-sm text-slate-400 mb-2">ผู้ดำเนินรายการ</label>
-                            <div className="flex rounded-xl overflow-hidden border border-white/10">
-                                <button
-                                    onClick={() => setSettings({ hostGender: 'male' })}
-                                    className={`px-4 py-2 text-sm font-medium transition-all ${hostGender === 'male'
-                                            ? 'bg-blue-600/40 text-blue-200 border-r border-blue-500/30'
-                                            : 'bg-white/5 text-white/40 hover:bg-white/10 border-r border-white/10'
-                                        }`}
-                                >
-                                    👨 ชาย
-                                </button>
-                                <button
-                                    onClick={() => setSettings({ hostGender: 'female' })}
-                                    className={`px-4 py-2 text-sm font-medium transition-all ${hostGender === 'female'
-                                            ? 'bg-pink-600/40 text-pink-200'
-                                            : 'bg-white/5 text-white/40 hover:bg-white/10'
-                                        }`}
-                                >
-                                    👩 หญิง
-                                </button>
-                            </div>
-                        </div>
+                    <div>
+                        <label className="block text-sm text-slate-400 mb-2">ความยาวเป้าหมาย</label>
+                        <select value={length} onChange={(e) => setLength(e.target.value)}>
+                            {LENGTH_OPTIONS.map((o) => (
+                                <option key={o.value} value={o.value}>{o.label}</option>
+                            ))}
+                        </select>
                     </div>
                 </div>
 
@@ -578,10 +553,35 @@ ${lengthInstruction}
                                     value={autoToneStyle}
                                     onChange={(e) => setAutoToneStyle(e.target.value)}
                                     rows={5}
-                                    placeholder="สไตล์สั้นๆ: เช่น ขอแบบหลอนๆ บิ้วอารมณ์ค่อยๆ ดิ่ง / แนวจิตวิทยาความรัก&#10;หรือ วางคำสั่ง Persona แบบยาว/Role GEM เดิมของคุณลงที่นี่ เพื่อให้ AI สกัดเป็น 3 กล่องโดยไม่ทิ้ง DNA เดิม"
+                                    placeholder={"สไตล์สั้นๆ: เช่น ขอแบบหลอนๆ บิ้วอารมณ์ค่อยๆ ดิ่ง / แนวจิตวิทยาความรัก\nหรือ วางคำสั่ง Persona แบบยาว/Role GEM เดิมของคุณลงที่นี่ เพื่อให้ AI สกัดเป็น 3 กล่องโดยไม่ทิ้ง DNA เดิม"}
                                     className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-all resize-none custom-scrollbar"
                                     disabled={isGeneratingAuto}
                                 />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs text-slate-400 font-medium">3. เพศผู้ดำเนินรายการ</label>
+                                <div className="flex rounded-xl overflow-hidden border border-white/10">
+                                    <button
+                                        onClick={() => setSettings({ hostGender: 'male' })}
+                                        className={`flex-1 py-2.5 text-sm font-medium transition-all ${hostGender === 'male'
+                                            ? 'bg-blue-600/30 text-blue-200'
+                                            : 'bg-white/5 text-white/40 hover:bg-white/10'
+                                            }`}
+                                        disabled={isGeneratingAuto}
+                                    >
+                                        👨 ชาย (ครับ)
+                                    </button>
+                                    <button
+                                        onClick={() => setSettings({ hostGender: 'female' })}
+                                        className={`flex-1 py-2.5 text-sm font-medium transition-all border-l border-white/10 ${hostGender === 'female'
+                                            ? 'bg-pink-600/30 text-pink-200'
+                                            : 'bg-white/5 text-white/40 hover:bg-white/10'
+                                            }`}
+                                        disabled={isGeneratingAuto}
+                                    >
+                                        👩 หญิง (ค่ะ)
+                                    </button>
+                                </div>
                             </div>
                             <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl mt-2 text-xs text-blue-200">
                                 ℹ️ เมื่อกดสร้าง AI จะใช้เวลาประมวลผลประมาณ 15-30 วินาที เพื่อสร้างเนื้อหาทั้ง 3 กล่อง (Role, Ideator, Packaging) ให้กลายเป็น Persona ใหม่ทันที
