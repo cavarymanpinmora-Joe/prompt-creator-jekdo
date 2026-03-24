@@ -570,7 +570,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                                 paddedStreams.push(`[aFaded_${i}]`);
                             }
                         }
-                        complexFilters.push(`${paddedStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
+                        complexFilters.push(`${paddedStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1,asetpts=N/SR/TB[baseAudioRaw]`);
                     } else {
                         const voiceSpeed = renderConfig.voiceSpeed || 1.0;
                         const atempoFilter = voiceSpeed !== 1.0 ? `,atempo=${voiceSpeed}` : '';
@@ -582,7 +582,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                             complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
                             audioStreams.push(`[aFaded_${i}]`);
                         }
-                        complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1[baseAudioRaw]`);
+                        complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1,asetpts=N/SR/TB[baseAudioRaw]`);
                     }
                 } else {
                     const voiceSpeed = renderConfig.voiceSpeed || 1.0;
@@ -658,7 +658,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         '-pix_fmt yuv420p',
                         '-preset p4', // Balanced preset for L4/T4
                         '-rc vbr',
-                        '-cq 24'
+                        '-cq 24',
+                        '-max_muxing_queue_size 1024'
                     ]);
             } else {
                 command
@@ -666,7 +667,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     .outputOptions([
                         '-pix_fmt yuv420p',
                         '-preset medium',
-                        '-crf 23'
+                        '-crf 23',
+                        '-max_muxing_queue_size 1024'
                     ]);
             }
 
