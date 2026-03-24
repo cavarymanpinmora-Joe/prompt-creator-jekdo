@@ -315,7 +315,7 @@ ${lengthInstruction}
                 '5-8': { minPerSection: 500, sections: '3-4 ข้อ' },
                 '8-10': { minPerSection: 700, sections: '4-5 ข้อ' },
                 '16-20': { minPerSection: 900, sections: '7-10 ข้อ' },
-                '20-30': { minPerSection: 1200, sections: '8-11 ข้อ' },
+                '20-30': { minPerSection: 1300, sections: '8-11 ข้อ' },
             };
             const density = PER_SECTION_DENSITY[length];
             const userPrompt = `${idea.title}
