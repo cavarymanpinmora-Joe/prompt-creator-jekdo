@@ -294,15 +294,27 @@ export default function ExportPage() {
         setGeneratingSubs(true); setError("");
         try {
             const { transcribeAudio, refineSubtitles } = await import('@/lib/api');
+            // Count only scenes that still need subtitles (skip already-generated)
+            const latestChunks = useStudioStore.getState().parsedChunks;
+            const needsSubs = latestChunks.filter(c => c.audioBlob && !(c.subtitles && c.subtitles.length > 0));
+            const totalToProcess = needsSubs.length;
+            if (totalToProcess === 0) {
+                setSubsProgress(100);
+                setTimeout(() => setSubsProgress(0), 3000);
+                setGeneratingSubs(false);
+                return;
+            }
             let processed = 0;
-            for (let i = 0; i < parsedChunks.length; i++) {
-                const chunk = parsedChunks[i];
+            for (let i = 0; i < latestChunks.length; i++) {
+                const chunk = latestChunks[i];
                 if (!chunk.audioBlob) continue;
+                // Skip scenes that already have subtitles
+                if (chunk.subtitles && chunk.subtitles.length > 0) continue;
                 const whisperSegments = await transcribeAudio(chunk.audioBlob);
                 const refined = await refineSubtitles(chunk.text, whisperSegments);
                 useStudioStore.getState().updateChunk(i, { subtitles: refined });
                 processed++;
-                setSubsProgress(Math.round((processed / audioCount) * 100));
+                setSubsProgress(Math.round((processed / totalToProcess) * 100));
             }
             setSubsProgress(100);
             setTimeout(() => setSubsProgress(0), 4000);
@@ -1059,9 +1071,9 @@ export default function ExportPage() {
                             <div className="flex items-center justify-between mb-2">
                                 <p className="text-[10px] text-white/50">🎙️ ความเร็วบทพูด (Voice Speed)</p>
                                 <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${voiceSpeed < 0.85 ? 'text-blue-300 bg-blue-500/20' :
-                                        voiceSpeed < 1.0 ? 'text-green-300 bg-green-500/20' :
-                                            voiceSpeed > 1.0 ? 'text-yellow-300 bg-yellow-500/20' :
-                                                'text-white/50 bg-white/5'
+                                    voiceSpeed < 1.0 ? 'text-green-300 bg-green-500/20' :
+                                        voiceSpeed > 1.0 ? 'text-yellow-300 bg-yellow-500/20' :
+                                            'text-white/50 bg-white/5'
                                     }`}>
                                     {voiceSpeed === 1.0 ? 'ปกติ' : `${voiceSpeed.toFixed(2)}x`}
                                 </span>
