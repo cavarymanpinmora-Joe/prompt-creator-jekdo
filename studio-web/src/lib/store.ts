@@ -125,6 +125,8 @@ interface SettingsState {
     groqApiKey: string;
     // Cloud Render
     cloudRenderApi: string;
+    // Host Gender
+    hostGender: 'male' | 'female';
     // Setters
     setSettings: (s: Partial<SettingsState>) => void;
 }
@@ -148,6 +150,7 @@ export const useSettingsStore = create<SettingsState>()(
             googleImageModel: 'gemini-3.1-flash-image-preview',
             groqApiKey: '',
             cloudRenderApi: 'http://34.124.188.225:3001',
+            hostGender: 'male',
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),
         {

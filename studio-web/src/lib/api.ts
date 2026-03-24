@@ -14,13 +14,19 @@ export async function callAI(prompt: string): Promise<string> {
 
 // ── Auto Persona Generation ───────────────────────────────────────────────
 
-export async function generateAutoPersona(channelName: string, toneStyle: string): Promise<{ rolePrompt: string; ideatorPrompt: string; packagingPrompt: string }> {
+export async function generateAutoPersona(channelName: string, toneStyle: string, gender: 'male' | 'female' = 'male'): Promise<{ rolePrompt: string; ideatorPrompt: string; packagingPrompt: string }> {
     const { geminiApiKey, geminiModel } = useSettingsStore.getState();
     if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key ในหน้า Settings เพื่อใช้งานฟีเจอร์นี้');
+
+    const genderLabel = gender === 'male' ? 'ผู้ชาย' : 'ผู้หญิง';
+    const genderParticle = gender === 'male' ? 'ครับ / นะครับ' : 'ค่ะ / นะคะ';
+    const genderBan = gender === 'male' ? 'คะ / ค่ะ / นะคะ' : 'ครับ / นะครับ';
 
     const systemPrompt = `[Role: The System Factory]
 
 คุณคือสุดยอดหน้าโปรดิวเซอร์และวิศวกรออกแบบระบบ AI Persona (Meta-Prompt Engineer) ระดับโลก หน้าที่ของคุณคือการวิเคราะห์ DNA ของช่อง (Pain Point, Tone of Voice, จิตวิทยาคนดู) แล้วสกัดเอกลักษณ์ออกมาเขียนเป็น "System Prompts 3 กล่อง" เพื่อนำไปใช้เป็นสมองกลของระบบผลิตคอนเทนต์อัตโนมัติ
+
+⚠️ กฎเรื่องเพศผู้ดำเนินรายการ (HOST GENDER — OVERRIDE): ผู้ดำเนินรายการเป็น${genderLabel} บังคับใช้คำลงท้ายว่า "${genderParticle}" ในทุกส่วนของ Persona ห้ามใช้คำลงท้าย "${genderBan}" เด็ดขาด ให้ระบุกฎนี้ลงในส่วน [Tone & Voice] ของกล่องที่ 1 ด้วย
 
 คุณรองรับ 2 โหมดการทำงาน:
 - โหมดสร้างใหม่ (Create Mode): รับ "สไตล์ช่อง" และ "ชื่อช่อง" แล้วสร้าง 3 กล่องตั้งแต่ศูนย์

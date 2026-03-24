@@ -76,7 +76,7 @@ function parseScript(text: string): SceneChunk[] {
 export default function ScriptPage() {
     const router = useRouter();
     const { topicInput, setTopicInput, scriptText, setScriptText, parsedChunks, setParsedChunks, setStep, length } = useStudioStore();
-    const { geminiApiKey } = useSettingsStore();
+    const { geminiApiKey, hostGender } = useSettingsStore();
     const { studioPersonas, activeStudioPersona, setActiveStudioPersona } = usePersonaStore();
 
     const [loading, setLoading] = useState(false);
@@ -149,7 +149,14 @@ ${lengthInstruction}
 คุณจะได้เรียนรู้วิธีควบคุมเกมชีวิตและการเงิน...
 ด้วยอาวุธที่ทรงพลังที่สุด...
 ที่คนร้อยละเก้าสิบเก้ามองข้าม...
-=== จบกฎจำกัดความยาวต่อบรรทัด ===`;
+=== จบกฎจำกัดความยาวต่อบรรทัด ===
+
+=== กฎเรื่องเพศผู้ดำเนินรายการ (HOST GENDER RULE — OVERRIDE) ===
+⚠️ บังคับใช้เคร่งครัด:
+- ผู้ดำเนินรายการเป็น${hostGender === 'male' ? 'ผู้ชาย' : 'ผู้หญิง'}
+- บังคับใช้คำลงท้ายว่า "${hostGender === 'male' ? 'ครับ / นะครับ' : 'ค่ะ / นะคะ'}" ตลอดทั้งสคริปต์
+- ห้ามใช้คำลงท้าย "${hostGender === 'male' ? 'คะ / ค่ะ / นะคะ' : 'ครับ / นะครับ'}" เด็ดขาด
+=== จบกฎเรื่องเพศ ===`;
 
             const prompt = systemPrompt
                 ? `${systemPrompt}\n\n---\n\n${userPrompt}`

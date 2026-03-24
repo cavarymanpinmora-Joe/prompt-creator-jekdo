@@ -141,7 +141,7 @@ export default function IdeatorPage() {
         setScriptText,
         setParsedChunks,
     } = useStudioStore();
-    const { geminiApiKey } = useSettingsStore();
+    const { geminiApiKey, hostGender, setSettings } = useSettingsStore();
 
     // Persona Store Integration
     const {
@@ -182,7 +182,7 @@ export default function IdeatorPage() {
         setError("");
 
         try {
-            const result = await generateAutoPersona(autoChannelName.trim(), autoToneStyle.trim());
+            const result = await generateAutoPersona(autoChannelName.trim(), autoToneStyle.trim(), hostGender);
             const newName = `[Auto] ${autoChannelName.trim()}`;
             upsertStudioPersona(newName, result);
             setActiveStudioPersona(newName);
@@ -331,7 +331,14 @@ ${lengthInstruction}
 - หากประโยคยาวเกิน 50 ตัวอักษร บังคับตัดเป็นหลายบรรทัด (กด Enter) ตามจังหวะหายใจธรรมชาติ
 - ห้ามใช้ช่องว่าง (Space) แทนการขึ้นบรรทัดใหม่เด็ดขาด ต้องกด Enter เท่านั้น
 - 1 บรรทัด = 1 ท่อนสั้นๆ ที่อ่านจบได้ในหายใจเดียว
-=== จบกฎจำกัดความยาวต่อบรรทัด ===`;
+=== จบกฎจำกัดความยาวต่อบรรทัด ===
+
+=== กฎเรื่องเพศผู้ดำเนินรายการ (HOST GENDER RULE — OVERRIDE) ===
+⚠️ บังคับใช้เคร่งครัด:
+- ผู้ดำเนินรายการเป็น${hostGender === 'male' ? 'ผู้ชาย' : 'ผู้หญิง'}
+- บังคับใช้คำลงท้ายว่า "${hostGender === 'male' ? 'ครับ / นะครับ' : 'ค่ะ / นะคะ'}" ตลอดทั้งสคริปต์
+- ห้ามใช้คำลงท้าย "${hostGender === 'male' ? 'คะ / ค่ะ / นะคะ' : 'ครับ / นะครับ'}" เด็ดขาด
+=== จบกฎเรื่องเพศ ===`;
             const prompt = systemPrompt ? `${systemPrompt}\n\n---\n\n${userPrompt}` : userPrompt;
             const result = await callAI(prompt);
             setScriptText(result);
@@ -421,13 +428,38 @@ ${lengthInstruction}
                             placeholder="เช่น: ขอหัวข้อเกี่ยวกับการพัฒนาตัวเอง, ขอ Idea คลิปเกี่ยวกับ AI..."
                         />
                     </div>
-                    <div>
-                        <label className="block text-sm text-slate-400 mb-2">ความยาวเป้าหมาย</label>
-                        <select value={length} onChange={(e) => setLength(e.target.value)}>
-                            {LENGTH_OPTIONS.map((o) => (
-                                <option key={o.value} value={o.value}>{o.label}</option>
-                            ))}
-                        </select>
+                    <div className="flex gap-3">
+                        <div className="flex-1">
+                            <label className="block text-sm text-slate-400 mb-2">ความยาวเป้าหมาย</label>
+                            <select value={length} onChange={(e) => setLength(e.target.value)}>
+                                {LENGTH_OPTIONS.map((o) => (
+                                    <option key={o.value} value={o.value}>{o.label}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="shrink-0">
+                            <label className="block text-sm text-slate-400 mb-2">ผู้ดำเนินรายการ</label>
+                            <div className="flex rounded-xl overflow-hidden border border-white/10">
+                                <button
+                                    onClick={() => setSettings({ hostGender: 'male' })}
+                                    className={`px-4 py-2 text-sm font-medium transition-all ${hostGender === 'male'
+                                            ? 'bg-blue-600/40 text-blue-200 border-r border-blue-500/30'
+                                            : 'bg-white/5 text-white/40 hover:bg-white/10 border-r border-white/10'
+                                        }`}
+                                >
+                                    👨 ชาย
+                                </button>
+                                <button
+                                    onClick={() => setSettings({ hostGender: 'female' })}
+                                    className={`px-4 py-2 text-sm font-medium transition-all ${hostGender === 'female'
+                                            ? 'bg-pink-600/40 text-pink-200'
+                                            : 'bg-white/5 text-white/40 hover:bg-white/10'
+                                        }`}
+                                >
+                                    👩 หญิง
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
