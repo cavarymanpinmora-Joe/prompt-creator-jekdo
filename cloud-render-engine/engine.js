@@ -406,7 +406,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     this.generateOstAssFile(tempOstPath, renderConfig, SCENE_GAP_SECONDS);
                     const escapedOst = tempOstPath.replace(/\\/g, '/').replace(/:/g, '\\:');
                     const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}subtitles='${escapedOst}':fontsdir='${fontsDir}'[videoWithOst]`);
+                    complexFilters.push(`${finalVideoMap}subtitles='${escapedOst}':fontsdir='${fontsDir}':shaping=complex[videoWithOst]`);
                     finalVideoMap = '[videoWithOst]';
                 } catch (err) {
                     console.error('OST generation failed:', err);
@@ -526,7 +526,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
                     const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
                     const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}subtitles='${escapedSub}':fontsdir='${fontsDir}'[videoWithSubs]`);
+                    complexFilters.push(`${finalVideoMap}subtitles='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[videoWithSubs]`);
                     finalVideoMap = '[videoWithSubs]';
                 } catch (err) {
                     console.error('Subtitle generation failed:', err);
