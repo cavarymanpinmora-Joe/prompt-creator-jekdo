@@ -595,9 +595,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                 if (renderConfig.bgmIntroDelay > 0) {
                     const delayMs = renderConfig.bgmIntroDelay * 1000;
-                    complexFilters.push(`[baseAudioRaw]adelay=${delayMs}|${delayMs}[baseAudio]`);
+                    complexFilters.push(`[baseAudioRaw]adelay=${delayMs}|${delayMs},asetpts=N/SR/TB[baseAudio]`);
                 } else {
-                    complexFilters.push(`[baseAudioRaw]anull[baseAudio]`);
+                    complexFilters.push(`[baseAudioRaw]asetpts=N/SR/TB[baseAudio]`);
                 }
             }
 
@@ -631,7 +631,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         `if(lt(t,${voiceEnd + fd}),${duckVol}+(${1 - duckVol})*(t-${voiceEnd})/${fd},1))))`;
 
                     complexFilters.push(`[${bgmIndex}:a]atrim=0:${totalDuration},volume=eval=frame:volume='${duckExpr}',afade=t=in:st=0:d=2,afade=t=out:st=${Math.max(0, totalDuration - 2)}:d=2[duckedBgm]`);
-                    complexFilters.push(`[paddedVoice][duckedBgm]amix=inputs=2:duration=first:dropout_transition=2[finalAudio]`);
+                    complexFilters.push(`[paddedVoice][duckedBgm]amix=inputs=2:duration=first:dropout_transition=2,asetpts=N/SR/TB[finalAudio]`);
                     finalAudioMap = '[finalAudio]';
                 } else {
                     complexFilters.push(`[${bgmIndex}:a]atrim=0:${totalDuration}[bgmTrimmed]`);
