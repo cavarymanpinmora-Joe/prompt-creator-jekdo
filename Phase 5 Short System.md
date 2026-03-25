@@ -132,7 +132,7 @@
 
 - **Whisper timing:** Short script มีบรรทัดสั้นๆ หลายบรรทัด — ต้องแน่ใจว่า Whisper จับ timestamp ได้ครบ
 - **Image crop:** ภาพที่ gen มาจาก ComfyUI เป็น horizontal — ต้องกำหนด crop strategy สำหรับ vertical
-- **Duration limit:** YouTube Shorts ต้อง ≤60 วิ — ถ้า TTS อ่านนานกว่านั้นต้องตัดหรือเร่งความเร็ว
+- **Duration limit:** YouTube Shorts รองรับสูงสุด 3 นาที — ไม่จำเป็นต้องบังคับ 60 วิ สามารถทำ 90-100 วิได้เพื่อให้เนื้อหาสรุปได้ใจความครบ ระบบไม่มีการ cap duration อัตโนมัติ
 - **[BROLL] quality:** prompt ภาษาอังกฤษต้องชัดเจนพอให้ image gen สร้างภาพตรงกับบรรทัด script
 
 ---
