@@ -436,25 +436,30 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         if (!fs.existsSync(imgPath)) return;
 
                         let bRollStart = coverDuration;
+                        let matchFound = false;
                         if (sceneSubs.length > 0 && cue.triggerText) {
                             const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
                             if (cleanTrigger.length > 0) {
-                                // Sliding window: try progressively shorter/offset substrings
+                                // Improved matching: longer window (35 chars) + more sliding offsets (0-8)
                                 let match = null;
-                                const maxLen = Math.min(cleanTrigger.length, 20);
-                                for (let offset = 0; offset <= 4 && !match; offset++) {
-                                    const fragment = cleanTrigger.substring(offset, offset + maxLen);
-                                    if (fragment.length >= 4) {
-                                        match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '').includes(fragment));
+                                const maxLen = Math.min(cleanTrigger.length, 35);
+                                for (let offset = 0; offset <= 8 && !match; offset++) {
+                                    for (let fragLen = maxLen; fragLen >= 6 && !match; fragLen -= 4) {
+                                        const fragment = cleanTrigger.substring(offset, offset + fragLen);
+                                        if (fragment.length >= 6) {
+                                            match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '').includes(fragment));
+                                        }
                                     }
                                 }
                                 if (match) {
                                     bRollStart = Math.max(match.start, coverDuration);
+                                    matchFound = true;
                                 }
                             }
                         } else if (cueIdx > 0) {
                             bRollStart = coverDuration + (cueIdx * bRollDuration);
                         }
+                        console.log(`[B-Roll] Scene ${index} Cue ${cueIdx}: triggerText="${(cue.triggerText || '').substring(0, 30)}" → ${matchFound ? `MATCHED at ${bRollStart.toFixed(1)}s` : `FALLBACK at ${bRollStart.toFixed(1)}s`}`);
                         overlays.push({ imgPath, bRollStart, id: `bRoll_${index}_${cueIdx}` });
                     });
                 } else if (scene.imageFile) {
@@ -472,11 +477,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     let displayDuration;
 
                     if (j < overlays.length - 1) {
-                        // Continuous flow: extend this B-roll until the next one starts (no DNA gap)
+                        // Intermediate B-roll: hold until next B-roll's triggerText
                         displayDuration = overlays[j + 1].bRollStart - overlay.bRollStart;
                     } else {
-                        // Last B-roll: extend until scene ends
-                        displayDuration = remainingAfterStart;
+                        // Last (or only) B-roll: use bRollDuration, then return to DNA Cover
+                        displayDuration = Math.min(bRollDuration, remainingAfterStart);
                     }
 
                     if (displayDuration > 0 && overlay.bRollStart < actualDuration) {

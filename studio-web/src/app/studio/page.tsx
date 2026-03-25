@@ -276,8 +276,10 @@ ${lengthInstruction}
             const brollRegex = /\[B-ROLL:\s*(.*?)\]/gi;
             let brollMatch;
             while ((brollMatch = brollRegex.exec(rawBody)) !== null) {
-                const contextStart = Math.max(0, brollMatch.index - 40);
-                const triggerText = rawBody.substring(contextStart, brollMatch.index).trim();
+                // Extract text AFTER the B-ROLL tag (matches subtitle timing better)
+                const afterTag = rawBody.substring(brollMatch.index + brollMatch[0].length);
+                const cleanAfter = afterTag.replace(/^[\s.,!?;:"'\[\]()\n]+/, '');
+                const triggerText = cleanAfter.substring(0, 40).trim();
                 visualCues.push({ prompt: brollMatch[1].trim(), triggerText });
             }
             const cleanText = rawBody.replace(/\[B-ROLL:.*?\]/gi, "").replace(/\n\s*\n/g, "\n").trim();
