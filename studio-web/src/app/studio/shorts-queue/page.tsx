@@ -2,11 +2,11 @@
 
 import { useRef, useState, useEffect } from "react";
 import {
-    Upload, Trash2, Play, CheckCircle, Loader2, AlertCircle, Clock, X,
-    Download, Mic, Image as ImageIcon, Package, ChevronDown, ChevronUp, Copy
+    Upload, Trash2, CheckCircle, Loader2, AlertCircle, X,
+    Download, Mic, Image as ImageIcon, Package, Copy, Play, Plus
 } from "lucide-react";
 import JSZip from "jszip";
-import { useShortQueueStore, ShortJob, ShortTriplet, ShortScene, useSettingsStore } from "@/lib/store";
+import { useShortQueueStore, ShortJob, ShortTriplet, ShortScene, useSettingsStore, ELEVENLABS_V3_VOICES } from "@/lib/store";
 import { generateTTS, generateImage } from "@/lib/api";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -39,31 +39,27 @@ const GEMINI_VOICES = [
     { id: "Puck", label: "Puck (หญิง - กระฉับ)" },
 ];
 
-function StatusBadge({ status }: { status: ShortJob["status"] }) {
-    if (status === "done")
-        return <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-500/20 text-green-400 border border-green-500/30 text-[10px] font-medium"><CheckCircle size={9} /> Rendered</span>;
-    if (status === "rendering")
-        return <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 text-[10px] font-medium"><Loader2 size={9} className="animate-spin" /> Rendering...</span>;
-    if (status === "error")
-        return <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 border border-red-500/30 text-[10px] font-medium"><AlertCircle size={9} /> Error</span>;
-    return <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-400 border border-slate-500/30 text-[10px] font-medium"><Clock size={9} /> Pending</span>;
-}
+const KIE_VOICES = [
+    { id: "default", name: "Default" },
+    { id: "male_1", name: "Male 1" },
+    { id: "female_1", name: "Female 1" },
+];
 
-function AssetPill({ status }: { status?: ShortScene["audioStatus"] }) {
-    if (status === "done") return <span className="px-1.5 py-0.5 rounded text-[9px] bg-green-500/20 text-green-400">✓</span>;
-    if (status === "loading") return <Loader2 size={10} className="animate-spin text-blue-400" />;
-    if (status === "error") return <span className="px-1.5 py-0.5 rounded text-[9px] bg-red-500/20 text-red-400">✗</span>;
-    return <span className="px-1.5 py-0.5 rounded text-[9px] bg-slate-700/50 text-slate-500">—</span>;
+function StatusDot({ status }: { status?: "idle" | "loading" | "done" | "error" }) {
+    if (status === "done") return <span className="w-2 h-2 rounded-full bg-green-400 inline-block" />;
+    if (status === "loading") return <Loader2 size={10} className="animate-spin text-blue-400 inline-block" />;
+    if (status === "error") return <span className="w-2 h-2 rounded-full bg-red-400 inline-block" />;
+    return <span className="w-2 h-2 rounded-full bg-slate-600 inline-block" />;
 }
 
 export default function ShortsQueuePage() {
-    const { jobs, addJob, updateJob, removeJob, clearCompleted } = useShortQueueStore();
-    const { cloudRenderApi, ttsProvider } = useSettingsStore();
+    const { jobs, addJob, updateJob, removeJob } = useShortQueueStore();
+    const { cloudRenderApi, ttsProvider, imageProvider, googleImageModel, fluxModel, kieImageModel } = useSettingsStore();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const audioMapRef = useRef<Map<string, Blob>>(new Map());
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState("");
-    const [expandedId, setExpandedId] = useState<string | null>(null);
+    const [activeJobId, setActiveJobId] = useState<string | null>(null);
 
     // Poll status for rendering jobs
     useEffect(() => {
@@ -215,237 +211,286 @@ export default function ShortsQueuePage() {
         window.open(`${cloudRenderApi}/download/${job.renderJobId}?title=${encodeURIComponent(job.epName)}`, "_blank");
     }
 
-    const pendingCount = jobs.filter((j) => j.status === "pending").length;
-    const doneCount = jobs.filter((j) => j.status === "done").length;
+    const activeJob = jobs.find(j => j.id === activeJobId) ?? jobs[0] ?? null;
+    const imageModelLabel = imageProvider === 'google' ? (googleImageModel || 'nano-banana-2') : imageProvider === 'kie' ? (kieImageModel || 'nano-banana-2') : (fluxModel || 'flux');
+    const imageProviderLabel = imageProvider === 'google' ? '🔷 Google AI' : imageProvider === 'kie' ? '🟣 Kie.ai' : '⚡ Flux';
+    const ttsProviderLabel = ttsProvider === 'gemini' ? '🔵 Gemini TTS' : ttsProvider === 'elevenlabs' ? '🟢 ElevenLabs' : '🟣 Kie.ai';
+
+    const job = activeJob;
+    const triplets = job ? (job.triplets || parseTriplets(job.shortScript)) : [];
+    const audioDone = job?.scenes?.filter(s => s.audioStatus === 'done').length ?? 0;
+    const imgDone = job?.scenes?.filter(s => s.imageStatus === 'done').length ?? 0;
 
     return (
-        <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+        <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
 
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-white">🎬 Shorts Queue</h1>
-                    <p className="text-sm text-slate-400 mt-1">Short Script → Gen เสียง + ภาพ → Pack → Render 9:16</p>
-                </div>
-                {doneCount > 0 && (
-                    <button onClick={clearCompleted} className="text-xs text-slate-500 hover:text-slate-300 px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5 transition-all">
-                        ลบ Rendered ({doneCount})
+            {/* ── TOP BAR ── */}
+            <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-xl font-bold text-white mr-2">🎬 Shorts Queue</h1>
+                {/* Job pills */}
+                {jobs.map(j => (
+                    <button key={j.id}
+                        onClick={() => setActiveJobId(j.id)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                            j.id === (job?.id) ? 'bg-pink-600/30 border-pink-500/50 text-pink-200' : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                        }`}>
+                        {j.epName}
+                        {j.status === 'done' && <CheckCircle size={9} className="inline ml-1 text-green-400" />}
+                        {j.status === 'rendering' && <Loader2 size={9} className="inline ml-1 animate-spin text-blue-400" />}
+                        {j.status === 'error' && <AlertCircle size={9} className="inline ml-1 text-red-400" />}
+                    </button>
+                ))}
+                {/* Upload button */}
+                <button onClick={() => fileInputRef.current?.click()}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white/5 border border-dashed border-pink-500/40 text-pink-300 hover:bg-pink-500/10 transition-all">
+                    {uploading ? <Loader2 size={11} className="animate-spin" /> : <Plus size={11} />}
+                    {uploading ? 'กำลังอ่าน...' : 'เพิ่มงาน .zip'}
+                </button>
+                <input ref={fileInputRef} type="file" accept=".zip" multiple className="hidden" onChange={(e) => handleZipUpload(e.target.files)} />
+                {job && (
+                    <button onClick={() => removeJob(job.id)} className="ml-auto p-1.5 text-slate-600 hover:text-red-400 transition-all" title="ลบงานนี้">
+                        <Trash2 size={13} />
                     </button>
                 )}
-            </div>
-
-            {/* Stats */}
-            {jobs.length > 0 && (
-                <div className="flex gap-3">
-                    {[["รายการทั้งหมด", jobs.length, "text-white", "bg-white/5 border-white/10"],
-                      ["รอ Render", pendingCount, "text-slate-300", "bg-slate-500/10 border-slate-500/20"],
-                      ["Rendered แล้ว", doneCount, "text-green-400", "bg-green-500/10 border-green-500/20"]
-                    ].map(([label, count, textCls, bgCls]) => (
-                        <div key={String(label)} className={`flex-1 ${bgCls} border rounded-xl p-3 text-center`}>
-                            <p className={`text-2xl font-bold ${textCls}`}>{count}</p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">{label}</p>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {/* Upload Zone */}
-            <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => { e.preventDefault(); handleZipUpload(e.dataTransfer.files); }}
-                className="border-2 border-dashed border-pink-500/30 rounded-2xl p-8 text-center cursor-pointer hover:border-pink-500/60 hover:bg-pink-500/5 transition-all group">
-                {uploading ? (
-                    <div className="flex flex-col items-center gap-2"><Loader2 size={28} className="text-pink-400 animate-spin" /><p className="text-sm text-pink-300">กำลังอ่าน Script...</p></div>
-                ) : (
-                    <div className="flex flex-col items-center gap-2">
-                        <Upload size={28} className="text-pink-400/60 group-hover:text-pink-400 transition-colors" />
-                        <p className="text-sm font-medium text-slate-300">คลิกหรือลาก .zip เข้ามา</p>
-                        <p className="text-xs text-slate-500">ต้องมี short_script.txt อยู่ใน .zip</p>
-                    </div>
-                )}
-                <input ref={fileInputRef} type="file" accept=".zip" multiple className="hidden" onChange={(e) => handleZipUpload(e.target.files)} />
             </div>
 
             {/* Error */}
             {error && (
                 <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
                     <AlertCircle size={14} className="shrink-0" /><span className="flex-1">{error}</span>
-                    <button onClick={() => setError("")}><X size={14} /></button>
+                    <button onClick={() => setError('')}><X size={14} /></button>
                 </div>
             )}
 
-            {/* Job List */}
-            {jobs.length === 0 ? (
-                <div className="text-center py-16 text-slate-600">
-                    <p className="text-4xl mb-3">📭</p>
-                    <p className="text-sm">ยังไม่มีงานใน Queue</p>
-                    <p className="text-xs mt-1 text-slate-700">อัพโหลด .zip ที่มี short_script.txt เพื่อเริ่มต้น</p>
+            {/* ── EMPTY STATE ── */}
+            {!job && (
+                <div
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => { e.preventDefault(); handleZipUpload(e.dataTransfer.files); }}
+                    className="border-2 border-dashed border-pink-500/30 rounded-2xl p-16 text-center cursor-pointer hover:border-pink-500/60 hover:bg-pink-500/5 transition-all group">
+                    <div className="flex flex-col items-center gap-3">
+                        <Upload size={36} className="text-pink-400/50 group-hover:text-pink-400 transition-colors" />
+                        <p className="text-base font-medium text-slate-300">คลิกหรือลาก .zip เข้ามา</p>
+                        <p className="text-sm text-slate-500">ไฟล์ .zip ต้องมี short_script.txt อยู่ข้างใน</p>
+                        <p className="text-xs text-slate-600 mt-1">สร้าง short_script.txt จากปุ่ม 🎬 Short Script ในหน้า Export ก่อน</p>
+                    </div>
                 </div>
-            ) : (
+            )}
+
+            {/* ── ACTIVE JOB PIPELINE ── */}
+            {job && (
                 <div className="space-y-4">
-                    {jobs.map((job) => {
-                        const triplets = job.triplets || parseTriplets(job.shortScript);
-                        const isExpanded = expandedId === job.id;
-                        const audioDone = job.scenes?.filter(s => s.audioStatus === "done").length ?? 0;
-                        const imgDone = job.scenes?.filter(s => s.imageStatus === "done").length ?? 0;
 
-                        return (
-                            <div key={job.id} className="bg-white/3 border border-white/8 rounded-2xl overflow-hidden hover:border-white/15 transition-all">
+                    {/* Progress summary bar */}
+                    <div className="flex items-center gap-4 px-4 py-3 bg-white/3 border border-white/8 rounded-xl text-sm">
+                        <span className="text-slate-400">{triplets.length} ฉาก</span>
+                        <span className="text-violet-300">🎙️ เสียง {audioDone}/{triplets.length}</span>
+                        <span className="text-cyan-300">🖼️ ภาพ {imgDone}/{triplets.length}</span>
+                        {job.status === 'rendering' && job.renderProgress != null && (
+                            <span className="text-blue-300 flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> Rendering {job.renderProgress}%</span>
+                        )}
+                        {job.status === 'done' && <span className="text-green-400">✓ Rendered เสร็จแล้ว</span>}
+                        {job.error && <span className="text-red-400 text-xs">{job.error}</span>}
+                    </div>
 
-                                {/* Job Header */}
-                                <div className="flex items-center gap-3 p-4">
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                            <p className="text-sm font-semibold text-white truncate">{job.epName}</p>
-                                            <StatusBadge status={job.status} />
-                                            <span className="text-[10px] text-slate-500">{triplets.length} ฉาก</span>
-                                            {triplets.length > 0 && (
-                                                <span className="text-[10px] text-slate-600">
-                                                    🎙️ {audioDone}/{triplets.length} &nbsp; 🖼️ {imgDone}/{triplets.length}
-                                                </span>
-                                            )}
-                                        </div>
-                                        {job.error && <p className="text-[10px] text-red-400 mt-1">{job.error}</p>}
-                                        {job.status === "rendering" && job.renderProgress != null && (
-                                            <div className="mt-1.5 h-1 bg-white/10 rounded-full overflow-hidden w-48">
-                                                <div className="h-full bg-blue-500 transition-all" style={{ width: `${job.renderProgress}%` }} />
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                        <button onClick={() => setExpandedId(isExpanded ? null : job.id)}
-                                            className="p-1.5 text-slate-400 border border-white/10 rounded-lg hover:bg-white/5 transition-all">
-                                            {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                                        </button>
-                                        {job.status === "done" && job.renderJobId && (
-                                            <button onClick={() => handleDownload(job)}
-                                                className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600/20 border border-green-500/30 text-green-300 rounded-lg hover:bg-green-600/30 text-[10px] font-medium transition-all">
-                                                <Download size={10} /> ดาวน์โหลด
-                                            </button>
-                                        )}
-                                        <button onClick={() => removeJob(job.id)}
-                                            className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all">
-                                            <Trash2 size={13} />
-                                        </button>
-                                    </div>
-                                </div>
+                    {/* ── กล่อง 2: สร้างเสียง ── */}
+                    <div className="bg-[#0d1117] border border-slate-700/40 rounded-2xl p-6 space-y-5">
+                        <h2 className="text-base font-semibold text-white flex items-center gap-2">🎙️ กล่อง 2: AI สร้างเสียง (TTS)</h2>
 
-                                {/* Pipeline Panel */}
-                                {isExpanded && (
-                                    <div className="border-t border-white/5 bg-black/20 p-4 space-y-4">
-
-                                        {/* Voice + Batch Actions */}
-                                        <div className="flex items-center gap-3 flex-wrap">
-                                            <div className="flex items-center gap-2">
-                                                <label className="text-[10px] text-slate-400">เสียง:</label>
-                                                {ttsProvider === "gemini" ? (
-                                                    <select value={job.ttsVoice || "Kore"}
-                                                        onChange={(e) => updateJob(job.id, { ttsVoice: e.target.value })}
-                                                        className="bg-[#111827] border border-slate-700/50 rounded px-2 py-1 text-xs text-white">
-                                                        {GEMINI_VOICES.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
-                                                    </select>
-                                                ) : (
-                                                    <input value={job.ttsVoice || ""}
-                                                        onChange={(e) => updateJob(job.id, { ttsVoice: e.target.value })}
-                                                        placeholder="Voice ID"
-                                                        className="bg-[#111827] border border-slate-700/50 rounded px-2 py-1 text-xs text-white w-36" />
-                                                )}
-                                            </div>
-                                            <button onClick={() => handleGenAllTTS(job)}
-                                                disabled={job.scenes?.some(s => s.audioStatus === "loading")}
-                                                className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg hover:bg-violet-600/30 text-[10px] font-medium transition-all disabled:opacity-40">
-                                                <Mic size={10} /> Gen เสียงทั้งหมด
-                                            </button>
-                                            <button onClick={() => handleGenAllImages(job)}
-                                                disabled={job.scenes?.some(s => s.imageStatus === "loading")}
-                                                className="flex items-center gap-1.5 px-3 py-1.5 bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 rounded-lg hover:bg-cyan-600/30 text-[10px] font-medium transition-all disabled:opacity-40">
-                                                <ImageIcon size={10} /> Gen ภาพทั้งหมด (9:16)
-                                            </button>
-                                            <button onClick={() => handlePackAndRender(job)}
-                                                disabled={job.status === "rendering"}
-                                                className="flex items-center gap-1.5 px-3 py-1.5 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-[10px] font-medium transition-all disabled:opacity-40">
-                                                {job.status === "rendering" ? <><Loader2 size={10} className="animate-spin" /> Rendering...</> : <><Package size={10} /> Pack & Render</>}
-                                            </button>
-                                        </div>
-
-                                        {/* Scene List */}
-                                        <div className="space-y-2">
-                                            {triplets.map((t, idx) => {
-                                                const scene = job.scenes?.[idx] ?? {};
-                                                const num = String(idx + 1).padStart(3, "0");
-                                                return (
-                                                    <div key={idx} className="bg-white/3 rounded-xl p-3 space-y-2">
-                                                        <div className="flex items-start gap-2">
-                                                            <span className="text-[10px] text-slate-500 font-mono shrink-0 mt-0.5">{num}</span>
-                                                            <div className="flex-1 min-w-0 space-y-1">
-                                                                {/* LINE */}
-                                                                <p className="text-xs text-white">{t.line}</p>
-                                                                {/* BROLL */}
-                                                                <div className="flex items-center gap-1.5">
-                                                                    <span className="text-[9px] text-cyan-400/60 font-mono">BROLL</span>
-                                                                    <p className="text-[10px] text-slate-400 truncate flex-1">{t.broll}</p>
-                                                                    <button onClick={() => navigator.clipboard.writeText(t.broll)}
-                                                                        className="p-0.5 text-slate-600 hover:text-slate-300 transition-colors">
-                                                                        <Copy size={9} />
-                                                                    </button>
-                                                                </div>
-                                                                {/* TEXT */}
-                                                                <div className="flex items-center gap-1.5">
-                                                                    <span className="text-[9px] text-yellow-400/60 font-mono">TEXT</span>
-                                                                    <p className="text-[10px] text-yellow-300/80">{t.text}</p>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Asset actions */}
-                                                        <div className="flex items-center gap-3 pt-1 border-t border-white/5">
-                                                            {/* Audio */}
-                                                            <div className="flex items-center gap-1.5">
-                                                                <AssetPill status={scene.audioStatus} />
-                                                                <span className="text-[9px] text-slate-500">เสียง</span>
-                                                                <button onClick={() => handleGenTTS(job, idx)}
-                                                                    disabled={scene.audioStatus === "loading"}
-                                                                    className="p-1 text-violet-400/60 hover:text-violet-300 disabled:opacity-30 transition-colors">
-                                                                    <Mic size={10} />
-                                                                </button>
-                                                                {scene.audioStatus === "done" && audioMapRef.current.get(`${job.id}_${idx}`) && (
-                                                                    <audio controls src={URL.createObjectURL(audioMapRef.current.get(`${job.id}_${idx}`)!)}
-                                                                        className="h-5 w-28 opacity-70" />
-                                                                )}
-                                                            </div>
-                                                            {/* Image */}
-                                                            <div className="flex items-center gap-1.5">
-                                                                <AssetPill status={scene.imageStatus} />
-                                                                <span className="text-[9px] text-slate-500">ภาพ</span>
-                                                                <button onClick={() => handleGenImage(job, idx)}
-                                                                    disabled={scene.imageStatus === "loading"}
-                                                                    className="p-1 text-cyan-400/60 hover:text-cyan-300 disabled:opacity-30 transition-colors">
-                                                                    {scene.imageStatus === "loading" ? <Loader2 size={10} className="animate-spin" /> : <ImageIcon size={10} />}
-                                                                </button>
-                                                                {scene.imageDataUrl && (
-                                                                    <img src={scene.imageDataUrl} alt="" className="h-8 w-5 object-cover rounded" />
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
+                        <div className="flex gap-4 flex-wrap">
+                            <div className="flex-1 min-w-[160px]">
+                                <label className="block text-xs text-slate-400 mb-1.5">เลือกค่าย (Provider)</label>
+                                <div className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-slate-300">{ttsProviderLabel}</div>
+                            </div>
+                            <div className="flex-1 min-w-[200px]">
+                                <label className="block text-xs text-slate-400 mb-1.5">เสียง (Voice)</label>
+                                {ttsProvider === 'gemini' ? (
+                                    <select value={job.ttsVoice || 'Kore'}
+                                        onChange={(e) => updateJob(job.id, { ttsVoice: e.target.value })}
+                                        className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white">
+                                        {GEMINI_VOICES.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
+                                    </select>
+                                ) : ttsProvider === 'elevenlabs' ? (
+                                    <select value={job.ttsVoice || ''}
+                                        onChange={(e) => updateJob(job.id, { ttsVoice: e.target.value })}
+                                        className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white">
+                                        {ELEVENLABS_V3_VOICES.map(v => <option key={v.id} value={v.id}>{v.name} — {v.gender}, {v.desc}</option>)}
+                                    </select>
+                                ) : (
+                                    <input value={job.ttsVoice || ''}
+                                        onChange={(e) => updateJob(job.id, { ttsVoice: e.target.value })}
+                                        placeholder="Voice ID"
+                                        className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white" />
                                 )}
                             </div>
-                        );
-                    })}
+                        </div>
+
+                        <button onClick={() => handleGenAllTTS(job)}
+                            disabled={job.scenes?.some(s => s.audioStatus === 'loading')}
+                            className="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold flex items-center justify-center gap-2 transition-all">
+                            {job.scenes?.some(s => s.audioStatus === 'loading')
+                                ? <><Loader2 size={16} className="animate-spin" /> กำลังสร้างเสียง ({audioDone}/{triplets.length})...</>
+                                : <><Mic size={16} /> สร้างเสียงทั้งหมด ({triplets.length} ฉาก)</>}
+                        </button>
+
+                        {/* Scene audio list */}
+                        <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                            {triplets.map((t, idx) => {
+                                const scene = job.scenes?.[idx] ?? {};
+                                const audioBlob = audioMapRef.current.get(`${job.id}_${idx}`);
+                                return (
+                                    <div key={idx} className="flex items-center gap-3 bg-white/3 rounded-xl px-4 py-3">
+                                        <span className="text-xs text-slate-500 font-mono shrink-0 w-6">{idx + 1}</span>
+                                        <p className="flex-1 text-sm text-white truncate">{t.line}</p>
+                                        <StatusDot status={scene.audioStatus} />
+                                        {scene.audioStatus === 'done' && audioBlob && (
+                                            <audio controls src={URL.createObjectURL(audioBlob)} className="h-6 w-32 shrink-0" />
+                                        )}
+                                        <button onClick={() => handleGenTTS(job, idx)}
+                                            disabled={scene.audioStatus === 'loading'}
+                                            className="shrink-0 p-1.5 text-violet-400/60 hover:text-violet-300 disabled:opacity-30 transition-colors">
+                                            {scene.audioStatus === 'loading' ? <Loader2 size={12} className="animate-spin" /> : <Mic size={12} />}
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* ── กล่อง 3: สร้างภาพ ── */}
+                    <div className="bg-[#0d1117] border border-slate-700/40 rounded-2xl p-6 space-y-5">
+                        <h2 className="text-base font-semibold text-white flex items-center gap-2">🖼️ กล่อง 3: AI สร้างภาพ (B-roll)</h2>
+
+                        <div className="flex gap-4 flex-wrap">
+                            <div className="flex-1 min-w-[160px]">
+                                <label className="block text-xs text-slate-400 mb-1.5">เลือกค่าย (Provider)</label>
+                                <div className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-slate-300">{imageProviderLabel}</div>
+                            </div>
+                            <div className="flex-1 min-w-[160px]">
+                                <label className="block text-xs text-slate-400 mb-1.5">AI Model</label>
+                                <div className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-slate-300">{imageModelLabel}</div>
+                            </div>
+                            <div className="flex-1 min-w-[120px]">
+                                <label className="block text-xs text-slate-400 mb-1.5">สัดส่วนภาพ</label>
+                                <div className="w-full bg-[#111827] border border-emerald-700/40 rounded-lg px-3 py-2 text-sm text-emerald-300 font-medium">9:16 — Shorts ✓</div>
+                            </div>
+                        </div>
+
+                        <button onClick={() => handleGenAllImages(job)}
+                            disabled={job.scenes?.some(s => s.imageStatus === 'loading')}
+                            className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold flex items-center justify-center gap-2 transition-all">
+                            {job.scenes?.some(s => s.imageStatus === 'loading')
+                                ? <><Loader2 size={16} className="animate-spin" /> กำลังสร้างภาพ ({imgDone}/{triplets.length})...</>
+                                : <><ImageIcon size={16} /> สร้างภาพทั้งหมด ({triplets.length} ฉาก)</>}
+                        </button>
+
+                        {/* Scene image grid */}
+                        <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                            {triplets.map((t, idx) => {
+                                const scene = job.scenes?.[idx] ?? {};
+                                return (
+                                    <div key={idx} className="flex items-center gap-3 bg-white/3 rounded-xl px-4 py-3">
+                                        <span className="text-xs text-slate-500 font-mono shrink-0 w-6">{idx + 1}</span>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-xs text-slate-400 truncate">{t.broll}</p>
+                                            <p className="text-[10px] text-yellow-300/70 mt-0.5">{t.text}</p>
+                                        </div>
+                                        {scene.imageDataUrl && (
+                                            <img src={scene.imageDataUrl} alt="" className="h-14 w-8 object-cover rounded-lg shrink-0 border border-white/10" />
+                                        )}
+                                        <StatusDot status={scene.imageStatus} />
+                                        <div className="flex items-center gap-1 shrink-0">
+                                            <button onClick={() => navigator.clipboard.writeText(t.broll)}
+                                                className="p-1.5 text-slate-600 hover:text-slate-300 transition-colors" title="Copy BROLL prompt">
+                                                <Copy size={11} />
+                                            </button>
+                                            <button onClick={() => handleGenImage(job, idx)}
+                                                disabled={scene.imageStatus === 'loading'}
+                                                className="p-1.5 text-amber-400/60 hover:text-amber-300 disabled:opacity-30 transition-colors">
+                                                {scene.imageStatus === 'loading' ? <Loader2 size={12} className="animate-spin" /> : <ImageIcon size={12} />}
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* ── กล่อง 4: Render ── */}
+                    <div className="bg-[#0d1117] border border-slate-700/40 rounded-2xl p-6 space-y-5">
+                        <h2 className="text-base font-semibold text-white flex items-center gap-2">🚀 กล่อง 4: Pack &amp; Render (9:16)</h2>
+
+                        {/* Summary */}
+                        <div className="grid grid-cols-3 gap-3">
+                            {[['🎙️ เสียง', audioDone, triplets.length, 'violet'],
+                              ['🖼️ ภาพ', imgDone, triplets.length, 'cyan'],
+                              ['📜 Script', triplets.length, triplets.length, 'slate']
+                            ].map(([label, done, total, color]) => (
+                                <div key={String(label)} className={`bg-white/5 border border-${color}-500/20 rounded-xl p-3 text-center`}>
+                                    <p className={`text-lg font-bold text-${color}-300`}>{done}/{total}</p>
+                                    <p className="text-[10px] text-slate-400 mt-0.5">{label}</p>
+                                </div>
+                            ))}
+                        </div>
+
+                        {job.status === 'rendering' && job.renderProgress != null && (
+                            <div className="space-y-1.5">
+                                <div className="flex justify-between text-xs text-slate-400">
+                                    <span>กำลัง Render...</span>
+                                    <span>{job.renderProgress}%</span>
+                                </div>
+                                <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                                    <div className="h-full bg-blue-500 transition-all duration-500" style={{ width: `${job.renderProgress}%` }} />
+                                </div>
+                            </div>
+                        )}
+
+                        {job.status !== 'done' && (
+                            <button onClick={() => handlePackAndRender(job)}
+                                disabled={job.status === 'rendering'}
+                                className="w-full py-3 rounded-xl bg-pink-600 hover:bg-pink-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold flex items-center justify-center gap-2 transition-all">
+                                {job.status === 'rendering'
+                                    ? <><Loader2 size={16} className="animate-spin" /> กำลัง Render {job.renderProgress ?? 0}%...</>
+                                    : <><Package size={16} /> Pack &amp; Render → MP4 9:16</>}
+                            </button>
+                        )}
+
+                        {job.status === 'done' && job.renderJobId && (
+                            <button onClick={() => handleDownload(job)}
+                                className="w-full py-3 rounded-xl bg-green-600 hover:bg-green-500 text-white font-semibold flex items-center justify-center gap-2 transition-all">
+                                <Download size={16} /> ดาวน์โหลด MP4 — {job.epName}
+                            </button>
+                        )}
+
+                        {job.status === 'error' && (
+                            <button onClick={() => handlePackAndRender(job)}
+                                className="w-full py-3 rounded-xl bg-red-600/30 border border-red-500/40 hover:bg-red-600/40 text-red-300 font-semibold flex items-center justify-center gap-2 transition-all">
+                                <Play size={16} /> ลอง Render ใหม่
+                            </button>
+                        )}
+                    </div>
+
+                    {/* ── กล่อง 1: Script (อ่านเท่านั้น) ── */}
+                    <details className="group">
+                        <summary className="cursor-pointer bg-[#0d1117] border border-slate-700/40 rounded-2xl px-6 py-4 text-base font-semibold text-white list-none flex items-center justify-between">
+                            <span>📜 Script ต้นฉบับ ({triplets.length} ฉาก)</span>
+                            <span className="text-slate-500 text-xs group-open:hidden">คลิกเพื่อดู</span>
+                            <span className="text-slate-500 text-xs hidden group-open:inline">คลิกเพื่อซ่อน</span>
+                        </summary>
+                        <div className="mt-2 bg-[#0d1117] border border-slate-700/40 rounded-2xl p-6 space-y-3">
+                            {triplets.map((t, idx) => (
+                                <div key={idx} className="border-l-2 border-pink-500/30 pl-4 space-y-1">
+                                    <p className="text-sm text-white">{idx + 1}. {t.line}</p>
+                                    <p className="text-xs text-cyan-400/70"><span className="font-mono text-[10px]">BROLL</span> {t.broll}</p>
+                                    <p className="text-xs text-yellow-300/70"><span className="font-mono text-[10px]">TEXT</span> {t.text}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </details>
+
                 </div>
             )}
-
-            {/* Info */}
-            <div className="bg-pink-900/10 border border-pink-500/15 rounded-xl p-4 text-xs text-pink-300/70 space-y-1">
-                <p className="font-semibold text-pink-300">📌 Pipeline ใหม่ (Full Auto)</p>
-                <p>1. กด 🎬 Short Script ในหน้า Export → ได้ short_script.txt</p>
-                <p>2. สร้าง .zip ที่มีเฉพาะ short_script.txt → อัพโหลดที่นี่</p>
-                <p>3. ขยายงาน → Gen เสียงทั้งหมด + Gen ภาพทั้งหมด (9:16)</p>
-                <p>4. กด Pack &amp; Render → ระบบรวมไฟล์ + ส่ง Cloud → ดาวน์โหลด MP4</p>
-            </div>
         </div>
     );
 }
