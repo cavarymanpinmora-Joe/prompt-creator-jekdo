@@ -364,7 +364,16 @@ export default function ExportPage() {
 
             // Restore text files
             const scriptTxtFile = zip.file("script.txt");
-            if (scriptTxtFile) setScriptText(await scriptTxtFile.async("string"));
+            if (scriptTxtFile) {
+                setScriptText(await scriptTxtFile.async("string"));
+            } else if (scriptData.scenes?.length > 0) {
+                // Fallback: reconstruct scriptText from scene texts (for old ZIPs without script.txt)
+                const reconstructed = scriptData.scenes
+                    .map((s: { text?: string }) => s.text || "")
+                    .filter(Boolean)
+                    .join("\n\n");
+                if (reconstructed) setScriptText(reconstructed);
+            }
             const pkgFile = zip.file("packaging.txt");
             if (pkgFile) setPackagingText(await pkgFile.async("string"));
 
