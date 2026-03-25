@@ -802,6 +802,19 @@ interface RenderQueueState {
 
 // ── Short Queue Store (Persisted) ────────────────────────────────────────────
 
+export interface ShortTriplet {
+    line: string;
+    broll: string;
+    text: string;
+}
+
+export interface ShortScene {
+    audioDataUrl?: string;
+    imageDataUrl?: string;
+    audioStatus?: 'idle' | 'loading' | 'done' | 'error';
+    imageStatus?: 'idle' | 'loading' | 'done' | 'error';
+}
+
 export interface ShortJob {
     id: string;
     epName: string;
@@ -811,6 +824,9 @@ export interface ShortJob {
     error?: string;
     renderJobId?: string;
     renderProgress?: number;
+    ttsVoice?: string;
+    triplets?: ShortTriplet[];
+    scenes?: ShortScene[];
 }
 
 interface ShortQueueState {
