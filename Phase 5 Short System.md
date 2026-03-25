@@ -26,7 +26,7 @@
 - [x] **Step 1:** แก้ Packaging — ตัด [1-Minute Short Script] ออก
 - [x] **Step 2:** เพิ่มปุ่ม "🎬 สร้าง Short Script" แยก
 - [ ] **Step 3:** แก้ Prompt กล่อง 3 → output `[LINE]` / `[BROLL]` / `[TEXT]`
-- [ ] **Step 4:** สร้าง Shorts Queue UI (รับ .zip → parse → แสดงรายการ)
+- [x] **Step 4:** สร้าง Shorts Queue UI (รับ .zip → parse → แสดงรายการ)
 - [ ] **Step 5:** เพิ่ม Shorts Render Profile (1080×1920 vertical)
 - [ ] **Step 6:** ทดสอบ End-to-End
 
@@ -86,22 +86,11 @@
 
 > 💡 ดึง .zip จาก GDrive → อัพเข้า Queue → กด Render
 
-- [ ] สร้างหน้า Shorts Queue (tab ใหม่หรือ section ใหม่ใน Studio)
-- [ ] UI รับ .zip upload:
-  ```
-  ┌───────────────────────────────────────────┐
-  │  🎬 Shorts Queue                          │
-  │───────────────────────────────────────────│
-  │  [ + อัพโหลด .zip จาก GDrive ]           │
-  │───────────────────────────────────────────│
-  │  ✅ EP.45 กับดักจิตวิทยา    [Rendered]   │
-  │  ⏳ EP.46 คนชั้นกลาง        [▶ Render]   │
-  │  ⏳ EP.47 ความสัมพันธ์      [▶ Render]   │
-  └───────────────────────────────────────────┘
-  ```
-- [ ] Parse `short_script.txt` จาก .zip → แสดง preview lines
-- [ ] ปุ่ม `▶ Render` ต่อ EP → ส่งต่อ render pipeline
-- [ ] แสดงสถานะ: pending / rendering / done
+- [x] สร้างหน้า `/studio/shorts-queue/page.tsx` + เพิ่มใน Sidebar (ไอคอน 📱)
+- [x] UI รับ .zip upload (drag-drop หรือ click) รองรับหลายไฟล์พร้อมกัน
+- [x] Parse `short_script.txt` จาก .zip → เพิ่มใน Queue + preview [LINE] lines
+- [x] ปุ่ม Render / ลบ / ขยาย Script + stats counter
+- [x] Status badge: pending / rendering / done / error + persist ใน localStorage
 
 > ✅ ผลลัพธ์: สามารถ batch render Short หลาย EP ได้จากหน้าเดียว
 

@@ -800,6 +800,47 @@ interface RenderQueueState {
     clearCompleted: () => void;
 }
 
+// ── Short Queue Store (Persisted) ────────────────────────────────────────────
+
+export interface ShortJob {
+    id: string;
+    epName: string;
+    shortScript: string;
+    status: 'pending' | 'rendering' | 'done' | 'error';
+    createdAt: number;
+    error?: string;
+}
+
+interface ShortQueueState {
+    jobs: ShortJob[];
+    addJob: (job: ShortJob) => void;
+    updateJob: (id: string, data: Partial<ShortJob>) => void;
+    removeJob: (id: string) => void;
+    clearCompleted: () => void;
+}
+
+export const useShortQueueStore = create<ShortQueueState>()(
+    persist(
+        (set) => ({
+            jobs: [],
+            addJob: (job) => set((s) => ({ jobs: [job, ...s.jobs] })),
+            updateJob: (id, data) =>
+                set((s) => ({
+                    jobs: s.jobs.map((j) => (j.id === id ? { ...j, ...data } : j)),
+                })),
+            removeJob: (id) =>
+                set((s) => ({
+                    jobs: s.jobs.filter((j) => j.id !== id),
+                })),
+            clearCompleted: () =>
+                set((s) => ({
+                    jobs: s.jobs.filter((j) => j.status !== 'done'),
+                })),
+        }),
+        { name: 'studio-short-queue' }
+    )
+);
+
 export const useRenderQueueStore = create<RenderQueueState>()(
     persist(
         (set) => ({
