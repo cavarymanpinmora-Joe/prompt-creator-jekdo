@@ -11,11 +11,17 @@ export default function VisualsPage() {
     const router = useRouter();
     const {
         parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue,
-        updateChunk, setStep, activeChunks, setActiveChunks, activeCues, setActiveCues
+        updateChunk, setStep, activeChunks, setActiveChunks, activeCues, setActiveCues,
+        shortMode
     } = useStudioStore();
     const { imageProvider, fluxModel, fluxBaseUrl, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const [aspect, setAspect] = useState("16:9");
+
+    // Auto-lock 9:16 when Short Mode is on
+    useEffect(() => {
+        if (shortMode) setAspect("9:16");
+    }, [shortMode]);
     const [generatingIdx, setGeneratingIdx] = useState<string | null>(null);
     const [error, setError] = useState("");
     const [generatingAll, setGeneratingAll] = useState(false);
@@ -184,8 +190,8 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
             {/* Settings bar */}
             <div className="glass-card p-4 flex gap-4 flex-wrap">
                 <div className="flex-1 min-w-[180px]">
-                    <label className="block text-xs text-slate-400 mb-1">สัดส่วนภาพ (Aspect Ratio)</label>
-                    <select value={aspect} onChange={(e) => setAspect(e.target.value)}>
+                    <label className="block text-xs text-slate-400 mb-1">สัดส่วนภาพ (Aspect Ratio) {shortMode && <span className="text-pink-400 font-medium">🎬 Short Mode</span>}</label>
+                    <select value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={shortMode}>
                         <option value="1:1">Square (1:1)</option>
                         <option value="9:16">Vertical (9:16) - Shorts</option>
                         <option value="16:9">Horizontal (16:9) - YouTube (Flux/Kie)</option>

@@ -23,7 +23,8 @@ export default function VoicePage() {
         voiceTone, setVoiceTone, scriptText,
         tonePreset, setTonePreset,
         selectedVoice, setSelectedVoice,
-        recommendedVoiceLabel, setRecommendedVoiceLabel
+        recommendedVoiceLabel, setRecommendedVoiceLabel,
+        shortMode, setShortMode
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const { ttsProvider, elevenLabsApiKey, kieApiKey, geminiApiKey, setSettings } = useSettingsStore();
@@ -150,12 +151,29 @@ export default function VoicePage() {
     return (
         <div className="step-panel space-y-6 pt-4">
 
+            {/* Short Mode Banner */}
+            {shortMode && (
+                <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-pink-600/20 to-violet-600/20 border border-pink-500/30">
+                    <div className="flex items-center gap-2 text-sm text-pink-200 font-medium">
+                        🎬 <span>Short Mode เปิดอยู่</span>
+                        <span className="text-[10px] text-pink-400/70">(Script จาก [LINE] / ภาพ 9:16 / Render ผ่าน /render-shorts)</span>
+                    </div>
+                    <button onClick={() => setShortMode(false)}
+                        className="px-3 py-1 rounded-lg text-xs font-medium bg-white/10 border border-white/20 text-slate-300 hover:bg-white/20 transition-all">
+                        ปิด Short Mode
+                    </button>
+                </div>
+            )}
+
             {/* TTS Generation Box (Moved to top) */}
             <div className="glass-card p-6">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
                     <h2 className="text-lg font-semibold flex items-center gap-2">
                         <Mic className="text-purple-400" size={20} />
                         กล่อง 3: AI สร้างเสียง (TTS)
+                        {shortMode && (
+                            <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-600/30 border border-pink-500/40 text-pink-300">🎬 Short Mode (9:16)</span>
+                        )}
                     </h2>
                     {parsedChunks.length > 0 && (
                         <div className="text-sm px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-slate-300 flex items-center gap-2 shadow-inner">

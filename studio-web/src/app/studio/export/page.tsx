@@ -157,6 +157,7 @@ export default function ExportPage() {
         voiceSpeed, setVoiceSpeed,
         resolutionHeight, setResolutionHeight,
         orientation, setOrientation,
+        shortMode, setShortMode, setShortScript,
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const { geminiApiKey, openaiApiKey, aiProvider, groqApiKey, cloudRenderApi, setSettings } = useSettingsStore();
@@ -557,6 +558,40 @@ export default function ExportPage() {
         URL.revokeObjectURL(url);
     }
 
+    function handleStartShortMode() {
+        if (!shortScriptText) return;
+        const lines = shortScriptText.split("\n");
+        type Triplet = { line: string; broll: string; text: string };
+        const triplets: Triplet[] = [];
+        let cur: Partial<Triplet> | null = null;
+        for (const raw of lines) {
+            const l = raw.trim();
+            if (l.startsWith("[LINE]")) {
+                if (cur?.line) triplets.push(cur as Triplet);
+                cur = { line: l.replace(/^\[LINE\]\s*/, ""), broll: "", text: "" };
+            } else if (l.startsWith("[BROLL]") && cur) {
+                cur.broll = l.replace(/^\[BROLL\]\s*/, "");
+            } else if (l.startsWith("[TEXT]") && cur) {
+                cur.text = l.replace(/^\[TEXT\]\s*/, "");
+            }
+        }
+        if (cur?.line) triplets.push(cur as Triplet);
+        if (triplets.length === 0) { setError("ไม่พบ [LINE]/[BROLL]/[TEXT] ใน Short Script"); return; }
+
+        const chunks = triplets.map((t, i) => ({
+            cue: t.text || `ฉาก ${i + 1}`,
+            text: t.line,
+            imagePrompt: t.broll,
+            visualCues: t.broll ? [{ prompt: t.broll }] : [],
+        }));
+
+        setShortMode(true);
+        setShortScript(shortScriptText);
+        setParsedChunks(chunks);
+        setStep(3);
+        router.push("/studio/voice");
+    }
+
     // ── Download ZIP ─────────────────────────────────────────────────────────
 
     async function handleDownload() {
@@ -764,7 +799,8 @@ export default function ExportPage() {
                 bgmOutroDelay: outroDuration || 0,                                  // [Bug #5]
                 overlayOpacity: overlayEnabled ? (overlayOpacity / 100 || 0.5) : 0, // [Bug #5] UI uses 0-100%, engine uses 0-1
             }));
-            const uploadRes = await fetch(`${CLOUD_RENDER_API}/render`, { method: 'POST', body: formData });
+            const renderEndpoint = shortMode ? '/render-shorts' : '/render';
+            const uploadRes = await fetch(`${CLOUD_RENDER_API}${renderEndpoint}`, { method: 'POST', body: formData });
             if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);
             const { jobId } = await uploadRes.json();
 
@@ -798,12 +834,28 @@ export default function ExportPage() {
 
     return (
         <div className="step-panel pt-2 pb-6">
+
+            {/* Short Mode Banner */}
+            {shortMode && (
+                <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-pink-600/20 to-violet-600/20 border border-pink-500/30 mb-4">
+                    <div className="flex items-center gap-2 text-sm text-pink-200 font-medium">
+                        🎬 <span>Short Mode เปิดอยู่</span>
+                        <span className="text-[10px] text-pink-400/70">Render จะส่งไป /render-shorts (9:16 แนวตั้ง)</span>
+                    </div>
+                    <button onClick={() => setShortMode(false)}
+                        className="px-3 py-1 rounded-lg text-xs font-medium bg-white/10 border border-white/20 text-slate-300 hover:bg-white/20 transition-all">
+                        ปิด Short Mode
+                    </button>
+                </div>
+            )}
+
             {/* ── Global Header ─────────────────────────────────────── */}
             <div className="flex items-center justify-between mb-4">
                 <div>
                     <h2 className="text-xl font-bold text-white flex items-center gap-2">
                         <Clapperboard className="text-violet-400" size={22} />
                         Director Mode
+                        {shortMode && <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-600/30 border border-pink-500/40 text-pink-300">🎬 Short</span>}
                     </h2>
                     <p className="text-[11px] text-white/40 mt-0.5">ออกแบบตำแหน่ง On-Screen Text แล้ว Export DNA</p>
                 </div>
@@ -1492,10 +1544,16 @@ export default function ExportPage() {
                                     🎬 Short Script
                                     <span className="text-[9px] text-pink-400/60">[LINE] / [BROLL] / [TEXT]</span>
                                 </h3>
-                                <button onClick={handleDownloadShortScript}
-                                    className="px-3 py-1 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-xs font-medium flex items-center gap-1.5">
-                                    <Download size={11} /> ดาวน์โหลด short_script.txt
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    <button onClick={handleDownloadShortScript}
+                                        className="px-3 py-1 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-xs font-medium flex items-center gap-1.5">
+                                        <Download size={11} /> ดาวน์โหลด
+                                    </button>
+                                    <button onClick={handleStartShortMode}
+                                        className="px-3 py-1.5 bg-gradient-to-r from-pink-600 to-violet-600 hover:from-pink-500 hover:to-violet-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(236,72,153,0.3)] transition-all">
+                                        🎬 เริ่ม Short Mode → ไป Step 3
+                                    </button>
+                                </div>
                             </div>
                             <div className="mt-3 pt-3 border-t border-pink-500/10 flex flex-col flex-1 min-h-0">
                                 <div className="flex-1 bg-black/30 rounded-lg p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-pink-500/30 min-h-0">

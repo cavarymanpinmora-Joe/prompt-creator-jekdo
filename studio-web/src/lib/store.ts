@@ -521,6 +521,12 @@ interface StudioState {
     setTopicInput: (v: string) => void;
     setScriptText: (v: string) => void;
 
+    // Short Mode
+    shortMode: boolean;
+    setShortMode: (v: boolean) => void;
+    shortScript: string;
+    setShortScript: (v: string) => void;
+
     // Step 3 — Voice / TTS
     voiceTone: string;
     setVoiceTone: (v: string) => void;
@@ -617,6 +623,11 @@ export const useStudioStore = create<StudioState>((set) => ({
     scriptText: '',
     setTopicInput: (v) => set({ topicInput: v }),
     setScriptText: (v) => set({ scriptText: v }),
+
+    shortMode: false,
+    setShortMode: (v) => set({ shortMode: v }),
+    shortScript: '',
+    setShortScript: (v) => set({ shortScript: v }),
 
     voiceTone: '',
     setVoiceTone: (v) => set({ voiceTone: v }),
