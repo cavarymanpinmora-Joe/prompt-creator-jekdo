@@ -608,7 +608,7 @@ export default function ExportPage() {
             const scriptJson: Record<string, unknown> = {
                 projectInfo: {
                     title: topicInput || scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
-                    subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
+                    subtitleFont, subtitleFontSize, coverDuration, bRollDuration: brollDuration, introDuration, outroDuration, bgmVolume,
                     overlayEnabled, overlayOpacity,
                     bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file
                     canvasWidth, canvasHeight,  // [Bug #3] for font size scaling in engine
@@ -714,7 +714,7 @@ export default function ExportPage() {
             const scriptJson: Record<string, unknown> = {
                 projectInfo: {
                     title: topicInput || scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
-                    subtitleFont, subtitleFontSize, coverDuration, brollDuration, introDuration, outroDuration, bgmVolume,
+                    subtitleFont, subtitleFontSize, coverDuration, bRollDuration: brollDuration, introDuration, outroDuration, bgmVolume,
                     overlayEnabled, overlayOpacity,
                     bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file
                     canvasWidth, canvasHeight,  // [Bug #3] for font size scaling in engine
