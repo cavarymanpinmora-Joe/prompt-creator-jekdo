@@ -779,15 +779,21 @@ export default function ExportPage() {
             if (scriptText) zip.file("script.txt", scriptText);
             if (packagingText) zip.file("packaging.txt", packagingText);
             if (bgmFile && bgmExt) zip.file(`bgm.${bgmExt}`, bgmFile);
+            if (shortMode) {
+                const { shortScript: sScript } = useStudioStore.getState();
+                if (sScript) zip.file("short_script.txt", sScript);
+                const allSubs = parsedChunks.map(c => c.subtitles || []);
+                zip.file("subtitles.json", JSON.stringify(allSubs));
+            }
             setCloudStatus(prev => ({ ...prev, state: "กำลังส่งเข้า Cloud ☁️..." }));
             const formData = new FormData();
             formData.append('zipFile', await zip.generateAsync({ type: "blob" }), `project_${Date.now()}.zip`);
             formData.append('renderConfig', JSON.stringify({
                 enableFade: fadeEnabled,
                 fadeDuration: fadeDuration,
-                resolutionHeight: resolutionHeight,
+                resolutionHeight: shortMode ? 1920 : resolutionHeight,
                 enableZoom: false,
-                orientation: orientation,
+                orientation: shortMode ? 'vertical' : orientation,
                 enableSubs: true,
                 subtitleFontFamily: subtitleFont || 'Kanit',
                 subtitleFontSize: subtitleFontSize || 36,

@@ -127,11 +127,10 @@ app.post('/render-shorts', upload.single('zipFile'), async (req, res) => {
                 zipPath,
                 renderConfig: {
                     ...extraConfig,
-                    profile: 'shorts',
                     resolutionHeight: 1920,
                     orientation: 'vertical',
-                    enableSubs: false,
-                    enableBgm: false,
+                    enableSubs: extraConfig.enableSubs !== undefined ? extraConfig.enableSubs : true,
+                    enableBgm: extraConfig.enableBgm !== undefined ? extraConfig.enableBgm : false,
                 },
             },
             { jobId, attempts: 1, removeOnComplete: false, removeOnFail: false }

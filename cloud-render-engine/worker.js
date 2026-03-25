@@ -13,6 +13,20 @@ const VideoEngine = require('./engine');
 // Helper: Parse short_script.txt → build script.json format for VideoEngine
 // Expected assets: line_001.mp3 / line_001.wav and broll_001.jpg / broll_001.png
 // ─────────────────────────────────────────────────────────────────────────────
+function getAudioDuration(filePath) {
+    try {
+        const { execSync } = require('child_process');
+        const out = execSync(
+            `ffprobe -i "${filePath}" -show_entries format=duration -v quiet -of csv=p=0`,
+            { timeout: 10000 }
+        ).toString().trim();
+        const dur = parseFloat(out);
+        return isNaN(dur) ? 5 : dur;
+    } catch (_) {
+        return 5;
+    }
+}
+
 function buildShortsScriptJson(workDir) {
     const scriptPath = path.join(workDir, 'short_script.txt');
     if (!fs.existsSync(scriptPath)) return null;
@@ -35,15 +49,30 @@ function buildShortsScriptJson(workDir) {
     if (current && current.line) triplets.push(current);
     if (triplets.length === 0) return null;
 
+    // Read subtitles.json if present (from Main Studio Short Mode Whisper generation)
+    let subtitlesMap = [];
+    const subsPath = path.join(workDir, 'subtitles.json');
+    if (fs.existsSync(subsPath)) {
+        try {
+            subtitlesMap = JSON.parse(fs.readFileSync(subsPath, 'utf8'));
+            console.log(`[buildShortsScriptJson] Loaded subtitles for ${subtitlesMap.length} scenes`);
+        } catch (_) {}
+    }
+
     const scenes = triplets.map((t, idx) => {
         const num = String(idx + 1).padStart(3, '0');
         const tryFiles = (base, exts) => exts.map(e => `${base}.${e}`).find(f => fs.existsSync(path.join(workDir, f))) || null;
+
+        const audioFile = tryFiles(`line_${num}`, ['mp3', 'wav']);
+        const duration = audioFile ? getAudioDuration(path.join(workDir, audioFile)) : 5;
+
         return {
             id: idx + 1,
             text: t.line,
-            duration: 5,
-            audioFile: tryFiles(`line_${num}`, ['mp3', 'wav']),
+            duration,
+            audioFile,
             imageFile: tryFiles(`broll_${num}`, ['jpg', 'jpeg', 'png']),
+            subtitles: subtitlesMap[idx] || [],
             onScreenText: {
                 text: t.text || '',
                 x: 50,
@@ -91,16 +120,20 @@ const worker = new Worker(
             console.log(`[Worker] Extracted to: ${workDir}`);
 
             // --- Step 2: Read script data ---
+            // Auto-detect: if short_script.txt exists and script.json does NOT → Shorts Queue format
+            // Otherwise → Main Studio format (script.json)
             let scriptData;
-            if (renderConfig.profile === 'shorts') {
-                console.log(`[Worker] Shorts profile detected — building script from short_script.txt`);
+            const shortScriptPath = path.join(workDir, 'short_script.txt');
+            const scriptJsonPath = path.join(workDir, 'script.json');
+            if (fs.existsSync(shortScriptPath) && !fs.existsSync(scriptJsonPath)) {
+                console.log(`[Worker] Shorts Queue format detected — building script from short_script.txt`);
                 scriptData = buildShortsScriptJson(workDir);
                 if (!scriptData) throw new Error('short_script.txt not found or has no valid [LINE] entries');
                 console.log(`[Worker] Built ${scriptData.scenes.length} scenes from short_script.txt`);
             } else {
-                const scriptPath = path.join(workDir, 'script.json');
-                if (!fs.existsSync(scriptPath)) throw new Error('script.json not found in ZIP');
-                scriptData = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
+                if (!fs.existsSync(scriptJsonPath)) throw new Error('script.json not found in ZIP');
+                console.log(`[Worker] Main Studio format detected — reading script.json`);
+                scriptData = JSON.parse(fs.readFileSync(scriptJsonPath, 'utf8'));
             }
 
             // --- Step 3: Merge render config (job data takes priority, render_config.json as fallback) ---
