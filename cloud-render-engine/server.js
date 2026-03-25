@@ -103,6 +103,54 @@ app.post('/render', upload.single('zipFile'), async (req, res) => {
 
 
 // ──────────────────────────────────────────────
+// POST /render-shorts — Upload Shorts ZIP (short_script.txt + assets)
+// Renders at 1080×1920 vertical with [TEXT] as on-screen trigger text
+// ──────────────────────────────────────────────
+app.post('/render-shorts', upload.single('zipFile'), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ error: 'No ZIP file uploaded' });
+        }
+
+        const jobId = req.jobId || path.parse(req.file.filename).name;
+        const zipPath = req.file.path;
+
+        let extraConfig = {};
+        if (req.body && req.body.renderConfig) {
+            try { extraConfig = JSON.parse(req.body.renderConfig); } catch (_) {}
+        }
+
+        const job = await renderQueue.add(
+            'render',
+            {
+                jobId,
+                zipPath,
+                renderConfig: {
+                    ...extraConfig,
+                    profile: 'shorts',
+                    resolutionHeight: 1920,
+                    orientation: 'vertical',
+                    enableSubs: false,
+                    enableBgm: false,
+                },
+            },
+            { jobId, attempts: 1, removeOnComplete: false, removeOnFail: false }
+        );
+
+        console.log(`[Server] Enqueued Shorts job: ${jobId}`);
+        res.json({
+            success: true,
+            jobId,
+            statusUrl: `/status/${jobId}`,
+            downloadUrl: `/download/${jobId}`,
+        });
+    } catch (err) {
+        console.error('[Server] Error enqueueing shorts job:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ──────────────────────────────────────────────
 // GET /status/:jobId — Check render progress
 // ──────────────────────────────────────────────
 app.get('/status/:jobId', async (req, res) => {

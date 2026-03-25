@@ -27,7 +27,7 @@
 - [x] **Step 2:** เพิ่มปุ่ม "🎬 สร้าง Short Script" แยก
 - [ ] **Step 3:** แก้ Prompt กล่อง 3 → output `[LINE]` / `[BROLL]` / `[TEXT]`
 - [x] **Step 4:** สร้าง Shorts Queue UI (รับ .zip → parse → แสดงรายการ)
-- [ ] **Step 5:** เพิ่ม Shorts Render Profile (1080×1920 vertical)
+- [x] **Step 5:** เพิ่ม Shorts Render Profile (1080×1920 vertical)
 - [ ] **Step 6:** ทดสอบ End-to-End
 
 ---
@@ -61,21 +61,10 @@
 
 > 💡 **นี่คือหัวใจหลัก** — prompt ต้องสร้าง structured output ที่ render engine อ่านได้
 
-- [ ] ออกแบบ prompt ให้ output format นี้ต่อทุกบรรทัด:
-  ```
-  [LINE] คุณกำลังทำตัวเป็นคนดีหรือแค่เป็นคนขี้ขลาดกันแน่...
-  [BROLL] person standing at crossroads, dramatic cinematic lighting, dark tone
-  [TEXT] คนดี vs ขี้ขลาด?
-
-  [LINE] คุณยอมให้ญาติพี่น้องยืมเงินทั้งที่รู้ว่าจะไม่ได้คืน...
-  [BROLL] money exchanging hands reluctantly, sad expression, dark moody
-  [TEXT] ยืมแล้วไม่คืน
-  ```
-- [ ] กำหนด rules ใน prompt:
-  - `[BROLL]`: ภาษาอังกฤษ, สำหรับ image generation, ≤15 คำ
-  - `[TEXT]`: ภาษาไทย, trigger text overlay, ≤5 คำ, กระชับ punchy
-- [ ] ทดสอบ quality ของ broll prompts กับ image gen จริง
-- [ ] ทดสอบว่า trigger text สื่อความหมายได้ดี
+- [x] ออกแบบ prompt ให้ output format `[LINE]` / `[BROLL]` / `[TEXT]` (ทำควบคูใน Step 2)
+- [x] กำหนด rules ใน prompt: `[BROLL]` ภาษาอังกฤษ ≤15 คำ, `[TEXT]` ภาษาไทย ≤5 คำ punchy
+- [ ] ทดสอบ quality ของ broll prompts กับ image gen จริง (ทดสอบ manual)
+- [ ] ทดสอบว่า trigger text สื่อความหมายได้ดี (ทดสอบ manual)
 
 > ✅ ผลลัพธ์: `short_script.txt` พร้อม structured data ครบทุกบรรทัด
 
@@ -101,18 +90,11 @@
 
 > 💡 ส่วนนี้ยากที่สุด — ต้องแก้ render engine ให้รู้จัก Shorts format
 
-- [ ] เพิ่ม render profile `shorts` ใน engine:
-  ```
-  resolution: 1080 × 1920 (vertical)
-  max_duration: 60 วินาที
-  fps: 30
-  ```
-- [ ] Trigger text style สำหรับ Shorts (ต่างจาก Main Video):
-  - ตำแหน่ง: กลางจอ หรือ upper-center
-  - ขนาด: ใหญ่กว่า Main (เต็มจอ readable)
-  - สไตล์: bold, contrasting color
-- [ ] Map Whisper timestamps → b-roll image timing:
-  - แต่ละ `[LINE]` = 1 ภาพ, duration = ความยาวเสียงของบรรทัดนั้น
+- [x] เพิ่ม `POST /render-shorts` endpoint ใน `server.js` (1080×1920, vertical, enableSubs: false)
+- [x] `buildShortsScriptJson()` ใน `worker.js` — parse `short_script.txt` → scenes array อัตโนมัติ
+- [x] Trigger text ([TEXT]) → `onScreenText` เพิ่มใน scene: upper-center, fontSize 48, color #ffcc00
+- [x] `engine.js` Shorts profile: SCENE_GAP=0, FADE=0.4s ตัดทอน seamless
+- [x] Shorts Queue UI เชื่อม API จริง + poll `/status/:jobId` ทุก 4s + ปุ่ม download MP4
 - [ ] ทดสอบ render ≤60 วิ (YouTube Shorts limit)
 - [ ] ทดสอบ crop/fit ภาพ horizontal → vertical ไม่ให้ตัดส่วนสำคัญ
 

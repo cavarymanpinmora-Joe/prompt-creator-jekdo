@@ -315,8 +315,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 return reject(new Error('No script data loaded'));
             }
 
-            const SCENE_GAP_SECONDS = 1.5;
-            const FADE_DURATION_SEC = config.fadeDuration !== undefined ? parseFloat(config.fadeDuration) : 0.8;
+            const SCENE_GAP_SECONDS = config.profile === 'shorts' ? 0 : 1.5;
+            const FADE_DURATION_SEC = config.fadeDuration !== undefined ? parseFloat(config.fadeDuration) : (config.profile === 'shorts' ? 0.4 : 0.8);
 
             const renderConfig = {
                 resolutionHeight: config.resolutionHeight ? parseInt(config.resolutionHeight) : 1080,

@@ -809,6 +809,8 @@ export interface ShortJob {
     status: 'pending' | 'rendering' | 'done' | 'error';
     createdAt: number;
     error?: string;
+    renderJobId?: string;
+    renderProgress?: number;
 }
 
 interface ShortQueueState {

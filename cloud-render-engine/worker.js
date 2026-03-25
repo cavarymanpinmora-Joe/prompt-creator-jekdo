@@ -9,6 +9,60 @@ const AdmZip = require('adm-zip');
 const fse = require('fs-extra');
 const VideoEngine = require('./engine');
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Helper: Parse short_script.txt → build script.json format for VideoEngine
+// Expected assets: line_001.mp3 / line_001.wav and broll_001.jpg / broll_001.png
+// ─────────────────────────────────────────────────────────────────────────────
+function buildShortsScriptJson(workDir) {
+    const scriptPath = path.join(workDir, 'short_script.txt');
+    if (!fs.existsSync(scriptPath)) return null;
+
+    const lines = fs.readFileSync(scriptPath, 'utf8').split('\n');
+    const triplets = [];
+    let current = null;
+
+    for (const raw of lines) {
+        const line = raw.trim();
+        if (line.startsWith('[LINE]')) {
+            if (current && current.line) triplets.push(current);
+            current = { line: line.replace(/^\[LINE\]\s*/, ''), broll: '', text: '' };
+        } else if (line.startsWith('[BROLL]') && current) {
+            current.broll = line.replace(/^\[BROLL\]\s*/, '');
+        } else if (line.startsWith('[TEXT]') && current) {
+            current.text = line.replace(/^\[TEXT\]\s*/, '');
+        }
+    }
+    if (current && current.line) triplets.push(current);
+    if (triplets.length === 0) return null;
+
+    const scenes = triplets.map((t, idx) => {
+        const num = String(idx + 1).padStart(3, '0');
+        const tryFiles = (base, exts) => exts.map(e => `${base}.${e}`).find(f => fs.existsSync(path.join(workDir, f))) || null;
+        return {
+            id: idx + 1,
+            text: t.line,
+            duration: 5,
+            audioFile: tryFiles(`line_${num}`, ['mp3', 'wav']),
+            imageFile: tryFiles(`broll_${num}`, ['jpg', 'jpeg', 'png']),
+            onScreenText: {
+                text: t.text || '',
+                x: 50,
+                y: 30,
+                fontSize: 48,
+                font: 'Kanit',
+                glowEffect: false,
+                color: '#ffcc00'
+            }
+        };
+    });
+
+    console.log(`[buildShortsScriptJson] Parsed ${triplets.length} triplets → ${scenes.length} scenes`);
+    return {
+        projectInfo: { title: 'Short', canvasWidth: 360, canvasHeight: 640 },
+        scenes
+    };
+}
+
 const REDIS_HOST = process.env.REDIS_HOST || '127.0.0.1';
 const REDIS_PORT = parseInt(process.env.REDIS_PORT || '6379');
 const OUTPUT_DIR = process.env.OUTPUT_DIR || path.join(__dirname, 'outputs');
@@ -36,12 +90,18 @@ const worker = new Worker(
             zip.extractAllTo(workDir, true);
             console.log(`[Worker] Extracted to: ${workDir}`);
 
-            // --- Step 2: Read script.json ---
-            const scriptPath = path.join(workDir, 'script.json');
-            if (!fs.existsSync(scriptPath)) {
-                throw new Error('script.json not found in ZIP');
+            // --- Step 2: Read script data ---
+            let scriptData;
+            if (renderConfig.profile === 'shorts') {
+                console.log(`[Worker] Shorts profile detected — building script from short_script.txt`);
+                scriptData = buildShortsScriptJson(workDir);
+                if (!scriptData) throw new Error('short_script.txt not found or has no valid [LINE] entries');
+                console.log(`[Worker] Built ${scriptData.scenes.length} scenes from short_script.txt`);
+            } else {
+                const scriptPath = path.join(workDir, 'script.json');
+                if (!fs.existsSync(scriptPath)) throw new Error('script.json not found in ZIP');
+                scriptData = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
             }
-            const scriptData = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
 
             // --- Step 3: Merge render config (job data takes priority, render_config.json as fallback) ---
             let fileRenderConfig = {};
@@ -58,8 +118,7 @@ const worker = new Worker(
             const engine = new VideoEngine(workDir);
             engine.loadScript(scriptData);
 
-            // [Bug #1 Debug] Log Scene 1 data to diagnose the missing Hook scene
-            console.log('[Debug] Scene 1 data:', JSON.stringify(scriptData.scenes[0], null, 2));
+            console.log('[Worker] Scene 1 data:', JSON.stringify(scriptData.scenes[0], null, 2));
 
             // [Bug #5] Detect overlay.mp4 and bgm file from extracted ZIP and set paths in renderConfig
             const overlayPath = path.join(workDir, 'overlay.mp4');

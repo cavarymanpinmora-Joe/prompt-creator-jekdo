@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Upload, Trash2, Play, CheckCircle, Loader2, AlertCircle, Clock, X } from "lucide-react";
+import { useRef, useState, useEffect } from "react";
+import { Upload, Trash2, Play, CheckCircle, Loader2, AlertCircle, Clock, X, Download } from "lucide-react";
 import JSZip from "jszip";
-import { useShortQueueStore, ShortJob } from "@/lib/store";
+import { useShortQueueStore, ShortJob, useSettingsStore } from "@/lib/store";
 
 function StatusBadge({ status }: { status: ShortJob["status"] }) {
     if (status === "done")
@@ -25,10 +25,37 @@ function parsePreviewLines(script: string, count = 4): string[] {
 
 export default function ShortsQueuePage() {
     const { jobs, addJob, updateJob, removeJob, clearCompleted } = useShortQueueStore();
+    const { cloudRenderApi } = useSettingsStore();
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const zipFileMapRef = useRef<Map<string, File>>(new Map());
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState("");
     const [expandedId, setExpandedId] = useState<string | null>(null);
+
+    // Poll status for rendering jobs
+    useEffect(() => {
+        const renderingJobs = jobs.filter((j) => j.status === "rendering" && j.renderJobId);
+        if (renderingJobs.length === 0 || !cloudRenderApi) return;
+
+        const interval = setInterval(async () => {
+            for (const job of renderingJobs) {
+                try {
+                    const res = await fetch(`${cloudRenderApi}/status/${job.renderJobId}`);
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    if (data.state === "completed" || data.isReady) {
+                        updateJob(job.id, { status: "done", renderProgress: 100 });
+                    } else if (data.state === "failed") {
+                        updateJob(job.id, { status: "error", error: data.error || "Render failed" });
+                    } else if (data.progress != null) {
+                        updateJob(job.id, { renderProgress: data.progress });
+                    }
+                } catch { /* network error, skip */ }
+            }
+        }, 4000);
+
+        return () => clearInterval(interval);
+    }, [jobs, cloudRenderApi, updateJob]);
 
     async function handleZipUpload(files: FileList | null) {
         if (!files || files.length === 0) return;
@@ -52,8 +79,10 @@ export default function ShortsQueuePage() {
                     continue;
                 }
                 const epName = file.name.replace(/\.zip$/i, "");
+                const jobId = `short_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+                zipFileMapRef.current.set(jobId, file);
                 const job: ShortJob = {
-                    id: `short_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    id: jobId,
                     epName,
                     shortScript: scriptContent,
                     status: "pending",
@@ -69,12 +98,38 @@ export default function ShortsQueuePage() {
         }
     }
 
-    function handleRender(id: string) {
-        updateJob(id, { status: "rendering" });
-        // TODO Step 5: เชื่อม render pipeline สำหรับ Shorts 9:16
-        setTimeout(() => {
-            updateJob(id, { status: "error", error: "Shorts Render Profile ยังไม่ได้ implement (Step 5)" });
-        }, 1500);
+    async function handleRender(id: string) {
+        if (!cloudRenderApi) {
+            setError("กรุณาตั้งค่า Cloud Render API URL ใน Settings ก่อน");
+            return;
+        }
+        const zipFile = zipFileMapRef.current.get(id);
+        if (!zipFile) {
+            setError("ไม่พบไฟล์ .zip (หน้าถูก refresh ไปแล้ว — กรุณาอัพโหลดไฟล์ใหม่)");
+            return;
+        }
+        updateJob(id, { status: "rendering", renderProgress: 0, error: undefined });
+        try {
+            const formData = new FormData();
+            formData.append("zipFile", zipFile);
+            const res = await fetch(`${cloudRenderApi}/render-shorts`, {
+                method: "POST",
+                body: formData,
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || `Server error ${res.status}`);
+            }
+            updateJob(id, { renderJobId: data.jobId });
+        } catch (e: unknown) {
+            updateJob(id, { status: "error", error: e instanceof Error ? e.message : String(e) });
+        }
+    }
+
+    function handleDownload(job: ShortJob) {
+        if (!cloudRenderApi || !job.renderJobId) return;
+        const url = `${cloudRenderApi}/download/${job.renderJobId}?title=${encodeURIComponent(job.epName)}`;
+        window.open(url, "_blank");
     }
 
     const pendingCount = jobs.filter((j) => j.status === "pending").length;
@@ -195,6 +250,15 @@ export default function ShortsQueuePage() {
                                             <button onClick={() => handleRender(job.id)}
                                                 className="flex items-center gap-1.5 px-3 py-1.5 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-[10px] font-medium transition-all">
                                                 <Play size={10} /> Render
+                                            </button>
+                                        )}
+                                        {job.status === "rendering" && job.renderProgress != null && (
+                                            <span className="text-[10px] text-blue-400 font-mono">{job.renderProgress}%</span>
+                                        )}
+                                        {job.status === "done" && job.renderJobId && (
+                                            <button onClick={() => handleDownload(job)}
+                                                className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600/20 border border-green-500/30 text-green-300 rounded-lg hover:bg-green-600/30 text-[10px] font-medium transition-all">
+                                                <Download size={10} /> ดาวน์โหลด
                                             </button>
                                         )}
                                         <button onClick={() => removeJob(job.id)}
