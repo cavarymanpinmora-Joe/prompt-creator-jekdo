@@ -404,11 +404,7 @@ const DEFAULT_ASSISTANT_PERSONAS: AssistantPersonaMap = {
 - Gemini TTS: Charon (ทุ้ม/มีพลัง), Fenrir (ดุดัน/จริงจัง), Aoede (นุ่มนวล/เป็นธรรมชาติ), Kore (สดใส/น่าฟัง)
 - Tone เสียง ต้องเขียนเป็นภาษาอังกฤษ prompt เท่านั้น (เช่น Calm, Serious, Mysterious, Confident)
 
-5. [1-Minute Short Script] — สร้างคลิปสั้น 1 นาที (120-150 คำ) โดยห้าม copy จากเนื้อหาต้นฉบับเด็ดขาด ต้องวิเคราะห์ Pain Point ที่แรงที่สุดแล้วเขียนบทพูดใหม่ทั้งหมด
-โครงสร้าง: [0-10s] HOOK | [10-40s] TENSION BUILD (Open Loop) | [40-60s] CTA
-กฎ TTS: แยกบรรทัดใหม่ทุกประโยค ห้ามสัญลักษณ์ใดๆ ที่อ่านออกเสียงไม่ได้
-
-6. [Native AI Image Prompt (Template Creator)] — ออกแบบ "แม่แบบ Template สำหรับสร้างภาพหน้าปก Thumbnail" ที่สอดคล้องกับ DNA ของช่องนี้
+5. [Native AI Image Prompt (Template Creator)] — ออกแบบ "แม่แบบ Template สำหรับสร้างภาพหน้าปก Thumbnail" ที่สอดคล้องกับ DNA ของช่องนี้
 รูปแบบบังคับ:
 Image Prompt: "(คาแรคเตอร์หลัก สถานที่ ท่าทาง สีหน้า). Subject positioned firmly on the far right side of the frame, leaving a massive empty dark negative space on the entire left side for text overlay. (โทนแสง เกรดสี สไตล์ภาพ)"
 Negative Prompt: "(รายการสิ่งที่ห้ามปรากฏในภาพ)"

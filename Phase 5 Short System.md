@@ -23,8 +23,8 @@
 
 ## ✅ Checklist ภาพรวม
 
-- [ ] **Step 1:** แก้ Packaging — ตัด [1-Minute Short Script] ออก
-- [ ] **Step 2:** เพิ่มปุ่ม "🎬 สร้าง Short Script" แยก
+- [x] **Step 1:** แก้ Packaging — ตัด [1-Minute Short Script] ออก
+- [x] **Step 2:** เพิ่มปุ่ม "🎬 สร้าง Short Script" แยก
 - [ ] **Step 3:** แก้ Prompt กล่อง 3 → output `[LINE]` / `[BROLL]` / `[TEXT]`
 - [ ] **Step 4:** สร้าง Shorts Queue UI (รับ .zip → parse → แสดงรายการ)
 - [ ] **Step 5:** เพิ่ม Shorts Render Profile (1080×1920 vertical)
@@ -35,9 +35,9 @@
 ## 📋 Step 1 — แก้ Packaging ตัด Short Script ออก
 **ความยาก: ⭐☆☆☆☆ | เวลา: ~15 นาที**
 
-- [ ] เปิดไฟล์ prompt ของ Packaging Engine (กล่อง 3)
-- [ ] หาส่วนที่ generate `[1-Minute Short Script]`
-- [ ] ตัดออกจาก prompt ของปุ่ม "สร้าง Packaging"
+- [x] เปิดไฟล์ prompt ของ Packaging Engine (พบใน `store.ts` และ `api.ts`)
+- [x] หาส่วนที่ generate `[1-Minute Short Script]`
+- [x] ตัดออกจาก prompt ทั้งสองไฟล์ เปลี่ยนเลขข้อ 6 → 5
 - [ ] ทดสอบว่า Packaging ยัง output ส่วนอื่นครบ (titles, description, thumbnail, voice guide)
 
 > ✅ ผลลัพธ์: ปุ่ม "สร้าง Packaging" ไม่มี Short Script ใน output อีกต่อไป
@@ -47,13 +47,10 @@
 ## 📋 Step 2 — เพิ่มปุ่ม "สร้าง Short Script"
 **ความยาก: ⭐⭐☆☆☆ | เวลา: ~30 นาที**
 
-- [ ] เพิ่มปุ่ม `🎬 สร้าง Short Script` ข้างปุ่ม "สร้าง Packaging" ใน UI:
-  ```
-  [สร้าง Packaging]   [🎬 สร้าง Short Script]
-  ```
-- [ ] ปุ่มนี้ call AI ด้วย prompt ใหม่ (จาก Step 3)
-- [ ] Output เป็นไฟล์ `short_script.txt` — ดาวน์โหลดได้เลย
-- [ ] แสดง preview ของ short script ใน UI ก่อน download
+- [x] เพิ่มปุ่ม `🎬 สร้าง Short Script` ข้างปุ่ม "สร้าง Packaging" ใน UI (pink theme)
+- [x] ปุ่มนี้ call AI ด้วย short script prompt + format [LINE]/[BROLL]/[TEXT]
+- [x] Output เป็นไฟล์ `short_script.txt` — ปุ่ม download ใน UI
+- [x] แสดง preview โดย output section สี pink (bg-pink-900/10)
 
 > ✅ ผลลัพธ์: กดปุ่มได้ → ได้ `short_script.txt` พร้อมใช้
 

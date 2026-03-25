@@ -166,6 +166,8 @@ export default function ExportPage() {
     const [done, setDone] = useState(false);
     const [error, setError] = useState("");
     const [generatingPkg, setGeneratingPkg] = useState(false);
+    const [generatingShort, setGeneratingShort] = useState(false);
+    const [shortScriptText, setShortScriptText] = useState("");
     const [generatingSubs, setGeneratingSubs] = useState(false);
     const [subsProgress, setSubsProgress] = useState(0);
     const [rendering, setRendering] = useState(false);
@@ -502,6 +504,48 @@ export default function ExportPage() {
         } catch (e: unknown) {
             setError(`สร้าง Packaging ผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
         } finally { setGeneratingPkg(false); }
+    }
+
+    // ── Short Script ────────────────────────────────────────────────────────────
+
+    async function handleGenerateShortScript() {
+        if (!scriptText) return setError("ไม่มี Script สำหรับสร้าง Short Script");
+        const apiKey = aiProvider === "openai" ? openaiApiKey : geminiApiKey;
+        if (!apiKey) return setError("กรุณาตั้งค่า API Key ใน Settings ก่อน");
+        setError(""); setGeneratingShort(true);
+        const shortPrompt = `คุณคือผู้เชี่ยวชาญด้านการสร้าง YouTube Shorts จาก Script หลัก
+
+จากสคริปต์ที่ให้มา ให้สร้าง Short Script 1 นาที (120-150 คำ) ที่ดึง Pain Point ที่แรงที่สุดออกมา เพื่อให้ผู้ชมอยากไปดูคลิปเต็ม
+โครงสร้าง: [0-10s] HOOK | [10-40s] TENSION BUILD (Open Loop) | [40-60s] CTA ชี้ไปช่องหลัก
+ห้าม copy จากสคริปต์ต้นฉบับเด็ดขาด ต้องวิเคราะห์และเขียนใหม่ทั้งหมด
+
+แล้วแปลง Script ที่ได้เป็น format ต่อไปนี้ ทุกบรรทัดต้องมีครบ 3 บรรทัดนี้ตามลำดับ:
+
+[LINE] บทพูด 1 ประโยค (ห้ามมีสัญลักษณ์ใดๆ ใช้เพียงจุดไข่ปลา...)
+[BROLL] คำอธิบายภาพภาษาอังกฤษ 15 คำ สำหรับ image generation เพื่อแสดงสถานการณ์ของบรรทัดนั้น
+[TEXT] trigger text overlay ภาษาไทย 5 คำ punchy กระชับ
+
+กฎเหล็ก:
+- ทุก [LINE] ต้องตามด้วย [BROLL] และ [TEXT] ทันที ห้ามข้าม
+- ห้ามมีข้อความอื่นนอกจาก [LINE] / [BROLL] / [TEXT]
+- ห้ามมีเลขลำดับ ห้ามมีหัวข้อ ห้ามมีคำอธิบาย`;
+        try {
+            const result = await callAI(`[SYSTEM INSTRUCTION]\n${shortPrompt}\n\n[SCRIPT]\n${scriptText}`);
+            setShortScriptText(result);
+        } catch (e: unknown) {
+            setError(`สร้าง Short Script ผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
+        } finally { setGeneratingShort(false); }
+    }
+
+    function handleDownloadShortScript() {
+        if (!shortScriptText) return;
+        const blob = new Blob([shortScriptText], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "short_script.txt";
+        a.click();
+        URL.revokeObjectURL(url);
     }
 
     // ── Download ZIP ─────────────────────────────────────────────────────────
@@ -1410,10 +1454,16 @@ export default function ExportPage() {
                                     📦 สร้าง Metadata & ปกคลิป
                                     <span className="text-[9px] text-violet-400/60">({activeStudioPersona})</span>
                                 </h3>
-                                <button onClick={handleGeneratePackaging} disabled={generatingPkg || !scriptText}
-                                    className="px-4 py-1.5 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg hover:bg-violet-600/30 text-xs font-medium disabled:opacity-50 flex items-center gap-1.5">
-                                    {generatingPkg ? <><Loader2 size={12} className="animate-spin" /> กำลังคิด...</> : "สร้าง Packaging"}
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    <button onClick={handleGeneratePackaging} disabled={generatingPkg || !scriptText}
+                                        className="px-4 py-1.5 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg hover:bg-violet-600/30 text-xs font-medium disabled:opacity-50 flex items-center gap-1.5">
+                                        {generatingPkg ? <><Loader2 size={12} className="animate-spin" /> กำลังคิด...</> : "สร้าง Packaging"}
+                                    </button>
+                                    <button onClick={handleGenerateShortScript} disabled={generatingShort || !scriptText}
+                                        className="px-4 py-1.5 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-xs font-medium disabled:opacity-50 flex items-center gap-1.5">
+                                        {generatingShort ? <><Loader2 size={12} className="animate-spin" /> กำลังคิด...</> : "🎬 Short Script"}
+                                    </button>
+                                </div>
                             </div>
                             {packagingText && (
                                 <div className="mt-3 pt-3 border-t border-violet-500/10 flex flex-col flex-1 min-h-0">
@@ -1422,6 +1472,27 @@ export default function ExportPage() {
                                     </div>
                                 </div>
                             )}
+                        </div>
+                    )}
+
+                    {/* ── Short Script Output ── */}
+                    {shortScriptText && (
+                        <div className="flex flex-col flex-1 bg-pink-900/10 border border-pink-500/20 rounded-xl p-4 min-h-0">
+                            <div className="flex items-center justify-between gap-4 shrink-0">
+                                <h3 className="text-xs font-semibold text-pink-300 flex items-center gap-2">
+                                    🎬 Short Script
+                                    <span className="text-[9px] text-pink-400/60">[LINE] / [BROLL] / [TEXT]</span>
+                                </h3>
+                                <button onClick={handleDownloadShortScript}
+                                    className="px-3 py-1 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-xs font-medium flex items-center gap-1.5">
+                                    <Download size={11} /> ดาวน์โหลด short_script.txt
+                                </button>
+                            </div>
+                            <div className="mt-3 pt-3 border-t border-pink-500/10 flex flex-col flex-1 min-h-0">
+                                <div className="flex-1 bg-black/30 rounded-lg p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-pink-500/30 min-h-0">
+                                    <pre className="text-sm text-slate-200 whitespace-pre-wrap font-mono leading-relaxed">{shortScriptText}</pre>
+                                </div>
+                            </div>
                         </div>
                     )}
 
