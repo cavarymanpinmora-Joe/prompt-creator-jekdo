@@ -383,7 +383,8 @@ export default function ExportPage() {
             if (pi.subtitleFont) setSubtitleFont(pi.subtitleFont);
             if (pi.subtitleFontSize) setSubtitleFontSize(pi.subtitleFontSize);
             if (pi.coverDuration !== undefined) setCoverDuration(pi.coverDuration);
-            if (pi.brollDuration !== undefined) setBrollDuration(pi.brollDuration);
+            if (pi.bRollDuration !== undefined) setBrollDuration(pi.bRollDuration);
+            else if (pi.brollDuration !== undefined) setBrollDuration(pi.brollDuration);
             if (pi.introDuration !== undefined) setIntroDuration(pi.introDuration);
             if (pi.outroDuration !== undefined) setOutroDuration(pi.outroDuration);
             if (pi.bgmVolume !== undefined) setBgmVolume(pi.bgmVolume);

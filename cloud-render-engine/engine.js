@@ -356,6 +356,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             const fps = 30;
             const bRollDuration = config.bRollDuration !== undefined ? parseInt(config.bRollDuration) : 30;
             const coverDuration = config.coverDuration !== undefined ? parseFloat(config.coverDuration) : 4;
+            console.log(`[Config] bRollDuration=${bRollDuration}s (raw=${config.bRollDuration}), coverDuration=${coverDuration}s`);
 
             const numGaps = Math.max(0, this.script.scenes.length - 1);
             const totalGapDuration = SCENE_GAP_SECONDS * numGaps;
