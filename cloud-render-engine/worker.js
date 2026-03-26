@@ -144,7 +144,9 @@ const worker = new Worker(
                 console.log('[Worker] Found render_config.json fallback:', fileRenderConfig);
             }
             // Job renderConfig from UI overrides file config
-            const mergedRenderConfig = { ...fileRenderConfig, ...renderConfig };
+            // Also merge projectInfo from script.json (contains bRollDuration, coverDuration, etc.)
+            const projectConfig = scriptData.projectInfo || {};
+            const mergedRenderConfig = { ...projectConfig, ...fileRenderConfig, ...renderConfig };
             console.log('[Worker] Final render config:', mergedRenderConfig);
 
             // --- Step 4: Initialize Engine & Render ---
