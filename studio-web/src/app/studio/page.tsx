@@ -214,7 +214,7 @@ export default function IdeatorPage() {
                 '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
                 '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
                 '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
-                '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+                '20-30': { min: 13000, max: 16000, label: '20-30 นาที' }
             };
 
             const len = LENGTH_MAP[length];
@@ -301,7 +301,7 @@ ${lengthInstruction}
                 '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
                 '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
                 '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
-                '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+                '20-30': { min: 13000, max: 16000, label: '20-30 นาที' }
             };
             let lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
             if (length && LENGTH_MAP[length]) {
@@ -316,8 +316,8 @@ ${lengthInstruction}
             const PER_SECTION_DENSITY: Record<string, { minPerSection: number, sections: string }> = {
                 '5-8': { minPerSection: 500, sections: '3-4 ข้อ' },
                 '8-10': { minPerSection: 700, sections: '4-5 ข้อ' },
-                '16-20': { minPerSection: 900, sections: '7-10 ข้อ' },
-                '20-30': { minPerSection: 1300, sections: '8-11 ข้อ' },
+                '16-20': { minPerSection: 1000, sections: '7-10 ข้อ' },
+                '20-30': { minPerSection: 1400, sections: '8-11 ข้อ' },
             };
             const density = PER_SECTION_DENSITY[length];
             const userPrompt = `${idea.title}
@@ -332,12 +332,12 @@ ${lengthInstruction}
 === จบกฎเรื่องความยาว ===
 
 === กฎความยาวต่อข้อเนื้อหา (PER-SECTION DENSITY RULE — OVERRIDE) ===
-⚠️ กฎนี้สำคัญมากที่สุด บังคับใช้เหนือกว่าทุกกฎอื่น:
-- คลิปนี้ต้องมี ${density?.sections || '4-5 ข้อ'} เนื้อหาหลัก
-- บังคับความยาวขั้นต่ำต่อ 1 ข้อเนื้อหา: ${density?.minPerSection?.toLocaleString() || '700'} ตัวอักษรขึ้นไป
-- ห้ามเขียนข้อใดข้อหนึ่งสั้นกว่าเกณฑ์ขั้นต่ำเด็ดขาด
-- แต่ละข้อต้องมี: อธิบายแนวคิดหลัก + ยกตัวอย่าง/Case Study + เทคนิคปฏิบัติจริง + ประโยคเชื่อมข้อถัดไป
-- ถ้าเนื้อหาในข้อใดสั้นเกินไป ให้เพิ่ม Deep Dive ลงรายละเอียด ยกเคสใหม่ หรือเพิ่มมุมมองเพิ่มเติม
+⚠️ กฎนี้บังคับใช้สูงสุด ไม่มีกฎใดยกเว้นได้:
+- คลิปนี้ต้องมี ${density?.sections || '4-5 ข้อ'} เนื้อหาหลัก (ไม่นับ Hook/Intro/Outro)
+- ⛔ บังคับความยาวขั้นต่ำต่อ 1 ข้อเนื้อหา: ${density?.minPerSection?.toLocaleString() || '700'} ตัวอักษรขึ้นไปเด็ดขาด
+- ✅ Checkpoint ก่อนขึ้น [ON-SCREEN TEXT] ถัดไป: ต้องนับตัวอักษรข้อปัจจุบัน — ถ้าน้อยกว่า ${density?.minPerSection?.toLocaleString() || '700'} ตัว บังคับเพิ่มเนื้อหาก่อนเสมอ
+- แต่ละข้อต้องมีครบ: อธิบายแนวคิดหลัก + Metaphor/คำเปรียบเปรย + Case Study จริง + เทคนิคปฏิบัติได้ทันที + ประโยค Transition Bridge
+- ถ้าข้อใดยังสั้น: เพิ่ม Sub-point, ยกเคสเพิ่ม, Deep Dive รายละเอียด, หรือเพิ่มมุมมองแย้ง
 === จบกฎความยาวต่อข้อ ===
 
 สิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา

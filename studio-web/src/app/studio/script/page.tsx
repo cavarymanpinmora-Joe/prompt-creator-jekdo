@@ -97,7 +97,7 @@ export default function ScriptPage() {
                 '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
                 '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
                 '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
-                '20-30': { min: 12000, max: 15000, label: '20-30 นาที' }
+                '20-30': { min: 13000, max: 16000, label: '20-30 นาที' }
             };
 
             let lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
