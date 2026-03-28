@@ -14,7 +14,7 @@ export default function VisualsPage() {
         updateChunk, setStep, activeChunks, setActiveChunks, activeCues, setActiveCues,
         shortMode
     } = useStudioStore();
-    const { imageProvider, fluxModel, fluxBaseUrl, kieImageModel, googleImageModel, setSettings } = useSettingsStore();
+    const { imageProvider, fluxModel, fluxBaseUrl, kieImageModel, googleImageModel, wavespeedImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const [aspect, setAspect] = useState("16:9");
 
@@ -201,12 +201,13 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                     <label className="block text-xs text-slate-400 mb-1">เลือกค่าย (Provider)</label>
                     <select
                         value={imageProvider}
-                        onChange={(e) => setSettings({ imageProvider: e.target.value as 'flux' | 'kie' | 'google' })}
+                        onChange={(e) => setSettings({ imageProvider: e.target.value as 'flux' | 'kie' | 'google' | 'wavespeed' })}
                         className="w-full mb-3 bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
                     >
                         <option value="google">🔷 Google AI</option>
                         <option value="kie">🟣 Kie.ai</option>
                         <option value="flux">⚡ Flux / Phoenix</option>
+                        <option value="wavespeed">🌊 WaveSpeed</option>
                     </select>
 
                     <label className="block text-xs text-slate-400 mb-1">ผู้ช่วยถ่ายภาพ (AI Model)</label>
@@ -249,6 +250,17 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                             className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
                         >
                             <option value="gemini-3.1-flash-image-preview">nano-banana-2</option>
+                        </select>
+                    )}
+                    {imageProvider === 'wavespeed' && (
+                        <select
+                            value={wavespeedImageModel}
+                            onChange={(e) => setSettings({ wavespeedImageModel: e.target.value })}
+                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
+                        >
+                            <option value="wavespeed-ai/z-image/turbo">Z-Image Turbo (เร็ว)</option>
+                            <option value="wavespeed-ai/flux-2-klein-9b/text-to-image">FLUX.2 Klein 9B (คุณภาพสูง)</option>
+                            <option value="google/nano-banana-2/text-to-image">Google Nano Banana 2</option>
                         </select>
                     )}
                 </div>

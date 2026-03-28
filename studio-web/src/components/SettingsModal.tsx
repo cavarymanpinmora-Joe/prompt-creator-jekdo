@@ -10,6 +10,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
     const [showOpenaiKey, setShowOpenaiKey] = useState(false);
     const [showKieKey, setShowKieKey] = useState(false);
     const [showElevenLabsKey, setShowElevenLabsKey] = useState(false);
+    const [showWavespeedKey, setShowWavespeedKey] = useState(false);
 
     const handleLogout = () => {
         if (confirm("คุณต้องการล้างข้อมูลการตั้งค่าและ API Key ทั้งหมดใช่หรือไม่?")) {
@@ -244,8 +245,8 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                         </h3>
 
                         <label className="block text-slate-400 mb-3">เลือก Image Provider</label>
-                        <div className="flex gap-4 mb-5 flex-wrap sm:flex-nowrap">
-                            {(["flux", "kie", "google"] as const).map((p) => (
+                        <div className="flex gap-3 mb-5 flex-wrap">
+                            {(["flux", "kie", "google", "wavespeed"] as const).map((p) => (
                                 <button
                                     key={p}
                                     onClick={() => s.setSettings({ imageProvider: p })}
@@ -257,7 +258,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${s.imageProvider === p ? 'border-amber-500' : 'border-slate-600'}`}>
                                         {s.imageProvider === p && <div className="w-2 h-2 rounded-full bg-amber-500" />}
                                     </div>
-                                    {p === "flux" ? "⚡ Flux / Phoenix" : p === "kie" ? "🟣 Kie.ai Image" : "🔷 Google AI"}
+                                    {p === "flux" ? "⚡ Flux" : p === "kie" ? "🟣 Kie.ai" : p === "google" ? "🔷 Google AI" : "🌊 WaveSpeed"}
                                 </button>
                             ))}
                         </div>
@@ -284,6 +285,45 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                             <p className="text-sm text-blue-400/80 mt-2 flex items-center gap-1.5 p-3 bg-blue-900/10 rounded-xl border border-blue-900/30">
                                 <LinkIcon size={14} /> ใช้ Gemini API Key จากด้านบน (Nano Banana 2 / Imagen 4)
                             </p>
+                        )}
+
+                        {s.imageProvider === "wavespeed" && (
+                            <div className="mt-4 p-4 rounded-xl bg-[#111827] border border-slate-700 space-y-4">
+                                <div>
+                                    <label className="block text-amber-300 mb-2 font-medium flex items-center gap-2">
+                                        🌊 WaveSpeed API Key
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showWavespeedKey ? "text" : "password"}
+                                            value={s.wavespeedApiKey}
+                                            onChange={(e) => s.setSettings({ wavespeedApiKey: e.target.value })}
+                                            placeholder="วาง API Key จาก wavespeed.ai"
+                                            className="w-full bg-[#0d1117] border border-slate-700 rounded-xl px-4 py-3 placeholder:text-slate-600 pr-10 focus:outline-none focus:border-amber-500/50"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowWavespeedKey(!showWavespeedKey)}
+                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                                        >
+                                            {showWavespeedKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </button>
+                                    </div>
+                                    <p className="text-xs text-slate-500 mt-2">บันทึกในเครื่องเท่านั้น · <a href="https://wavespeed.ai" target="_blank" className="underline hover:text-amber-400">ขอ Key</a></p>
+                                </div>
+                                <div>
+                                    <label className="block text-slate-400 mb-2">เลือก Model</label>
+                                    <select
+                                        value={s.wavespeedImageModel}
+                                        onChange={(e) => s.setSettings({ wavespeedImageModel: e.target.value })}
+                                        className="w-full bg-[#0d1117] border border-slate-700 rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 appearance-none text-white"
+                                    >
+                                        <option value="wavespeed-ai/z-image/turbo">Z-Image Turbo (เร็ว · $0.005/รูป)</option>
+                                        <option value="wavespeed-ai/flux-2-klein-9b/text-to-image">FLUX.2 Klein 9B (คุณภาพสูง)</option>
+                                        <option value="google/nano-banana-2/text-to-image">Google Nano Banana 2</option>
+                                    </select>
+                                </div>
+                            </div>
                         )}
                     </section>
 

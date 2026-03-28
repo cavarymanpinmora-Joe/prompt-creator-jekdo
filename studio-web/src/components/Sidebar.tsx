@@ -9,7 +9,6 @@ const NAV_GROUPS = [
         label: 'TOOLS',
         items: [
             { href: '/studio', icon: '🎬', label: 'AI Studio' },
-            { href: '/studio/shorts-queue', icon: '📱', label: 'Shorts Queue' },
             { href: '/assistant', icon: '🏭', label: 'System Factory' },
             { href: '/story', icon: '🎙️', label: 'Story Engine' },
         ],

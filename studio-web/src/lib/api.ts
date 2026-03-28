@@ -674,6 +674,10 @@ export async function generateImage(prompt: string, aspect: string): Promise<str
         const model = s.kieImageModel || 'nano-banana-2';
         return callKieImage(prompt, aspect, s.kieApiKey, model);
     }
+    if (s.imageProvider === 'wavespeed') {
+        const model = s.wavespeedImageModel || 'wavespeed-ai/z-image/turbo';
+        return callWavespeedImage(prompt, aspect, s.wavespeedApiKey, model);
+    }
     const model = s.fluxModel || 'flux';
     return callFluxImage(prompt, aspect, s.fluxBaseUrl, model);
 }
@@ -760,6 +764,60 @@ async function callFluxImage(prompt: string, aspect: string, baseUrl: string, mo
     if (!res.ok) throw new Error(`Flux Error: ${res.status}`);
     const blob = await res.blob();
     return URL.createObjectURL(blob);
+}
+
+async function callWavespeedImage(prompt: string, aspect: string, apiKey: string, model: string): Promise<string> {
+    if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ในหน้า Settings');
+
+    // Map aspect ratio → size string (1K resolution)
+    const sizeMap: Record<string, string> = {
+        '1:1':  '1024*1024',
+        '9:16': '576*1024',
+        '16:9': '1024*576',
+    };
+    const size = sizeMap[aspect] || '1024*1024';
+
+    // 1. Submit prediction
+    const submitRes = await fetch('https://api.wavespeed.ai/api/v1/predictions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+            model,
+            inputs: { prompt, size, seed: -1 },
+        }),
+    });
+    if (!submitRes.ok) {
+        const errText = await submitRes.text();
+        throw new Error(`WaveSpeed Error ${submitRes.status}: ${errText.substring(0, 200)}`);
+    }
+    const submitData = await submitRes.json();
+    const predictionId = submitData?.data?.id || submitData?.id;
+    if (!predictionId) throw new Error('WaveSpeed: ไม่ได้รับ prediction ID');
+
+    // 2. Poll until done (max 60 × 2s = 2 minutes)
+    for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const pollRes = await fetch(`https://api.wavespeed.ai/api/v1/predictions/${predictionId}`, {
+            headers: { 'Authorization': `Bearer ${apiKey}` },
+        });
+        if (!pollRes.ok) continue;
+        const pollData = await pollRes.json();
+        const status = (pollData?.data?.status || pollData?.status || '').toLowerCase();
+        if (status === 'completed' || status === 'succeeded') {
+            const outputs = pollData?.data?.outputs || pollData?.outputs;
+            const url = Array.isArray(outputs) ? outputs[0] : (typeof outputs === 'string' ? outputs : null);
+            if (url) return url;
+            throw new Error('WaveSpeed: task สำเร็จแต่ไม่พบ URL รูปภาพ');
+        }
+        if (status === 'failed' || status === 'error') {
+            const errMsg = pollData?.data?.error || pollData?.error || 'WaveSpeed task failed';
+            throw new Error(`WaveSpeed: ${errMsg}`);
+        }
+    }
+    throw new Error('WaveSpeed: หมดเวลาสร้างภาพ (timeout 2 นาที)');
 }
 
 /**

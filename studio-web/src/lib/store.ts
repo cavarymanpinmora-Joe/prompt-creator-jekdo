@@ -116,11 +116,13 @@ interface SettingsState {
     elevenLabsApiKey: string;
     geminiTtsModel: string;
     // Image
-    imageProvider: 'flux' | 'kie' | 'google';
+    imageProvider: 'flux' | 'kie' | 'google' | 'wavespeed';
     fluxBaseUrl: string;
     fluxModel: string;
     kieImageModel: string;
     googleImageModel: string;
+    wavespeedApiKey: string;
+    wavespeedImageModel: string;
     // Whisper Engine
     groqApiKey: string;
     // Cloud Render
@@ -148,6 +150,8 @@ export const useSettingsStore = create<SettingsState>()(
             fluxModel: 'flux',
             kieImageModel: 'nano-banana-2',
             googleImageModel: 'gemini-3.1-flash-image-preview',
+            wavespeedApiKey: '',
+            wavespeedImageModel: 'wavespeed-ai/z-image/turbo',
             groqApiKey: '',
             cloudRenderApi: 'http://34.124.188.225:3001',
             hostGender: 'male',
