@@ -777,17 +777,14 @@ async function callWavespeedImage(prompt: string, aspect: string, apiKey: string
     };
     const size = sizeMap[aspect] || '1024*1024';
 
-    // 1. Submit prediction
-    const submitRes = await fetch('https://api.wavespeed.ai/api/v1/predictions', {
+    // 1. Submit prediction (API v3: model in URL, inputs directly in body)
+    const submitRes = await fetch(`https://api.wavespeed.ai/api/v3/${model}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
-            model,
-            inputs: { prompt, size, seed: -1 },
-        }),
+        body: JSON.stringify({ prompt, size, seed: -1 }),
     });
     if (!submitRes.ok) {
         const errText = await submitRes.text();
@@ -800,7 +797,7 @@ async function callWavespeedImage(prompt: string, aspect: string, apiKey: string
     // 2. Poll until done (max 60 × 2s = 2 minutes)
     for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 2000));
-        const pollRes = await fetch(`https://api.wavespeed.ai/api/v1/predictions/${predictionId}`, {
+        const pollRes = await fetch(`https://api.wavespeed.ai/api/v3/predictions/${predictionId}/result`, {
             headers: { 'Authorization': `Bearer ${apiKey}` },
         });
         if (!pollRes.ok) continue;

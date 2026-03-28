@@ -1467,7 +1467,7 @@ export default function ExportPage() {
                                         {/* DNA Cover Thumbnail */}
                                         <div onClick={() => { setSelectedChunkIndex(idx); setSelectedBrollIndex(null); }}
                                             className={`w-28 aspect-video rounded-lg shrink-0 relative cursor-pointer border-2 transition-all overflow-hidden ${selectedChunkIndex === idx && selectedBrollIndex === null ? 'border-violet-500 shadow-[0_0_12px_rgba(139,92,246,0.6)] z-10 scale-[1.02]' : 'border-transparent hover:border-white/20'}`}>
-                                            <img src={(dnaCoverUrl || chunk.imageUrl || '') as string} className="w-full h-full object-cover opacity-80" />
+                                            {(dnaCoverUrl || chunk.imageUrl) ? <img src={(dnaCoverUrl || chunk.imageUrl) as string} className="w-full h-full object-cover opacity-80" /> : <div className="w-full h-full bg-white/5" />}
                                             <div className="absolute inset-x-0 bottom-0 flex justify-center pointer-events-none pb-1 bg-gradient-to-t from-black/80 to-transparent">
                                                 <span className="text-[8px] font-bold text-white px-1 shadow-sm">DNA Cover</span>
                                             </div>
