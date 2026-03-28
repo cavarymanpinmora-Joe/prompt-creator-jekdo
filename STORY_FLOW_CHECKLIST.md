@@ -1,5 +1,35 @@
 # Story Flow Checklist
 
+## Start Here For The Next Agent
+
+- [ ] Work on branch: `feature/story-flow`
+- [ ] Do not modify the existing `DNA Cover Loop` logic unless absolutely required for compatibility
+- [ ] Treat `feature/Automation-Studio` as the current stable baseline
+- [ ] Do not deploy this branch to `https://prompt-creator-jekdo-stable.vercel.app/`
+- [ ] Stable site is already separated and should stay untouched while implementing Story Flow
+- [ ] Read this file first, then inspect the files below before making changes
+
+### Main Files To Read First
+- [ ] `studio-web/src/lib/store.ts`
+- [ ] `studio-web/src/app/studio/visuals/page.tsx`
+- [ ] `studio-web/src/app/studio/export/page.tsx`
+- [ ] `studio-web/src/app/studio/script/page.tsx`
+- [ ] renderer / backend files that control scene visual switching and final render behavior
+
+### Implementation Rules
+- [ ] Add only the new `Story Flow` behavior
+- [ ] Keep `DNA Cover Loop` as the default fallback mode
+- [ ] If `visualFlowMode` is missing, treat it as `dna_cover_loop`
+- [ ] Existing subtitle, OST, fade, BGM, overlay, resolution, and render settings must continue to work unchanged
+
+### Recommended First Steps
+- [ ] Add `visualFlowMode` to store/config with default `dna_cover_loop`
+- [ ] Add mode selector UI with labels `DNA Cover Loop` and `Story Flow`
+- [ ] Update preview logic in `export/page.tsx`
+- [ ] Pass `visualFlowMode` through export payload
+- [ ] Update renderer/backend to support `story_flow`
+- [ ] Run regression checks against current DNA Cover Loop behavior
+
 ## Goal
 
 - [ ] Add a new visual mode: `Story Flow`
