@@ -80,7 +80,7 @@ export type StudioPersonaMap = Record<string, StudioPersonaData>;
 export const ELEVENLABS_V3_VOICES = [
     // ⭐ เสียงแนะนำ
     { id: 'UgBBYS2sOqTuMpoF3BR0', name: 'Mark', gender: 'ชาย', desc: 'สบาย, เป็นธรรมชาติ', category: '⭐ แนะนำ' },
-    { id: 'ZthjuvLPty3kTMaNKVKb', name: 'Peter', gender: 'ชาย', desc: 'มั่นใจ, น่าเชื่อถือ, เล่าเรื่อง', category: '⭐ แนะนำ' },
+    { id: 'NOpBlnGInO9m6vDvFkFC', name: 'Peter', gender: 'ชาย', desc: 'มั่นใจ, น่าเชื่อถือ, เล่าเรื่อง', category: '⭐ แนะนำ' },
     { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', gender: 'ชาย', desc: 'สดใส, โซเชียลมีเดีย', category: '⭐ แนะนำ' },
     // 🔥 Popular (Kie.ai)
     { id: 'tnSpp4vdxKPjI9w0GnoV', name: 'Hope', gender: 'หญิง', desc: 'ร่าเริง, สดใส', category: '🔥 Popular' },
