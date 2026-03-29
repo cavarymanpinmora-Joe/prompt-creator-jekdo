@@ -253,7 +253,12 @@ app.get('/download-zip/:jobId', (req, res) => {
         return res.status(404).json({ error: 'Source ZIP file not found' });
     }
 
-    res.download(zipPath, `project_${jobId}.zip`, (err) => {
+    // Support ?title=ProjectName to match the MP4 download filename
+    const rawTitle = req.query.title ? String(req.query.title) : '';
+    const safeTitle = rawTitle.replace(/[\/\\:*?"<>|]/g, '-').trim().substring(0, 100);
+    const downloadName = safeTitle ? `${safeTitle}.zip` : `project_${jobId}.zip`;
+
+    res.download(zipPath, downloadName, (err) => {
         if (err) {
             console.error('[Server] ZIP Download error:', err.message);
         }

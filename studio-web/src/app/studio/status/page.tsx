@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRenderQueueStore, useSettingsStore } from "@/lib/store";
 import {
     Download, Activity, Trash2, FileArchive, Loader2,
-    CheckCircle2, XCircle, ExternalLink, Clock, Cpu, RefreshCw, Ban, Timer
+    CheckCircle2, XCircle, Clock, Cpu, RefreshCw, Ban, Timer
 } from "lucide-react";
 
 function formatDuration(ms: number): string {
@@ -345,12 +345,17 @@ export default function StatusPage() {
 
                                                 {/* Actions */}
                                                 <div className="flex items-center gap-2 shrink-0">
-                                                    {job.gdriveUrl && (
-                                                        <a href={job.gdriveUrl} target="_blank" rel="noreferrer"
-                                                            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/30 text-emerald-300 rounded-lg text-xs font-medium transition-colors">
-                                                            <ExternalLink size={12} /> Google Drive
-                                                        </a>
-                                                    )}
+                                                    {/* ↓ ZIP download (ชื่อเดียวกับ MP4) */}
+                                                    <a
+                                                        href={job.status === 'completed' ? `${CLOUD_RENDER_API}/download-zip/${job.jobId}?title=${encodeURIComponent(job.projectName)}` : '#'}
+                                                        target="_blank" rel="noreferrer"
+                                                        onClick={e => job.status !== 'completed' && e.preventDefault()}
+                                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${job.status === 'completed'
+                                                            ? 'bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/30 text-amber-300'
+                                                            : 'bg-white/5 border border-white/5 text-white/20 cursor-not-allowed'
+                                                            }`}>
+                                                        <FileArchive size={12} /> ↓ ZIP
+                                                    </a>
                                                     <a
                                                         href={job.status === 'completed' ? `${CLOUD_RENDER_API}/download/${job.jobId}?title=${encodeURIComponent(job.projectName)}` : '#'}
                                                         target="_blank" rel="noreferrer"
