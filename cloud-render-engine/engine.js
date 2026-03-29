@@ -472,16 +472,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                 overlays.sort((a, b) => a.bRollStart - b.bRollStart);
 
+                // Determine Visual Flow Mode (fallback to dna_cover_loop for backward compatibility)
+                const visualFlowMode = this.script.projectInfo?.visualFlowMode || 'dna_cover_loop';
+
                 for (let j = 0; j < overlays.length; j++) {
                     const overlay = overlays[j];
                     const remainingAfterStart = actualDuration - overlay.bRollStart;
                     let displayDuration;
 
                     if (j < overlays.length - 1) {
-                        // Intermediate B-roll: hold until next B-roll's triggerText
+                        // Intermediate B-roll: hold until next B-roll's triggerText (same for both modes)
                         displayDuration = overlays[j + 1].bRollStart - overlay.bRollStart;
+                    } else if (visualFlowMode === 'story_flow' && index < this.script.scenes.length - 1) {
+                        // [Story Flow] Last B-roll in this scene: hold to end of scene, no DNA Cover return
+                        displayDuration = remainingAfterStart;
+                        console.log(`[Story Flow] Scene ${index} Cue ${j}: holding B-roll to end of scene (no DNA return)`);
                     } else {
-                        // Last (or only) B-roll: use bRollDuration, then return to DNA Cover
+                        // [DNA Cover Loop] Last (or only) B-roll: use bRollDuration, then return to DNA Cover
                         displayDuration = Math.min(bRollDuration, remainingAfterStart);
                     }
 

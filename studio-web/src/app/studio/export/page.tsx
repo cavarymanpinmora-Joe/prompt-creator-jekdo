@@ -158,6 +158,7 @@ export default function ExportPage() {
         resolutionHeight, setResolutionHeight,
         orientation, setOrientation,
         shortMode, setShortMode, setShortScript,
+        visualFlowMode,
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const { geminiApiKey, openaiApiKey, aiProvider, groqApiKey, cloudRenderApi, setSettings } = useSettingsStore();
@@ -390,6 +391,12 @@ export default function ExportPage() {
             if (pi.bgmVolume !== undefined) setBgmVolume(pi.bgmVolume);
             if (pi.overlayEnabled !== undefined) setOverlayEnabled(pi.overlayEnabled);
             if (pi.overlayOpacity !== undefined) setOverlayOpacity(pi.overlayOpacity);
+            // Restore visualFlowMode (Story Flow feature) — fallback to dna_cover_loop if missing
+            if (pi.visualFlowMode === 'story_flow') {
+                useStudioStore.getState().setVisualFlowMode('story_flow');
+            } else {
+                useStudioStore.getState().setVisualFlowMode('dna_cover_loop');
+            }
 
             // Restore Overlay Video
             if (pi.overlayVideo) {
@@ -655,6 +662,7 @@ export default function ExportPage() {
                     title: topicInput || scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, bRollDuration: brollDuration, introDuration, outroDuration, bgmVolume,
                     overlayEnabled, overlayOpacity,
+                    visualFlowMode: visualFlowMode || 'dna_cover_loop',  // [Story Flow]
                     bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file
                     canvasWidth, canvasHeight,  // [Bug #3] for font size scaling in engine
                 },
@@ -761,6 +769,7 @@ export default function ExportPage() {
                     title: topicInput || scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, bRollDuration: brollDuration, introDuration, outroDuration, bgmVolume,
                     overlayEnabled, overlayOpacity,
+                    visualFlowMode: visualFlowMode || 'dna_cover_loop',  // [Story Flow]
                     bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file
                     canvasWidth, canvasHeight,  // [Bug #3] for font size scaling in engine
                 },

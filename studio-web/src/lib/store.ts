@@ -608,6 +608,10 @@ interface StudioState {
     setPackagingText: (v: string) => void;
     isExporting: boolean;
     setIsExporting: (v: boolean) => void;
+
+    // Visual Flow Mode (Story Flow feature)
+    visualFlowMode: 'dna_cover_loop' | 'story_flow';
+    setVisualFlowMode: (v: 'dna_cover_loop' | 'story_flow') => void;
 }
 
 export const useStudioStore = create<StudioState>((set) => ({
@@ -717,6 +721,10 @@ export const useStudioStore = create<StudioState>((set) => ({
     setPackagingText: (v) => set({ packagingText: v }),
     isExporting: false,
     setIsExporting: (v) => set({ isExporting: v }),
+
+    // Visual Flow Mode — default to dna_cover_loop for backward compatibility
+    visualFlowMode: 'dna_cover_loop',
+    setVisualFlowMode: (v) => set({ visualFlowMode: v }),
 }));
 
 // ── Story Engine Store ──────────────────────────────────────────────────────

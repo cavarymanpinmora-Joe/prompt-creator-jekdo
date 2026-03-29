@@ -12,7 +12,7 @@ export default function VisualsPage() {
     const {
         parsedChunks, dnaCoverUrl, setDnaCover, updateVisualCue,
         updateChunk, setStep, activeChunks, setActiveChunks, activeCues, setActiveCues,
-        shortMode
+        shortMode, visualFlowMode, setVisualFlowMode
     } = useStudioStore();
     const { imageProvider, fluxModel, fluxBaseUrl, kieImageModel, googleImageModel, wavespeedImageModel, setSettings } = useSettingsStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
@@ -264,6 +264,66 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                         </select>
                     )}
                 </div>
+            </div>
+
+            {/* Visual Flow Mode Selector */}
+            <div className="glass-card p-4" style={{ background: "linear-gradient(135deg, rgba(16,185,129,0.07), rgba(5,150,105,0.04))", borderColor: "rgba(16,185,129,0.25)" }}>
+                <div className="flex items-center gap-2 mb-3">
+                    <span className="text-emerald-400">🎬</span>
+                    <label className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Visual Flow Mode</label>
+                </div>
+                <div className="flex gap-3">
+                    {/* DNA Cover Loop */}
+                    <button
+                        id="flow-mode-dna"
+                        type="button"
+                        onClick={() => setVisualFlowMode('dna_cover_loop')}
+                        className={`flex-1 relative py-3 px-4 rounded-xl border-2 text-left transition-all duration-200 ${
+                            visualFlowMode !== 'story_flow'
+                                ? 'border-emerald-500/70 bg-emerald-500/10 shadow-lg shadow-emerald-500/10'
+                                : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/20'
+                        }`}
+                    >
+                        {visualFlowMode !== 'story_flow' && (
+                            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/60" />
+                        )}
+                        <div className="flex items-center gap-2 mb-1">
+                            <span className="text-base">🧬</span>
+                            <span className="text-sm font-semibold text-white">DNA Cover Loop</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 leading-relaxed">
+                            วนกลับ DNA Cover หลังทุก B-Roll<br />(พฤติกรรมเดิม — Default)
+                        </p>
+                    </button>
+
+                    {/* Story Flow */}
+                    <button
+                        id="flow-mode-story"
+                        type="button"
+                        onClick={() => setVisualFlowMode('story_flow')}
+                        className={`flex-1 relative py-3 px-4 rounded-xl border-2 text-left transition-all duration-200 ${
+                            visualFlowMode === 'story_flow'
+                                ? 'border-violet-500/70 bg-violet-500/10 shadow-lg shadow-violet-500/10'
+                                : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/20'
+                        }`}
+                    >
+                        {visualFlowMode === 'story_flow' && (
+                            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-violet-400 shadow-sm shadow-violet-400/60" />
+                        )}
+                        <div className="flex items-center gap-2 mb-1">
+                            <span className="text-base">🌊</span>
+                            <span className="text-sm font-semibold text-white">Story Flow</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 leading-relaxed">
+                            ค้าง B-Roll จนกว่า Trigger ถัดไป<br />ไม่วนกลับ DNA Cover
+                        </p>
+                    </button>
+                </div>
+                {visualFlowMode === 'story_flow' && (
+                    <p className="mt-2.5 text-[10px] text-violet-400/80 flex items-center gap-1.5">
+                        <span>⚡</span> Story Flow เปิดอยู่ — B-Roll จะค้างต่อเนื่องและไม่ย้อนกลับ DNA Cover ระหว่าง Scene
+                    </p>
+                )}
             </div>
 
             {/* DNA Cover Upload */}
