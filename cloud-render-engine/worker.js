@@ -151,6 +151,23 @@ const worker = new Worker(
 
             // --- Step 4: Initialize Engine & Render ---
             const engine = new VideoEngine(workDir);
+
+            // Re-measure actual audio durations via ffprobe to prevent subtitle drift.
+            // Frontend-stored scene.duration may differ slightly from actual file length
+            // (ElevenLabs silence padding variation). Accumulates across scenes → subtitle delay.
+            scriptData.scenes.forEach((scene, idx) => {
+                if (scene.audioFile) {
+                    const audioPath = path.join(workDir, scene.audioFile);
+                    if (fs.existsSync(audioPath)) {
+                        const measured = getAudioDuration(audioPath);
+                        if (scene.duration && Math.abs(measured - scene.duration) > 0.05) {
+                            console.log(`[Worker] Scene ${idx} duration corrected: ${scene.duration.toFixed(2)}s → ${measured.toFixed(2)}s (Δ${(measured - scene.duration).toFixed(3)}s)`);
+                        }
+                        scene.duration = measured;
+                    }
+                }
+            });
+
             engine.loadScript(scriptData);
 
             console.log('[Worker] Scene 1 data:', JSON.stringify(scriptData.scenes[0], null, 2));
