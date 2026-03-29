@@ -266,6 +266,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
         let currentTime = 0;
         const voiceSpeed = renderConfig.voiceSpeed || 1.0;
+        // ElevenLabs TTS adds ~0.3-0.5s silence before speech. Whisper timestamps include this.
+        // Shift subtitles earlier by PRE_ROLL so they appear in sync with heard audio.
+        const SUBTITLE_PRE_ROLL = 0.35; // seconds — adjustable if needed
         this.script.scenes.forEach((scene, index) => {
             let duration = (scene.duration || 5) / voiceSpeed;  // scale to actual playback time
             if (index === 0 && renderConfig.bgmIntroDelay) {
@@ -277,9 +280,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if (scene.text) {
                 if (subtitles && subtitles[index] && Array.isArray(subtitles[index])) {
                     subtitles[index].forEach(phrase => {
-                        // Scale Whisper timestamps by voiceSpeed so subtitle matches sped-up audio
-                        const pStart = this.formatAssTime(currentTime + phrase.start / voiceSpeed);
-                        const pEnd = this.formatAssTime(currentTime + phrase.end / voiceSpeed);
+                        // Scale Whisper timestamps by voiceSpeed + apply pre-roll to compensate TTS silence
+                        const rawStart = phrase.start / voiceSpeed - SUBTITLE_PRE_ROLL;
+                        const rawEnd   = phrase.end   / voiceSpeed - SUBTITLE_PRE_ROLL;
+                        const pStart = this.formatAssTime(currentTime + Math.max(0, rawStart));
+                        const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, rawEnd));
                         const cleanText = this._normalizeThai(phrase.text).replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,{\\pos(${subX},${subY})}${cleanText}\n`;
                     });
