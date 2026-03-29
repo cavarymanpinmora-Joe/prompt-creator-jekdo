@@ -233,7 +233,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     minY = Math.min(minY, textTop);
                     maxY = Math.max(maxY, textBottom);
                 });
-                const padding = Math.round(ostItems[0].fontSize * 0.6);
+                const padding = Math.round(ostItems[0].fontSize * 0.2);
                 const stripTop = Math.max(0, Math.round(minY - padding));
                 const stripHeight = Math.round(maxY - minY + padding * 2);
                 // ASS drawing: full-width semi-transparent black rectangle (left edge → right edge)
@@ -288,7 +288,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,2,40,40,${marginV},1
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,2,80,80,${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
