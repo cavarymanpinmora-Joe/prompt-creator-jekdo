@@ -755,6 +755,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             });
 
             if (hasAudio) {
+                // Short Mode: no audio fade (seamless concat), DNA Cover Loop: 0.4s fade
+                const AUDIO_FADE = isShortProfile ? 0 : 0.4;
+
                 if (audioInputsCount > 1) {
                     if (SCENE_GAP_SECONDS > 0) {
                         const paddedStreams = [];
@@ -762,15 +765,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         const atempoFilter = voiceSpeed !== 1.0 ? `,atempo=${voiceSpeed}` : '';
                         for (let i = 0; i < audioInputsCount; i++) {
                             const sceneDur = (this.script.scenes[i]?.duration || 5) / voiceSpeed;
-                            // [Audio Fade] Fade in 0.4s at start, fade out 0.4s before end of each scene
-                            const AUDIO_FADE = 0.4;
                             const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
                             if (i < audioInputsCount - 1) {
                                 const padDuration = sceneDur + SCENE_GAP_SECONDS;
-                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE},apad,atrim=0:${padDuration}[aPad_${i}]`);
+                                if (AUDIO_FADE > 0) {
+                                    complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE},apad,atrim=0:${padDuration}[aPad_${i}]`);
+                                } else {
+                                    complexFilters.push(`[${audioStartIdx + i}:a]${atempoFilter ? atempoFilter.slice(1) + ',' : ''}apad,atrim=0:${padDuration}[aPad_${i}]`);
+                                }
                                 paddedStreams.push(`[aPad_${i}]`);
                             } else {
-                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
+                                if (AUDIO_FADE > 0) {
+                                    complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
+                                } else {
+                                    complexFilters.push(`[${audioStartIdx + i}:a]${atempoFilter ? atempoFilter.slice(1) : 'anull'}[aFaded_${i}]`);
+                                }
                                 paddedStreams.push(`[aFaded_${i}]`);
                             }
                         }
@@ -781,9 +790,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         const audioStreams = [];
                         for (let i = 0; i < audioInputsCount; i++) {
                             const sceneDur = (this.script.scenes[i]?.duration || 5) / voiceSpeed;
-                            const AUDIO_FADE = 0.4;
                             const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
-                            complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
+                            if (AUDIO_FADE > 0) {
+                                complexFilters.push(`[${audioStartIdx + i}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[aFaded_${i}]`);
+                            } else {
+                                complexFilters.push(`[${audioStartIdx + i}:a]${atempoFilter ? atempoFilter.slice(1) : 'anull'}[aFaded_${i}]`);
+                            }
                             audioStreams.push(`[aFaded_${i}]`);
                         }
                         complexFilters.push(`${audioStreams.join('')}concat=n=${audioInputsCount}:v=0:a=1,asetpts=N/SR/TB[baseAudioRaw]`);
@@ -792,9 +804,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     const voiceSpeed = renderConfig.voiceSpeed || 1.0;
                     const atempoFilter = voiceSpeed !== 1.0 ? `,atempo=${voiceSpeed}` : '';
                     const sceneDur = (this.script.scenes[0]?.duration || 5) / voiceSpeed;
-                    const AUDIO_FADE = 0.4;
                     const fadeOutStart = Math.max(0, sceneDur - AUDIO_FADE);
-                    complexFilters.push(`[${audioStartIdx}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[baseAudioRaw]`);
+                    if (AUDIO_FADE > 0) {
+                        complexFilters.push(`[${audioStartIdx}:a]afade=t=in:d=${AUDIO_FADE}${atempoFilter},afade=t=out:st=${fadeOutStart}:d=${AUDIO_FADE}[baseAudioRaw]`);
+                    } else {
+                        complexFilters.push(`[${audioStartIdx}:a]${atempoFilter ? atempoFilter.slice(1) : 'anull'}[baseAudioRaw]`);
+                    }
                 }
 
                 if (renderConfig.bgmIntroDelay > 0) {
