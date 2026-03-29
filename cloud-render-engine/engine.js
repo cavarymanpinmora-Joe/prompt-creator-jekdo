@@ -400,175 +400,331 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             let finalVideoMap = '[baseVideo]';
             currentInputIndex++;
 
-            // --- On-Screen Text (burned BEFORE B-Roll — shows only on DNA Cover) ---
-            if (renderConfig.enableSubs) {
-                const tempOstPath = path.join(this.workDir, 'temp_ost.ass');
-                try {
-                    this.generateOstAssFile(tempOstPath, renderConfig, SCENE_GAP_SECONDS);
-                    const escapedOst = tempOstPath.replace(/\\/g, '/').replace(/:/g, '\\:');
-                    const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}ass='${escapedOst}':fontsdir='${fontsDir}':shaping=complex[videoWithOst]`);
-                    finalVideoMap = '[videoWithOst]';
-                } catch (err) {
-                    console.error('OST generation failed:', err);
-                }
-            }
+            // Read visualFlowMode once (outside any loop)
+            const visualFlowMode = this.script.projectInfo?.visualFlowMode || 'dna_cover_loop';
+            console.log(`[Engine] visualFlowMode=${visualFlowMode}`);
 
-            // --- B-Rolls / Scene Images (overlaid ON TOP of DNA Cover + OST) ---
-            let videoTime = 0;
-            this.script.scenes.forEach((scene, index) => {
-                const voiceSpeed = renderConfig.voiceSpeed || 1.0;
-                let actualDuration = (scene.duration || 5) / voiceSpeed;
-                if (index === 0 && renderConfig.bgmIntroDelay) {
-                    actualDuration += renderConfig.bgmIntroDelay;
-                }
-                if (index === this.script.scenes.length - 1 && renderConfig.bgmOutroDelay) {
-                    actualDuration += renderConfig.bgmOutroDelay;
-                }
+            // ═══════════════════════════════════════════════════════════
+            // STORY FLOW — Global B-Roll Timeline (cross-scene, no DNA return)
+            // ═══════════════════════════════════════════════════════════
+            if (visualFlowMode === 'story_flow') {
 
-                let overlays = [];
-                const sceneSubs = (subtitles && subtitles[index]) ? subtitles[index] : [];
+                // Phase 1: Collect ALL B-rolls across ALL scenes with absolute timestamps
+                const sfAllBrolls = [];
+                let sfVideoTime = 0;
 
-                if (scene.visualCues && scene.visualCues.length > 0) {
-                    scene.visualCues.forEach((cue, cueIdx) => {
-                        if (cue.enabled === false) return;
-                        if (!cue.imageFile) return;
-                        const imgPath = path.join(this.workDir, cue.imageFile);
-                        if (!fs.existsSync(imgPath)) return;
+                this.script.scenes.forEach((scene, sceneIdx) => {
+                    const voiceSpeed = renderConfig.voiceSpeed || 1.0;
+                    let actualDuration = (scene.duration || 5) / voiceSpeed;
+                    if (sceneIdx === 0 && renderConfig.bgmIntroDelay) actualDuration += renderConfig.bgmIntroDelay;
+                    if (sceneIdx === this.script.scenes.length - 1 && renderConfig.bgmOutroDelay) actualDuration += renderConfig.bgmOutroDelay;
 
-                        let bRollStart = coverDuration;
-                        let matchFound = false;
-                        if (sceneSubs.length > 0 && cue.triggerText) {
-                            const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
-                            if (cleanTrigger.length > 0) {
-                                // Improved matching: longer window (35 chars) + more sliding offsets (0-8)
-                                let match = null;
-                                const maxLen = Math.min(cleanTrigger.length, 35);
-                                for (let offset = 0; offset <= 8 && !match; offset++) {
-                                    for (let fragLen = maxLen; fragLen >= 6 && !match; fragLen -= 4) {
-                                        const fragment = cleanTrigger.substring(offset, offset + fragLen);
-                                        if (fragment.length >= 6) {
-                                            match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '').includes(fragment));
+                    const sceneSubs = (subtitles && subtitles[sceneIdx]) ? subtitles[sceneIdx] : [];
+
+                    if (scene.visualCues && scene.visualCues.length > 0) {
+                        scene.visualCues.forEach((cue, cueIdx) => {
+                            if (cue.enabled === false || !cue.imageFile) return;
+                            const imgPath = path.join(this.workDir, cue.imageFile);
+                            if (!fs.existsSync(imgPath)) return;
+
+                            // TriggerText matching (same logic as DNA Cover Loop)
+                            let bRollRelStart = coverDuration;
+                            let matchFound = false;
+                            if (sceneSubs.length > 0 && cue.triggerText) {
+                                const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
+                                if (cleanTrigger.length > 0) {
+                                    let match = null;
+                                    const maxLen = Math.min(cleanTrigger.length, 35);
+                                    for (let offset = 0; offset <= 8 && !match; offset++) {
+                                        for (let fragLen = maxLen; fragLen >= 6 && !match; fragLen -= 4) {
+                                            const fragment = cleanTrigger.substring(offset, offset + fragLen);
+                                            if (fragment.length >= 6) {
+                                                match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '').includes(fragment));
+                                            }
                                         }
                                     }
+                                    if (match) {
+                                        bRollRelStart = Math.max(match.start, coverDuration);
+                                        matchFound = true;
+                                    }
                                 }
-                                if (match) {
-                                    bRollStart = Math.max(match.start, coverDuration);
-                                    matchFound = true;
-                                }
+                            } else if (cueIdx > 0) {
+                                bRollRelStart = coverDuration + (cueIdx * bRollDuration);
                             }
-                        } else if (cueIdx > 0) {
-                            bRollStart = coverDuration + (cueIdx * bRollDuration);
+
+                            const absoluteStart = sfVideoTime + bRollRelStart;
+                            sfAllBrolls.push({ imgPath, absoluteStart, id: `sf_${sceneIdx}_${cueIdx}` });
+                            console.log(`[Story Flow] Collected: scene=${sceneIdx} cue=${cueIdx} absStart=${absoluteStart.toFixed(2)}s trigger="${(cue.triggerText || '').substring(0, 30)}" match=${matchFound}`);
+                        });
+                    } else if (scene.imageFile) {
+                        const imgPath = path.join(this.workDir, scene.imageFile);
+                        if (fs.existsSync(imgPath)) {
+                            sfAllBrolls.push({
+                                imgPath,
+                                absoluteStart: sfVideoTime + Math.min(coverDuration, actualDuration),
+                                id: `sf_${sceneIdx}_0`
+                            });
                         }
-                        console.log(`[B-Roll] Scene ${index} Cue ${cueIdx}: triggerText="${(cue.triggerText || '').substring(0, 30)}" → ${matchFound ? `MATCHED at ${bRollStart.toFixed(1)}s` : `FALLBACK at ${bRollStart.toFixed(1)}s`}`);
-                        overlays.push({ imgPath, bRollStart, id: `bRoll_${index}_${cueIdx}` });
-                    });
-                } else if (scene.imageFile) {
-                    const imgPath = path.join(this.workDir, scene.imageFile);
-                    if (fs.existsSync(imgPath)) {
-                        overlays.push({ imgPath, bRollStart: Math.min(coverDuration, actualDuration), id: `bRoll_${index}` });
                     }
-                }
 
-                overlays.sort((a, b) => a.bRollStart - b.bRollStart);
+                    sfVideoTime += actualDuration;
+                    if (sceneIdx < this.script.scenes.length - 1) sfVideoTime += SCENE_GAP_SECONDS;
+                });
 
-                // Determine Visual Flow Mode (fallback to dna_cover_loop for backward compatibility)
-                const visualFlowMode = this.script.projectInfo?.visualFlowMode || 'dna_cover_loop';
+                // Phase 2: Sort by absoluteStart → assign cross-scene durations
+                sfAllBrolls.sort((a, b) => a.absoluteStart - b.absoluteStart);
+                console.log(`[Story Flow] Total B-rolls collected: ${sfAllBrolls.length}`);
 
-                for (let j = 0; j < overlays.length; j++) {
-                    const overlay = overlays[j];
-                    const remainingAfterStart = actualDuration - overlay.bRollStart;
-                    let displayDuration;
+                // Phase 3: Build FFmpeg filters for each B-roll
+                sfAllBrolls.forEach((broll, i) => {
+                    const nextAbsStart = i < sfAllBrolls.length - 1 ? sfAllBrolls[i + 1].absoluteStart : totalDuration;
+                    const displayDuration = Math.min(nextAbsStart - broll.absoluteStart, totalDuration - broll.absoluteStart);
+                    if (displayDuration <= 0 || broll.absoluteStart >= totalDuration) return;
 
-                    if (j < overlays.length - 1) {
-                        // Intermediate B-roll: hold until next B-roll's triggerText (same for both modes)
-                        displayDuration = overlays[j + 1].bRollStart - overlay.bRollStart;
-                    } else if (visualFlowMode === 'story_flow' && index < this.script.scenes.length - 1) {
-                        // [Story Flow] Last B-roll in this scene: hold to end of scene, no DNA Cover return
-                        displayDuration = remainingAfterStart;
-                        console.log(`[Story Flow] Scene ${index} Cue ${j}: holding B-roll to end of scene (no DNA return)`);
+                    command.input(broll.imgPath);
+                    let bRollFilter = `[${currentInputIndex}:v]`;
+
+                    if (renderConfig.enableZoom) {
+                        const zoomFactor = "min(zoom+0.0015,1.5)";
+                        const totalFrames = Math.round(displayDuration * fps);
+                        bRollFilter += `scale=8000:-1,zoompan=z='${zoomFactor}':d=${totalFrames}:s=${resStringFx}:fps=${fps},format=rgba`;
                     } else {
-                        // [DNA Cover Loop] Last (or only) B-roll: use bRollDuration, then return to DNA Cover
-                        displayDuration = Math.min(bRollDuration, remainingAfterStart);
+                        command.inputOptions([`-loop 1`, `-t ${displayDuration}`]);
+                        bRollFilter += `scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,fps=${fps},format=rgba`;
                     }
 
-                    if (displayDuration > 0 && overlay.bRollStart < actualDuration) {
-                        command.input(overlay.imgPath);
-                        let bRollFilter = `[${currentInputIndex}:v]`;
-
-                        if (renderConfig.enableZoom) {
-                            const zoomFactor = "min(zoom+0.0015,1.5)";
-                            const totalFrames = displayDuration * fps;
-                            bRollFilter += `scale=8000:-1,zoompan=z='${zoomFactor}':d=${totalFrames}:s=${resStringFx}:fps=${fps},format=rgba`;
-                        } else {
-                            command.inputOptions([`-loop 1`, `-t ${displayDuration}`]);
-                            bRollFilter += `scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,fps=${fps},format=rgba`;
-                        }
-
-                        if (renderConfig.enableFade) {
-                            const isFirst = (j === 0);
-                            const isLast = (j === overlays.length - 1);
-                            const fadeOutStart = Math.max(0, displayDuration - FADE_DURATION_SEC);
-                            // Continuous flow: fade-in only on first B-roll, fade-out only on last
-                            if (isFirst && isLast) {
-                                bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
-                            } else if (isFirst) {
-                                bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1`;
-                            } else if (isLast) {
-                                bRollFilter += `,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
-                            }
-                            // Middle B-rolls: no fade (seamless transition)
-                            if (!isFirst && !isLast) {
-                                bRollFilter += `,colorchannelmixer=aa=1`;
-                            }
+                    if (renderConfig.enableFade) {
+                        const isFirst = i === 0;
+                        const isLast = i === sfAllBrolls.length - 1;
+                        const fadeOutStart = Math.max(0, displayDuration - FADE_DURATION_SEC);
+                        if (isFirst && isLast) {
+                            bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
+                        } else if (isFirst) {
+                            bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1`;
+                        } else if (isLast) {
+                            bRollFilter += `,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
                         } else {
                             bRollFilter += `,colorchannelmixer=aa=1`;
                         }
+                    } else {
+                        bRollFilter += `,colorchannelmixer=aa=1`;
+                    }
 
-                        bRollFilter += `[${overlay.id}]`;
-                        complexFilters.push(bRollFilter);
+                    bRollFilter += `[${broll.id}]`;
+                    complexFilters.push(bRollFilter);
+                    complexFilters.push(`[${broll.id}]setpts=PTS+${broll.absoluteStart}/TB[pts_${broll.id}]`);
+                    complexFilters.push(`${finalVideoMap}[pts_${broll.id}]overlay=shortest=0:eval=init:enable='between(t,${broll.absoluteStart},${broll.absoluteStart + displayDuration})'[vid_${broll.id}]`);
+                    finalVideoMap = `[vid_${broll.id}]`;
+                    currentInputIndex++;
 
-                        const bRollAbsoluteStart = videoTime + overlay.bRollStart;
-                        complexFilters.push(`[${overlay.id}]setpts=PTS+${bRollAbsoluteStart}/TB[pts_${overlay.id}]`);
-                        complexFilters.push(`${finalVideoMap}[pts_${overlay.id}]overlay=shortest=0:eval=init:enable='between(t,${bRollAbsoluteStart},${bRollAbsoluteStart + displayDuration})'[vid_${overlay.id}]`);
+                    console.log(`[Story Flow] B-roll ${i}: absStart=${broll.absoluteStart.toFixed(2)}s dur=${displayDuration.toFixed(2)}s → holds to ${(broll.absoluteStart + displayDuration).toFixed(2)}s`);
+                });
 
-                        finalVideoMap = `[vid_${overlay.id}]`;
-                        currentInputIndex++;
+                // --- Story Flow Layer 2: Overlay (Smoke/Dust) ---
+                const sfOverlayPath = renderConfig.customOverlayPath;
+                if (sfOverlayPath && fs.existsSync(sfOverlayPath)) {
+                    command.input(sfOverlayPath).inputOptions(['-stream_loop', '-1']);
+                    const overlayIndex = currentInputIndex++;
+                    const opacity = renderConfig.overlayOpacity !== undefined ? renderConfig.overlayOpacity : 0.5;
+                    complexFilters.push(`[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},colorkey=black:0.1:0.2,format=rgba[sfScaledOverlay]`);
+                    complexFilters.push(`[sfScaledOverlay]colorchannelmixer=aa=${opacity}[sfFadedOverlay]`);
+                    complexFilters.push(`${finalVideoMap}[sfFadedOverlay]overlay=shortest=1[sfAfterOverlay]`);
+                    finalVideoMap = '[sfAfterOverlay]';
+                }
+
+                // --- Story Flow Layer 3: OST + Subtitles (topmost — visible over B-Roll & Overlay) ---
+                if (renderConfig.enableSubs) {
+                    // OST on top
+                    const tempOstPath = path.join(this.workDir, 'temp_ost_sf.ass');
+                    try {
+                        this.generateOstAssFile(tempOstPath, renderConfig, SCENE_GAP_SECONDS);
+                        const escapedOst = tempOstPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                        const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
+                        complexFilters.push(`${finalVideoMap}ass='${escapedOst}':fontsdir='${fontsDir}':shaping=complex[sfWithOst]`);
+                        finalVideoMap = '[sfWithOst]';
+                    } catch (err) {
+                        console.error('[Story Flow] OST generation failed:', err);
+                    }
+                    // Subtitles on top of OST
+                    const tempSubPath = path.join(this.workDir, 'temp_subs_sf.ass');
+                    try {
+                        this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
+                        const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                        const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
+                        complexFilters.push(`${finalVideoMap}ass='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[sfWithSubs]`);
+                        finalVideoMap = '[sfWithSubs]';
+                    } catch (err) {
+                        console.error('[Story Flow] Subtitle generation failed:', err);
                     }
                 }
 
-                videoTime += actualDuration;
-                if (index < this.script.scenes.length - 1) {
-                    videoTime += SCENE_GAP_SECONDS;
-                }
-            });
+            } else {
+            // ═══════════════════════════════════════════════════════════
+            // DNA COVER LOOP — Original logic (UNTOUCHED)
+            // ═══════════════════════════════════════════════════════════
 
-            // --- Video Overlay (Smoke/Dust/etc.) ---
-            const overlayPath = renderConfig.customOverlayPath;
-            if (overlayPath && fs.existsSync(overlayPath)) {
-                command.input(overlayPath).inputOptions(['-stream_loop', '-1']);
-                const overlayIndex = currentInputIndex;
-                currentInputIndex++;
-                const opacity = renderConfig.overlayOpacity !== undefined ? renderConfig.overlayOpacity : 0.5;
-                complexFilters.push(`[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},colorkey=black:0.1:0.2,format=rgba[scaledOverlay]`);
-                complexFilters.push(`[scaledOverlay]colorchannelmixer=aa=${opacity}[fadedOverlay]`);
-                complexFilters.push(`${finalVideoMap}[fadedOverlay]overlay=shortest=1[finalVideo]`);
-                finalVideoMap = '[finalVideo]';
-            }
-
-            // --- Subtitles (TOPMOST LAYER — always visible over B-Roll & Overlay) ---
-            if (renderConfig.enableSubs) {
-                const tempSubPath = path.join(this.workDir, 'temp_subs.ass');
-                try {
-                    this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
-                    const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
-                    const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                    complexFilters.push(`${finalVideoMap}ass='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[videoWithSubs]`);
-                    finalVideoMap = '[videoWithSubs]';
-                } catch (err) {
-                    console.error('Subtitle generation failed:', err);
+                // --- On-Screen Text (burned BEFORE B-Roll — shows only on DNA Cover) ---
+                if (renderConfig.enableSubs) {
+                    const tempOstPath = path.join(this.workDir, 'temp_ost.ass');
+                    try {
+                        this.generateOstAssFile(tempOstPath, renderConfig, SCENE_GAP_SECONDS);
+                        const escapedOst = tempOstPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                        const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
+                        complexFilters.push(`${finalVideoMap}ass='${escapedOst}':fontsdir='${fontsDir}':shaping=complex[videoWithOst]`);
+                        finalVideoMap = '[videoWithOst]';
+                    } catch (err) {
+                        console.error('OST generation failed:', err);
+                    }
                 }
-            }
+
+                // --- B-Rolls / Scene Images (overlaid ON TOP of DNA Cover + OST) ---
+                let videoTime = 0;
+                this.script.scenes.forEach((scene, index) => {
+                    const voiceSpeed = renderConfig.voiceSpeed || 1.0;
+                    let actualDuration = (scene.duration || 5) / voiceSpeed;
+                    if (index === 0 && renderConfig.bgmIntroDelay) {
+                        actualDuration += renderConfig.bgmIntroDelay;
+                    }
+                    if (index === this.script.scenes.length - 1 && renderConfig.bgmOutroDelay) {
+                        actualDuration += renderConfig.bgmOutroDelay;
+                    }
+
+                    let overlays = [];
+                    const sceneSubs = (subtitles && subtitles[index]) ? subtitles[index] : [];
+
+                    if (scene.visualCues && scene.visualCues.length > 0) {
+                        scene.visualCues.forEach((cue, cueIdx) => {
+                            if (cue.enabled === false) return;
+                            if (!cue.imageFile) return;
+                            const imgPath = path.join(this.workDir, cue.imageFile);
+                            if (!fs.existsSync(imgPath)) return;
+
+                            let bRollStart = coverDuration;
+                            let matchFound = false;
+                            if (sceneSubs.length > 0 && cue.triggerText) {
+                                const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
+                                if (cleanTrigger.length > 0) {
+                                    let match = null;
+                                    const maxLen = Math.min(cleanTrigger.length, 35);
+                                    for (let offset = 0; offset <= 8 && !match; offset++) {
+                                        for (let fragLen = maxLen; fragLen >= 6 && !match; fragLen -= 4) {
+                                            const fragment = cleanTrigger.substring(offset, offset + fragLen);
+                                            if (fragment.length >= 6) {
+                                                match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '').includes(fragment));
+                                            }
+                                        }
+                                    }
+                                    if (match) {
+                                        bRollStart = Math.max(match.start, coverDuration);
+                                        matchFound = true;
+                                    }
+                                }
+                            } else if (cueIdx > 0) {
+                                bRollStart = coverDuration + (cueIdx * bRollDuration);
+                            }
+                            console.log(`[B-Roll] Scene ${index} Cue ${cueIdx}: triggerText="${(cue.triggerText || '').substring(0, 30)}" → ${matchFound ? `MATCHED at ${bRollStart.toFixed(1)}s` : `FALLBACK at ${bRollStart.toFixed(1)}s`}`);
+                            overlays.push({ imgPath, bRollStart, id: `bRoll_${index}_${cueIdx}` });
+                        });
+                    } else if (scene.imageFile) {
+                        const imgPath = path.join(this.workDir, scene.imageFile);
+                        if (fs.existsSync(imgPath)) {
+                            overlays.push({ imgPath, bRollStart: Math.min(coverDuration, actualDuration), id: `bRoll_${index}` });
+                        }
+                    }
+
+                    overlays.sort((a, b) => a.bRollStart - b.bRollStart);
+
+                    for (let j = 0; j < overlays.length; j++) {
+                        const overlay = overlays[j];
+                        const remainingAfterStart = actualDuration - overlay.bRollStart;
+                        let displayDuration;
+
+                        if (j < overlays.length - 1) {
+                            // Intermediate B-roll: hold until next B-roll's triggerText
+                            displayDuration = overlays[j + 1].bRollStart - overlay.bRollStart;
+                        } else {
+                            // Last (or only) B-roll: use bRollDuration, then return to DNA Cover
+                            displayDuration = Math.min(bRollDuration, remainingAfterStart);
+                        }
+
+                        if (displayDuration > 0 && overlay.bRollStart < actualDuration) {
+                            command.input(overlay.imgPath);
+                            let bRollFilter = `[${currentInputIndex}:v]`;
+
+                            if (renderConfig.enableZoom) {
+                                const zoomFactor = "min(zoom+0.0015,1.5)";
+                                const totalFrames = displayDuration * fps;
+                                bRollFilter += `scale=8000:-1,zoompan=z='${zoomFactor}':d=${totalFrames}:s=${resStringFx}:fps=${fps},format=rgba`;
+                            } else {
+                                command.inputOptions([`-loop 1`, `-t ${displayDuration}`]);
+                                bRollFilter += `scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},setsar=1,fps=${fps},format=rgba`;
+                            }
+
+                            if (renderConfig.enableFade) {
+                                const isFirst = (j === 0);
+                                const isLast = (j === overlays.length - 1);
+                                const fadeOutStart = Math.max(0, displayDuration - FADE_DURATION_SEC);
+                                if (isFirst && isLast) {
+                                    bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
+                                } else if (isFirst) {
+                                    bRollFilter += `,fade=t=in:st=0:d=${FADE_DURATION_SEC}:alpha=1`;
+                                } else if (isLast) {
+                                    bRollFilter += `,fade=t=out:st=${fadeOutStart}:d=${FADE_DURATION_SEC}:alpha=1`;
+                                }
+                                if (!isFirst && !isLast) {
+                                    bRollFilter += `,colorchannelmixer=aa=1`;
+                                }
+                            } else {
+                                bRollFilter += `,colorchannelmixer=aa=1`;
+                            }
+
+                            bRollFilter += `[${overlay.id}]`;
+                            complexFilters.push(bRollFilter);
+
+                            const bRollAbsoluteStart = videoTime + overlay.bRollStart;
+                            complexFilters.push(`[${overlay.id}]setpts=PTS+${bRollAbsoluteStart}/TB[pts_${overlay.id}]`);
+                            complexFilters.push(`${finalVideoMap}[pts_${overlay.id}]overlay=shortest=0:eval=init:enable='between(t,${bRollAbsoluteStart},${bRollAbsoluteStart + displayDuration})'[vid_${overlay.id}]`);
+
+                            finalVideoMap = `[vid_${overlay.id}]`;
+                            currentInputIndex++;
+                        }
+                    }
+
+                    videoTime += actualDuration;
+                    if (index < this.script.scenes.length - 1) {
+                        videoTime += SCENE_GAP_SECONDS;
+                    }
+                });
+
+                // --- Video Overlay (Smoke/Dust/etc.) ---
+                const overlayPath = renderConfig.customOverlayPath;
+                if (overlayPath && fs.existsSync(overlayPath)) {
+                    command.input(overlayPath).inputOptions(['-stream_loop', '-1']);
+                    const overlayIndex = currentInputIndex;
+                    currentInputIndex++;
+                    const opacity = renderConfig.overlayOpacity !== undefined ? renderConfig.overlayOpacity : 0.5;
+                    complexFilters.push(`[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},colorkey=black:0.1:0.2,format=rgba[scaledOverlay]`);
+                    complexFilters.push(`[scaledOverlay]colorchannelmixer=aa=${opacity}[fadedOverlay]`);
+                    complexFilters.push(`${finalVideoMap}[fadedOverlay]overlay=shortest=1[finalVideo]`);
+                    finalVideoMap = '[finalVideo]';
+                }
+
+                // --- Subtitles (TOPMOST LAYER — always visible over B-Roll & Overlay) ---
+                if (renderConfig.enableSubs) {
+                    const tempSubPath = path.join(this.workDir, 'temp_subs.ass');
+                    try {
+                        this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
+                        const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                        const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
+                        complexFilters.push(`${finalVideoMap}ass='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[videoWithSubs]`);
+                        finalVideoMap = '[videoWithSubs]';
+                    } catch (err) {
+                        console.error('Subtitle generation failed:', err);
+                    }
+                }
+
+            } // end DNA Cover Loop
+
 
             // --- Audio: Voiceover ---
             let hasAudio = false;

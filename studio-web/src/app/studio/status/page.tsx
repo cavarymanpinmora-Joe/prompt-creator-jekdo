@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRenderQueueStore, useSettingsStore } from "@/lib/store";
 import {
     Download, Activity, Trash2, FileArchive, Loader2,
-    CheckCircle2, XCircle, ExternalLink, Clock, Cpu, RefreshCw, Ban
+    CheckCircle2, XCircle, ExternalLink, Clock, Cpu, RefreshCw, Ban, Timer
 } from "lucide-react";
 
 function formatDuration(ms: number): string {
@@ -13,6 +13,16 @@ function formatDuration(ms: number): string {
     const m = Math.floor(s / 60);
     const rem = s % 60;
     return `${m}m ${rem}s`;
+}
+
+function formatRenderTime(startedAt?: number, completedAt?: number): string | null {
+    if (!startedAt || !completedAt) return null;
+    const ms = completedAt - startedAt;
+    const totalSec = Math.floor(ms / 1000);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    if (m === 0) return `${s} วิ`;
+    return `${m} นาที ${s} วิ`;
 }
 
 function StatusChip({ status }: { status: string }) {
@@ -39,6 +49,88 @@ function StatusChip({ status }: { status: string }) {
     );
 }
 
+// Active Job Hero Card — แสดงงานที่กำลัง Render
+function ActiveJobCard({
+    job, now, cancelling, onCancel, cloudApi
+}: {
+    job: import("@/lib/store").RenderJob;
+    now: number;
+    cancelling: string | null;
+    onCancel: (id: string) => void;
+    cloudApi: string;
+}) {
+    return (
+        <div className="relative glass-card rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-950/40 via-black/60 to-violet-950/30 overflow-hidden p-5 flex-1 min-w-0">
+            {/* Animated background glow */}
+            <div className="absolute inset-0 bg-gradient-to-r from-blue-600/5 to-violet-600/5 animate-pulse pointer-events-none" />
+
+            {/* Top thin progress line */}
+            <div className="absolute top-0 left-0 right-0 h-1 bg-black/40">
+                <div
+                    className="h-full bg-gradient-to-r from-blue-500 via-violet-500 to-indigo-400 transition-all duration-1000 ease-out"
+                    style={{ width: `${job.progress}%` }}
+                />
+            </div>
+
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1.5">
+                        <StatusChip status={job.status} />
+                        <span className="text-[10px] text-white/30 font-mono">#{job.jobId.slice(0, 8)}</span>
+                    </div>
+                    <h3 className="text-base font-bold text-white leading-snug line-clamp-2" title={job.projectName}>
+                        {job.projectName}
+                    </h3>
+                    <p className="text-xs text-white/40 mt-1 flex items-center gap-1.5">
+                        <Clock size={11} />
+                        เริ่ม {new Date(job.createdAt).toLocaleTimeString('th-TH')}
+                        <span className="text-white/20">•</span>
+                        ผ่านไป {formatDuration(now - job.createdAt)}
+                    </p>
+                </div>
+                <div className="text-right shrink-0">
+                    <span className="text-3xl font-black text-white tabular-nums">{job.progress}</span>
+                    <span className="text-base font-bold text-white/50">%</span>
+                </div>
+            </div>
+
+            {/* Progress bar */}
+            <div className="h-2.5 w-full bg-black/50 rounded-full overflow-hidden mb-2">
+                <div
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-indigo-400 transition-all duration-1000 ease-out shadow-[0_0_12px_rgba(99,102,241,0.5)]"
+                    style={{ width: `${job.progress}%` }}
+                />
+            </div>
+
+            {/* Progress segments */}
+            <div className="flex gap-0.5 mb-4">
+                {Array.from({ length: 20 }).map((_, i) => (
+                    <div key={i}
+                        className={`flex-1 h-0.5 rounded-full transition-all duration-500 ${(i + 1) * 5 <= job.progress ? 'bg-violet-400/80' : 'bg-white/5'}`}
+                    />
+                ))}
+            </div>
+
+            {/* Stats + Cancel */}
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3 text-[10px] text-white/40 flex-wrap">
+                    <span className="flex items-center gap-1"><Cpu size={10} /> NVIDIA L4 GPU</span>
+                    <span className="text-white/10">|</span>
+                    <span>1080p • H264 NVENC</span>
+                </div>
+                <button
+                    onClick={() => onCancel(job.jobId)}
+                    disabled={cancelling === job.jobId}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/40 border border-red-500/30 text-red-300 rounded-lg text-xs font-medium transition-colors disabled:opacity-50">
+                    {cancelling === job.jobId ? <Loader2 size={11} className="animate-spin" /> : <Ban size={11} />}
+                    ยกเลิก
+                </button>
+            </div>
+        </div>
+    );
+}
+
 export default function StatusPage() {
     const { jobs, updateJob, removeJob, clearCompleted } = useRenderQueueStore();
     const { cloudRenderApi } = useSettingsStore();
@@ -51,7 +143,11 @@ export default function StatusPage() {
         try {
             const res = await fetch(`${CLOUD_RENDER_API}/cancel/${jobId}`, { method: 'DELETE' });
             if (res.ok) {
-                useRenderQueueStore.getState().updateJob(jobId, { status: 'failed', error: 'ยกเลิกโดยผู้ใช้' });
+                useRenderQueueStore.getState().updateJob(jobId, {
+                    status: 'failed',
+                    error: 'ยกเลิกโดยผู้ใช้',
+                    completedAt: Date.now(),
+                });
             }
         } catch { /* silent */ } finally {
             setCancelling(null);
@@ -70,13 +166,24 @@ export default function StatusPage() {
                     const res = await fetch(`${CLOUD_RENDER_API}/status/${job.jobId}`);
                     if (res.ok) {
                         const data = await res.json();
-                        useRenderQueueStore.getState().updateJob(job.jobId, {
+
+                        // Track startedAt เมื่อ job เปลี่ยนสถานะเป็น active ครั้งแรก
+                        const patch: Partial<import("@/lib/store").RenderJob> = {
                             status: data.state,
                             progress: data.progress || 0,
                             error: data.error,
                             gdriveUrl: data.gdriveUrl,
                             downloadUrl: data.downloadUrl ? `${CLOUD_RENDER_API}${data.downloadUrl}` : undefined,
-                        });
+                        };
+
+                        if (data.state === 'active' && !job.startedAt) {
+                            patch.startedAt = Date.now();
+                        }
+                        if ((data.state === 'completed' || data.state === 'failed') && !job.completedAt) {
+                            patch.completedAt = Date.now();
+                        }
+
+                        useRenderQueueStore.getState().updateJob(job.jobId, patch);
                     }
                 } catch { /* silent */ }
             }
@@ -84,8 +191,10 @@ export default function StatusPage() {
         return () => { clearInterval(clockInterval); clearInterval(pollInterval); };
     }, []);
 
-    const activeJob = jobs.find(j => j.status === 'active' || j.status === 'waiting' || j.status === 'uploading');
-    const completedJobs = jobs.filter(j => j.status === 'completed' || j.status === 'failed');
+    // แยก active jobs (max 2) และ jobs อื่นๆ
+    const activeJobs = jobs.filter(j => j.status === 'active' || j.status === 'uploading');
+    const waitingJobs = jobs.filter(j => j.status === 'waiting');
+    const doneJobs = jobs.filter(j => j.status === 'completed' || j.status === 'failed');
     const pendingJobs = jobs.filter(j => j.status !== 'completed' && j.status !== 'failed');
 
     return (
@@ -109,7 +218,7 @@ export default function StatusPage() {
                         <RefreshCw size={10} className={pendingJobs.length > 0 ? "animate-spin text-blue-400" : ""} />
                         Auto polling 5s
                     </div>
-                    {completedJobs.length > 0 && (
+                    {doneJobs.length > 0 && (
                         <button onClick={clearCompleted}
                             className="px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs text-white/50 hover:text-white flex items-center gap-1.5 transition-colors">
                             <Trash2 size={12} /> ล้างงานที่เสร็จ
@@ -132,156 +241,135 @@ export default function StatusPage() {
             ) : (
                 <div className="space-y-4">
 
-                    {/* ── Active Job Hero Card ── */}
-                    {activeJob && (
-                        <div className="relative glass-card rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-950/40 via-black/60 to-violet-950/30 overflow-hidden p-6">
-                            {/* Animated background glow */}
-                            <div className="absolute inset-0 bg-gradient-to-r from-blue-600/5 to-violet-600/5 animate-pulse pointer-events-none" />
-
-                            {/* Top thin progress line */}
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-black/40">
-                                <div
-                                    className="h-full bg-gradient-to-r from-blue-500 via-violet-500 to-indigo-400 transition-all duration-1000 ease-out"
-                                    style={{ width: `${activeJob.progress}%` }}
-                                />
-                            </div>
-
-                            {/* Header row */}
-                            <div className="flex items-start justify-between gap-4 mb-5">
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <StatusChip status={activeJob.status} />
-                                        <span className="text-[10px] text-white/30 font-mono">#{activeJob.jobId.slice(0, 8)}</span>
-                                    </div>
-                                    <h3 className="text-lg font-bold text-white leading-snug line-clamp-2" title={activeJob.projectName}>
-                                        {activeJob.projectName}
-                                    </h3>
-                                    <p className="text-xs text-white/40 mt-1 flex items-center gap-1.5">
-                                        <Clock size={11} />
-                                        เริ่ม {new Date(activeJob.createdAt).toLocaleTimeString('th-TH')}
-                                        <span className="text-white/20">•</span>
-                                        ผ่านไป {formatDuration(now - activeJob.createdAt)}
-                                    </p>
-                                </div>
-                                <div className="text-right shrink-0">
-                                    <span className="text-4xl font-black text-white tabular-nums">
-                                        {activeJob.progress}
-                                    </span>
-                                    <span className="text-lg font-bold text-white/50">%</span>
-                                </div>
-                            </div>
-
-                            {/* Big progress bar */}
-                            <div className="h-3 w-full bg-black/50 rounded-full overflow-hidden mb-3">
-                                <div
-                                    className="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-indigo-400 transition-all duration-1000 ease-out shadow-[0_0_12px_rgba(99,102,241,0.5)]"
-                                    style={{ width: `${activeJob.progress}%` }}
-                                />
-                            </div>
-
-                            {/* Progress segments visual */}
-                            <div className="flex gap-0.5 mb-4">
-                                {Array.from({ length: 20 }).map((_, i) => (
-                                    <div key={i}
-                                        className={`flex-1 h-1 rounded-full transition-all duration-500 ${(i + 1) * 5 <= activeJob.progress ? 'bg-violet-400/80' : 'bg-white/5'
-                                            }`}
+                    {/* ── Active Jobs (แสดงพร้อมกันสูงสุด 2 งาน) ── */}
+                    {activeJobs.length > 0 && (
+                        <div>
+                            <h3 className="text-xs font-semibold text-blue-400/70 uppercase tracking-widest mb-2 px-1 flex items-center gap-1.5">
+                                <Loader2 size={10} className="animate-spin" />
+                                กำลัง Render อยู่ ({activeJobs.length}/2)
+                            </h3>
+                            <div className={`flex gap-3 ${activeJobs.length === 1 ? '' : 'flex-col sm:flex-row'}`}>
+                                {activeJobs.map(job => (
+                                    <ActiveJobCard
+                                        key={job.jobId}
+                                        job={job}
+                                        now={now}
+                                        cancelling={cancelling}
+                                        onCancel={handleCancel}
+                                        cloudApi={CLOUD_RENDER_API}
                                     />
                                 ))}
-                            </div>
-
-                            {/* Stats row + Cancel button */}
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-4 text-[11px] text-white/40">
-                                    <span className="flex items-center gap-1"><Cpu size={11} /> NVIDIA L4 GPU</span>
-                                    <span className="text-white/10">|</span>
-                                    <span>1080p • H264 NVENC</span>
-                                    <span className="text-white/10">|</span>
-                                    <span>ระบบจะแจ้งเมื่อเสร็จสิ้น</span>
-                                </div>
-                                <button
-                                    onClick={() => handleCancel(activeJob.jobId)}
-                                    disabled={cancelling === activeJob.jobId}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/40 border border-red-500/30 text-red-300 rounded-lg text-xs font-medium transition-colors disabled:opacity-50">
-                                    {cancelling === activeJob.jobId
-                                        ? <Loader2 size={11} className="animate-spin" />
-                                        : <Ban size={11} />}
-                                    ยกเลิก
-                                </button>
                             </div>
                         </div>
                     )}
 
-                    {/* ── Queue List (other jobs) ── */}
-                    {jobs.filter(j => j !== activeJob).length > 0 && (
+                    {/* ── Waiting Jobs ── */}
+                    {waitingJobs.length > 0 && (
                         <div>
-                            {jobs.filter(j => j !== activeJob).length > 0 && (
-                                <h3 className="text-xs font-semibold text-white/40 uppercase tracking-widest mb-2 px-1">
-                                    รายการงานทั้งหมด
-                                </h3>
-                            )}
+                            <h3 className="text-xs font-semibold text-slate-400/60 uppercase tracking-widest mb-2 px-1 flex items-center gap-1.5">
+                                <Clock size={10} />
+                                รอคิว ({waitingJobs.length})
+                            </h3>
                             <div className="space-y-2">
-                                {jobs.filter(j => j !== activeJob).map(job => (
-                                    <div key={job.jobId}
-                                        className={`relative glass-card rounded-xl border overflow-hidden transition-all ${job.status === 'completed'
-                                            ? 'border-emerald-500/20 bg-emerald-950/10'
-                                            : job.status === 'failed'
-                                                ? 'border-red-500/20 bg-red-950/10'
-                                                : 'border-white/10 bg-black/30'
-                                            }`}>
-                                        {/* Top line */}
-                                        {job.status === 'completed' && <div className="absolute top-0 left-0 right-0 h-0.5 bg-emerald-500" />}
-                                        {job.status === 'failed' && <div className="absolute top-0 left-0 right-0 h-0.5 bg-red-500" />}
-
-                                        <div className="flex items-center gap-3 px-4 py-3">
-                                            {/* Status icon */}
-                                            <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-black/30">
-                                                {job.status === 'completed' && <CheckCircle2 className="text-emerald-400" size={18} />}
-                                                {job.status === 'failed' && <XCircle className="text-red-400" size={18} />}
-                                                {job.status === 'waiting' && <Clock className="text-slate-400" size={16} />}
-                                            </div>
-
-                                            {/* Text */}
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-white truncate" title={job.projectName}>
-                                                    {job.projectName.length > 65 ? job.projectName.slice(0, 62) + '…' : job.projectName}
-                                                </p>
-                                                <div className="flex items-center gap-2 mt-0.5">
-                                                    <StatusChip status={job.status} />
-                                                    {job.status === 'failed' && job.error && (
-                                                        <span className="text-[10px] text-red-400/70 truncate max-w-xs">{job.error}</span>
-                                                    )}
-                                                    <span className="text-[10px] text-white/20">
-                                                        {new Date(job.createdAt).toLocaleString('th-TH', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            {/* Actions */}
-                                            <div className="flex items-center gap-2 shrink-0">
-                                                {job.gdriveUrl && (
-                                                    <a href={job.gdriveUrl} target="_blank" rel="noreferrer"
-                                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/30 text-emerald-300 rounded-lg text-xs font-medium transition-colors">
-                                                        <ExternalLink size={12} /> Google Drive
-                                                    </a>
-                                                )}
-                                                <a
-                                                    href={job.status === 'completed' ? `${CLOUD_RENDER_API}/download/${job.jobId}?title=${encodeURIComponent(job.projectName)}` : '#'}
-                                                    target="_blank" rel="noreferrer"
-                                                    onClick={e => job.status !== 'completed' && e.preventDefault()}
-                                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${job.status === 'completed'
-                                                        ? 'bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-300'
-                                                        : 'bg-white/5 border border-white/5 text-white/20 cursor-not-allowed'
-                                                        }`}>
-                                                    <Download size={12} /> ↓ MP4
-                                                </a>
-                                                <button onClick={() => removeJob(job.jobId)}
-                                                    className="p-2 bg-white/5 hover:bg-red-900/20 border border-white/10 hover:border-red-500/30 rounded-lg text-white/25 hover:text-red-400 transition-all" title="ลบ">
-                                                    <Trash2 size={12} />
-                                                </button>
+                                {waitingJobs.map(job => (
+                                    <div key={job.jobId} className="glass-card rounded-xl border border-slate-500/20 bg-slate-950/20 px-4 py-3 flex items-center gap-3">
+                                        <div className="w-8 h-8 rounded-full bg-slate-500/10 flex items-center justify-center shrink-0">
+                                            <Clock className="text-slate-400" size={15} />
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-sm font-semibold text-white/70 truncate">{job.projectName}</p>
+                                            <div className="flex items-center gap-2 mt-0.5">
+                                                <StatusChip status={job.status} />
+                                                <span className="text-[10px] text-white/25">
+                                                    {new Date(job.createdAt).toLocaleTimeString('th-TH')}
+                                                </span>
                                             </div>
                                         </div>
+                                        <button onClick={() => removeJob(job.jobId)}
+                                            className="p-2 bg-white/5 hover:bg-red-900/20 border border-white/10 hover:border-red-500/30 rounded-lg text-white/25 hover:text-red-400 transition-all" title="ลบ">
+                                            <Trash2 size={12} />
+                                        </button>
                                     </div>
                                 ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ── Done Jobs (completed / failed) ── */}
+                    {doneJobs.length > 0 && (
+                        <div>
+                            <h3 className="text-xs font-semibold text-white/40 uppercase tracking-widest mb-2 px-1">
+                                รายการงานที่เสร็จแล้ว
+                            </h3>
+                            <div className="space-y-2">
+                                {doneJobs.map(job => {
+                                    const renderTime = formatRenderTime(job.startedAt, job.completedAt);
+                                    return (
+                                        <div key={job.jobId}
+                                            className={`relative glass-card rounded-xl border overflow-hidden transition-all ${job.status === 'completed'
+                                                ? 'border-emerald-500/20 bg-emerald-950/10'
+                                                : 'border-red-500/20 bg-red-950/10'
+                                                }`}>
+                                            {job.status === 'completed' && <div className="absolute top-0 left-0 right-0 h-0.5 bg-emerald-500" />}
+                                            {job.status === 'failed' && <div className="absolute top-0 left-0 right-0 h-0.5 bg-red-500" />}
+
+                                            <div className="flex items-center gap-3 px-4 py-3">
+                                                {/* Status icon */}
+                                                <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-black/30">
+                                                    {job.status === 'completed' && <CheckCircle2 className="text-emerald-400" size={18} />}
+                                                    {job.status === 'failed' && <XCircle className="text-red-400" size={18} />}
+                                                </div>
+
+                                                {/* Text */}
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-semibold text-white truncate" title={job.projectName}>
+                                                        {job.projectName.length > 65 ? job.projectName.slice(0, 62) + '…' : job.projectName}
+                                                    </p>
+                                                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                                        <StatusChip status={job.status} />
+                                                        {/* ⏱ เวลาที่ใช้ render */}
+                                                        {renderTime && job.status === 'completed' && (
+                                                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400/70 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                                                                <Timer size={9} />
+                                                                ใช้เวลา {renderTime}
+                                                            </span>
+                                                        )}
+                                                        {job.status === 'failed' && job.error && (
+                                                            <span className="text-[10px] text-red-400/70 truncate max-w-xs">{job.error}</span>
+                                                        )}
+                                                        <span className="text-[10px] text-white/20">
+                                                            {new Date(job.createdAt).toLocaleString('th-TH', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                {/* Actions */}
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    {job.gdriveUrl && (
+                                                        <a href={job.gdriveUrl} target="_blank" rel="noreferrer"
+                                                            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/30 text-emerald-300 rounded-lg text-xs font-medium transition-colors">
+                                                            <ExternalLink size={12} /> Google Drive
+                                                        </a>
+                                                    )}
+                                                    <a
+                                                        href={job.status === 'completed' ? `${CLOUD_RENDER_API}/download/${job.jobId}?title=${encodeURIComponent(job.projectName)}` : '#'}
+                                                        target="_blank" rel="noreferrer"
+                                                        onClick={e => job.status !== 'completed' && e.preventDefault()}
+                                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${job.status === 'completed'
+                                                            ? 'bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-300'
+                                                            : 'bg-white/5 border border-white/5 text-white/20 cursor-not-allowed'
+                                                            }`}>
+                                                        <Download size={12} /> ↓ MP4
+                                                    </a>
+                                                    <button onClick={() => removeJob(job.jobId)}
+                                                        className="p-2 bg-white/5 hover:bg-red-900/20 border border-white/10 hover:border-red-500/30 rounded-lg text-white/25 hover:text-red-400 transition-all" title="ลบ">
+                                                        <Trash2 size={12} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     )}

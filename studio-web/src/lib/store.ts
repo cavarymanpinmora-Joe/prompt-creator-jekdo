@@ -813,6 +813,8 @@ export interface RenderJob {
     gdriveUrl?: string;
     downloadUrl?: string;
     createdAt: number;
+    startedAt?: number;      // เวลาที่เริ่ม render จริง (active)
+    completedAt?: number;    // เวลาที่ render เสร็จหรือ failed
 }
 
 interface RenderQueueState {
