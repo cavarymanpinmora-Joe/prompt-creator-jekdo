@@ -78,10 +78,10 @@
 
 ### Preview Logic
 - [x] Keep existing preview behavior for `DNA Cover Loop`
-- [ ] Add preview behavior for `Story Flow`
-- [ ] In `Story Flow`, opening frame may show DNA Cover if available
-- [ ] In `Story Flow`, do not fall back to DNA Cover after a B-roll switch
-- [ ] In `Story Flow`, keep the last active visual until the next trigger
+- [ ] Add preview behavior for `Story Flow` (Canvas Preview)
+- [x] In `Story Flow`, opening frame may show DNA Cover if available
+- [x] In `Story Flow`, do not fall back to DNA Cover after a B-roll switch (Cloud Engine)
+- [x] In `Story Flow`, keep the last active visual until the next trigger (Cloud Engine)
 
 ## Main Mode Work
 
@@ -105,10 +105,15 @@
 
 - [x] Treat missing `visualFlowMode` as `dna_cover_loop`
 - [x] Keep `DNA Cover Loop` engine behavior unchanged
-- [x] Add `Story Flow` logic in renderer
+- [x] Add `Story Flow` logic in renderer (Global Timeline Implementation)
 - [x] If cue asset is missing, skip safely without breaking the scene
 - [x] If only DNA Cover exists, render DNA Cover throughout as usual
 - [x] If DNA Cover + B-rolls exist in `Story Flow`, start with DNA then continue with B-roll hold/switch behavior
+- [x] **Story Flow Layer Restructure:**
+    - [x] Layer 0: DNA Cover
+    - [x] Layer 1: B-Roll Images (Cross-scene hold)
+    - [x] Layer 2: Overlay (Smoke/Dust)
+    - [x] Layer 3: Subtitles & OST (Topmost - Always visible)
 
 ## Backward Compatibility
 
@@ -134,12 +139,18 @@
 - [ ] Main Mode render check
 - [ ] Short Mode render check
 
+### Render Queue & UI Optimization
+- [x] Support monitoring 2 concurrent render jobs (Side-by-side)
+- [x] Track and display render duration (`startedAt`, `completedAt`)
+- [x] Replace Google Drive link with direct ZIP download
+- [x] Match ZIP filename with Project Name (same as MP4)
+
 ### Regression Check
-- [ ] Subtitle still works
-- [ ] On-screen text still works
-- [ ] Existing render options still work
-- [ ] Export ZIP still builds correctly
-- [ ] Cloud render payload remains valid
+- [x] Subtitle still works (Topmost in Story Flow)
+- [x] On-screen text still works (Topmost in Story Flow)
+- [x] Existing render options still work
+- [x] Export ZIP still builds correctly
+- [x] Cloud render payload remains valid
 
 ## Done Criteria
 
