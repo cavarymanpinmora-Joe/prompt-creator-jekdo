@@ -186,9 +186,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
 
         let currentTime = 0;
+        const voiceSpeed = renderConfig.voiceSpeed || 1.0;
         const totalScenes = this.script.scenes.length;
         this.script.scenes.forEach((scene, index) => {
-            let duration = scene.duration || 5;
+            let duration = (scene.duration || 5) / voiceSpeed;  // scale to actual playback time
             if (index === 0 && renderConfig.bgmIntroDelay) {
                 currentTime += renderConfig.bgmIntroDelay;
             }
@@ -217,8 +218,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
                     const ostLines = this.buildOstDialogueLines({
                         effect: this.getOstEffect(ost), startStr, endStr,
-                        // Fix: use ostStart as loop base time so Hook scene glow
-                        // starts at 0s (with BGM), not at bgmIntroDelay offset
                         currentTime: ostStart,
                         duration,
                         posX, posY, fontFamily, fontSize, color, cleanTitle, fadeDur
@@ -266,8 +265,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
 
         let currentTime = 0;
+        const voiceSpeed = renderConfig.voiceSpeed || 1.0;
         this.script.scenes.forEach((scene, index) => {
-            let duration = scene.duration || 5;
+            let duration = (scene.duration || 5) / voiceSpeed;  // scale to actual playback time
             if (index === 0 && renderConfig.bgmIntroDelay) {
                 currentTime += renderConfig.bgmIntroDelay;
             }
@@ -277,8 +277,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if (scene.text) {
                 if (subtitles && subtitles[index] && Array.isArray(subtitles[index])) {
                     subtitles[index].forEach(phrase => {
-                        const pStart = this.formatAssTime(currentTime + phrase.start);
-                        const pEnd = this.formatAssTime(currentTime + phrase.end);
+                        // Scale Whisper timestamps by voiceSpeed so subtitle matches sped-up audio
+                        const pStart = this.formatAssTime(currentTime + phrase.start / voiceSpeed);
+                        const pEnd = this.formatAssTime(currentTime + phrase.end / voiceSpeed);
                         const cleanText = this._normalizeThai(phrase.text).replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,{\\pos(${subX},${subY})}${cleanText}\n`;
                     });
