@@ -223,17 +223,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             // Draw full-width semi-transparent dark strip behind all OST lines
             if (ostItems.length > 0) {
                 const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
-                // Compute vertical bounding box across all OST lines
+                // ASS Alignment=8 (top-center): posY = TOP edge of text
                 let minY = Infinity, maxY = -Infinity;
                 ostItems.forEach(item => {
                     const numLines = (item.cleanTitle.match(/\\N/g) || []).length + 1;
-                    const lineHeight = item.fontSize * 1.3;
-                    const textTop = item.posY - item.fontSize * 0.4;
-                    const textBottom = item.posY + lineHeight * (numLines - 1) + item.fontSize * 0.4;
+                    const textTop = item.posY;                         // posY IS the top of text
+                    const textBottom = item.posY + item.fontSize * numLines;  // bottom of text
                     minY = Math.min(minY, textTop);
                     maxY = Math.max(maxY, textBottom);
                 });
-                const padding = Math.round(ostItems[0].fontSize * 0.2);
+                // Equal padding above & below → text centered in strip
+                const padding = Math.round(ostItems[0].fontSize * 0.35);
                 const stripTop = Math.max(0, Math.round(minY - padding));
                 const stripHeight = Math.round(maxY - minY + padding * 2);
                 // ASS drawing: full-width semi-transparent black rectangle (left edge → right edge)
