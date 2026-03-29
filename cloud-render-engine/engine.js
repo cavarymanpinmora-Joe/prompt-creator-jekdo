@@ -355,8 +355,30 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
             const fps = 30;
             const bRollDuration = config.bRollDuration !== undefined ? parseInt(config.bRollDuration) : 30;
-            const coverDuration = config.coverDuration !== undefined ? parseFloat(config.coverDuration) : 4;
-            console.log(`[Config] bRollDuration=${bRollDuration}s (raw=${config.bRollDuration}), coverDuration=${coverDuration}s`);
+            const isShortProfile = config.profile === 'shorts';
+
+            // --- Cover DNA (Layer 0) ---
+            let dnaPath = path.join(this.workDir, 'cover_dna.png');
+            if (!fs.existsSync(dnaPath)) dnaPath = path.join(this.workDir, 'cover_dna.jpg');
+            // Fallback 1: scene-level imageFile
+            if (!fs.existsSync(dnaPath) && this.script.scenes.length > 0 && this.script.scenes[0].imageFile) {
+                dnaPath = path.join(this.workDir, this.script.scenes[0].imageFile);
+            }
+            // Fallback 2 (Short Mode): first visualCue imageFile of scene 0
+            if (!fs.existsSync(dnaPath) && this.script.scenes.length > 0) {
+                const firstCue = this.script.scenes[0].visualCues?.[0];
+                if (firstCue?.imageFile) {
+                    dnaPath = path.join(this.workDir, firstCue.imageFile);
+                }
+            }
+            const hasDnaCover = fs.existsSync(dnaPath);
+            console.log(`[Engine] DNA cover: ${hasDnaCover ? dnaPath : 'NOT FOUND — using black'}`);
+
+            // Short Mode with no real DNA cover → start B-roll immediately (coverDuration = 0)
+            // DNA Cover Loop always uses user-defined coverDuration
+            const rawCoverDuration = config.coverDuration !== undefined ? parseFloat(config.coverDuration) : 4;
+            const coverDuration = (isShortProfile && !hasDnaCover) ? 0 : rawCoverDuration;
+            console.log(`[Config] bRollDuration=${bRollDuration}s coverDuration=${coverDuration}s (raw=${rawCoverDuration}) isShort=${isShortProfile} hasDNA=${hasDnaCover}`);
 
             const numGaps = Math.max(0, this.script.scenes.length - 1);
             const totalGapDuration = SCENE_GAP_SECONDS * numGaps;
@@ -378,18 +400,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
             totalDuration += totalGapDuration;
 
-            // --- Cover DNA (Layer 0) ---
-            let dnaPath = path.join(this.workDir, 'cover_dna.png');
-            if (!fs.existsSync(dnaPath)) {
-                dnaPath = path.join(this.workDir, 'cover_dna.jpg');
-            }
-            if (!fs.existsSync(dnaPath)) {
-                if (this.script.scenes.length > 0 && this.script.scenes[0].imageFile) {
-                    dnaPath = path.join(this.workDir, this.script.scenes[0].imageFile);
-                }
-            }
-
-            if (fs.existsSync(dnaPath)) {
+            if (hasDnaCover) {
                 command.input(dnaPath);
                 command.inputOptions([`-loop 1`, `-t ${totalDuration}`]);
             } else {

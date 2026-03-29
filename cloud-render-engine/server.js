@@ -127,6 +127,7 @@ app.post('/render-shorts', upload.single('zipFile'), async (req, res) => {
                 zipPath,
                 renderConfig: {
                     ...extraConfig,
+                    profile: 'shorts',           // ← tell engine: SCENE_GAP=0, FADE=0.4s
                     resolutionHeight: 1920,
                     orientation: 'vertical',
                     enableSubs: extraConfig.enableSubs !== undefined ? extraConfig.enableSubs : true,
