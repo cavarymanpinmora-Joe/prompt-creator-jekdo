@@ -69,14 +69,11 @@ class VideoEngine {
     buildOstDialogueLines({ effect, startStr, endStr, currentTime, duration, posX, posY, fontFamily, fontSize, color, cleanTitle, fadeDur }) {
         const colorTag = this.hexColorToAss(color);
         const baseTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1${colorTag}\\bord2.5\\shad2\\4c&H000000&\\fad(${fadeDur},${fadeDur})}`;
-        // Layer 0: Semi-transparent dark box behind OST text (like Preview subtitle style)
-        const bgTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3a&H00&\\3c&H000000&\\4a&H00&\\4c&H000000&\\bord12\\shad0\\fad(${fadeDur},${fadeDur})}`;
-        const bgLine = `Dialogue: 0,${startStr},${endStr},TitleBG,,0,0,0,,${bgTag}${cleanTitle}\n`;
         if (effect === 'none') {
-            return [bgLine, `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+            return [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
         }
         if (effect === 'glow') {
-            const lines = [bgLine, `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+            const lines = [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
 
             // Simulate Breathing Glow (2s cycle like CSS: 1s fade in, 1s fade out)
             const cycleDuration = 2.0;
@@ -117,7 +114,7 @@ class VideoEngine {
         const bottom = posY + bounds.height + Math.round(fontSize * 0.12);
         const cycleDuration = 2.8;
         const stepCount = 4;
-        const lines = [bgLine, `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+        const lines = [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
         let t = currentTime;
         while (t < currentTime + duration) {
             const cycleEnd = Math.min(t + cycleDuration, currentTime + duration);
@@ -183,7 +180,6 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3,3,8,20,20,30,1
-Style: TitleBG,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,3,12,0,8,20,20,30,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -210,6 +206,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 scene.onScreenText3
             ];
 
+            // Collect all active OST items to compute bounding box for full-width strip
+            const ostItems = [];
             ostLayers.forEach(ost => {
                 if (ost && ost.text) {
                     const posX = Math.round((ost.x / 100) * resWidth);
@@ -218,16 +216,42 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     const fontFamily = ost.fontFamily || ost.font || 'Kanit';
                     const color = ost.color;
                     const cleanTitle = this._normalizeThai(ost.text).replace(/\r?\n/g, '\\N');
-                    if (index === 0) console.log(`[OST FontScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} scale=${fontScale.toFixed(2)} origSize=${ost.fontSize} -> ${fontSize}px`);
-                    const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
-                    const ostLines = this.buildOstDialogueLines({
-                        effect: this.getOstEffect(ost), startStr, endStr,
-                        currentTime: ostStart,
-                        duration,
-                        posX, posY, fontFamily, fontSize, color, cleanTitle, fadeDur
-                    });
-                    assContent += ostLines.join('');
+                    ostItems.push({ ost, posX, posY, fontSize, fontFamily, color, cleanTitle });
                 }
+            });
+
+            // Draw full-width semi-transparent dark strip behind all OST lines
+            if (ostItems.length > 0) {
+                const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
+                // Compute vertical bounding box across all OST lines
+                let minY = Infinity, maxY = -Infinity;
+                ostItems.forEach(item => {
+                    const numLines = (item.cleanTitle.match(/\\N/g) || []).length + 1;
+                    const lineHeight = item.fontSize * 1.3;
+                    const textTop = item.posY - item.fontSize * 0.4;
+                    const textBottom = item.posY + lineHeight * (numLines - 1) + item.fontSize * 0.4;
+                    minY = Math.min(minY, textTop);
+                    maxY = Math.max(maxY, textBottom);
+                });
+                const padding = Math.round(ostItems[0].fontSize * 0.6);
+                const stripTop = Math.max(0, Math.round(minY - padding));
+                const stripHeight = Math.round(maxY - minY + padding * 2);
+                // ASS drawing: full-width semi-transparent black rectangle (left edge → right edge)
+                assContent += `Dialogue: 0,${startStr},${endStr},Title,,0,0,0,,{\\an7\\pos(0,${stripTop})\\p1\\1c&H000000&\\1a&H80&\\3a&HFF&\\4a&HFF&\\bord0\\shad0\\fad(${fadeDur},${fadeDur})}m 0 0 l ${resWidth} 0 ${resWidth} ${stripHeight} 0 ${stripHeight}\n`;
+            }
+
+            // Add text dialogue lines on top of the strip
+            ostItems.forEach((item, itemIdx) => {
+                if (index === 0 && itemIdx === 0) console.log(`[OST FontScale] canvas=${canvasW}x${canvasH} video=${resWidth}x${resHeight} scale=${fontScale.toFixed(2)} origSize=${item.ost.fontSize} -> ${item.fontSize}px`);
+                const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
+                const ostLines = this.buildOstDialogueLines({
+                    effect: this.getOstEffect(item.ost), startStr, endStr,
+                    currentTime: ostStart,
+                    duration,
+                    posX: item.posX, posY: item.posY, fontFamily: item.fontFamily,
+                    fontSize: item.fontSize, color: item.color, cleanTitle: item.cleanTitle, fadeDur
+                });
+                assContent += ostLines.join('');
             });
 
             currentTime += duration;
