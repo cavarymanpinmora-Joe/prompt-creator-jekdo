@@ -69,11 +69,14 @@ class VideoEngine {
     buildOstDialogueLines({ effect, startStr, endStr, currentTime, duration, posX, posY, fontFamily, fontSize, color, cleanTitle, fadeDur }) {
         const colorTag = this.hexColorToAss(color);
         const baseTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1${colorTag}\\bord2.5\\shad2\\4c&H000000&\\fad(${fadeDur},${fadeDur})}`;
+        // Layer 0: Semi-transparent dark box behind OST text (like Preview subtitle style)
+        const bgTag = `{\\pos(${posX},${posY})\\fn${fontFamily}\\fs${fontSize}\\b1\\1a&HFF&\\3a&H00&\\3c&H000000&\\4a&H00&\\4c&H000000&\\bord12\\shad0\\fad(${fadeDur},${fadeDur})}`;
+        const bgLine = `Dialogue: 0,${startStr},${endStr},TitleBG,,0,0,0,,${bgTag}${cleanTitle}\n`;
         if (effect === 'none') {
-            return [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+            return [bgLine, `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
         }
         if (effect === 'glow') {
-            const lines = [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+            const lines = [bgLine, `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
 
             // Simulate Breathing Glow (2s cycle like CSS: 1s fade in, 1s fade out)
             const cycleDuration = 2.0;
@@ -114,7 +117,7 @@ class VideoEngine {
         const bottom = posY + bounds.height + Math.round(fontSize * 0.12);
         const cycleDuration = 2.8;
         const stepCount = 4;
-        const lines = [`Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
+        const lines = [bgLine, `Dialogue: 1,${startStr},${endStr},Title,,0,0,0,,${baseTag}${cleanTitle}\n`];
         let t = currentTime;
         while (t < currentTime + duration) {
             const cycleEnd = Math.min(t + cycleDuration, currentTime + duration);
@@ -180,6 +183,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Title,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3,3,8,20,20,30,1
+Style: TitleBG,Kanit,${titleFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,3,12,0,8,20,20,30,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -246,8 +250,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         const subtitleFont = renderConfig.subtitleFontFamily || 'Sarabun';
         const subtitleYPercent = renderConfig.subtitleY || 85;
         const subY = Math.round((subtitleYPercent / 100) * resHeight);
-        const subX = Math.round(resWidth / 2); // Center horizontally
-        console.log(`[SubtitleScale] video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${defaultFontSize}px Y=${subtitleYPercent}% (${subY}px)`);
+        // For auto word-wrap: use Alignment=2 (bottom-center) + MarginV from bottom
+        const marginV = Math.max(10, resHeight - subY);
+        console.log(`[SubtitleScale] video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${defaultFontSize}px Y=${subtitleYPercent}% marginV=${marginV}px`);
 
         let assContent = `[Script Info]
 Title: VAS Subtitles
@@ -255,10 +260,11 @@ ScriptType: v4.00+
 PlayResX: ${resWidth}
 PlayResY: ${resHeight}
 ScaledBorderAndShadow: yes
+WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,8,20,20,40,1
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,2,40,40,${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -286,11 +292,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         const pStart = this.formatAssTime(currentTime + Math.max(0, rawStart));
                         const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, rawEnd));
                         const cleanText = this._normalizeThai(phrase.text).replace(/\r?\n/g, '\\N');
-                        assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,{\\pos(${subX},${subY})}${cleanText}\n`;
+                        assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });
                 } else {
                     const cleanText = this._normalizeThai(scene.text).replace(/\r?\n/g, '\\N');
-                    assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,{\\pos(${subX},${subY})}${cleanText}\n`;
+                    assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
                 }
             }
 
