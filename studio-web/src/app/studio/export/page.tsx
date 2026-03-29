@@ -169,7 +169,9 @@ export default function ExportPage() {
     const [error, setError] = useState("");
     const [generatingPkg, setGeneratingPkg] = useState(false);
     const [generatingShort, setGeneratingShort] = useState(false);
-    const [shortScriptText, setShortScriptText] = useState("");
+    const { shortScript: savedShortScript } = useStudioStore();
+    const [shortScriptText, setShortScriptText] = useState(savedShortScript || "");
+    const [outputTab, setOutputTab] = useState<"packaging" | "short">("packaging");
     const [generatingSubs, setGeneratingSubs] = useState(false);
     const [subsProgress, setSubsProgress] = useState(0);
     const [rendering, setRendering] = useState(false);
@@ -593,6 +595,8 @@ export default function ExportPage() {
             visualCues: t.broll ? [{ prompt: t.broll }] : [],
         }));
 
+        // Auto-switch to 9:16 Vertical when entering Short Mode
+        setOrientation('vertical');
         setShortMode(true);
         setShortScript(shortScriptText);
         setParsedChunks(chunks);
@@ -1523,61 +1527,89 @@ export default function ExportPage() {
                         )}
                     </div>
 
-                    {/* ── Packaging Generator ── */}
+                    {/* ── Packaging & Short Script (Tabbed) ── */}
                     {pkgPrompt && (
                         <div className="flex flex-col flex-1 bg-violet-900/10 border border-violet-500/20 rounded-xl p-4 min-h-0">
+                            {/* Tab Header + Action Buttons */}
                             <div className="flex items-center justify-between gap-4 shrink-0">
-                                <h3 className="text-xs font-semibold text-violet-300 flex items-center gap-2">
-                                    📦 สร้าง Metadata & ปกคลิป
-                                    <span className="text-[9px] text-violet-400/60">({activeStudioPersona})</span>
-                                </h3>
+                                {/* Tabs */}
+                                <div className="flex items-center gap-1 bg-black/30 rounded-lg p-0.5">
+                                    <button
+                                        onClick={() => setOutputTab("packaging")}
+                                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                                            outputTab === "packaging"
+                                                ? "bg-violet-600/40 text-violet-200 border border-violet-500/40"
+                                                : "text-white/40 hover:text-white/70"
+                                        }`}>
+                                        📦 Packaging
+                                    </button>
+                                    <button
+                                        onClick={() => setOutputTab("short")}
+                                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                                            outputTab === "short"
+                                                ? "bg-pink-600/40 text-pink-200 border border-pink-500/40"
+                                                : "text-white/40 hover:text-white/70"
+                                        }`}>
+                                        🎬 Short Script
+                                    </button>
+                                </div>
+                                {/* Action buttons for active tab */}
                                 <div className="flex items-center gap-2">
-                                    <button onClick={handleGeneratePackaging} disabled={generatingPkg || !scriptText}
-                                        className="px-4 py-1.5 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg hover:bg-violet-600/30 text-xs font-medium disabled:opacity-50 flex items-center gap-1.5">
-                                        {generatingPkg ? <><Loader2 size={12} className="animate-spin" /> กำลังคิด...</> : "สร้าง Packaging"}
-                                    </button>
-                                    <button onClick={handleGenerateShortScript} disabled={generatingShort || !scriptText}
-                                        className="px-4 py-1.5 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-xs font-medium disabled:opacity-50 flex items-center gap-1.5">
-                                        {generatingShort ? <><Loader2 size={12} className="animate-spin" /> กำลังคิด...</> : "🎬 Short Script"}
-                                    </button>
+                                    {outputTab === "packaging" ? (
+                                        <button onClick={handleGeneratePackaging} disabled={generatingPkg || !scriptText}
+                                            className="px-4 py-1.5 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg hover:bg-violet-600/30 text-xs font-medium disabled:opacity-50 flex items-center gap-1.5">
+                                            {generatingPkg ? <><Loader2 size={12} className="animate-spin" /> กำลังคิด...</> : "สร้าง Packaging"}
+                                        </button>
+                                    ) : (
+                                        <>
+                                            <button onClick={handleGenerateShortScript} disabled={generatingShort || !scriptText}
+                                                className="px-4 py-1.5 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-xs font-medium disabled:opacity-50 flex items-center gap-1.5">
+                                                {generatingShort ? <><Loader2 size={12} className="animate-spin" /> กำลังคิด...</> : "สร้าง"}
+                                            </button>
+                                            {shortScriptText && (
+                                                <>
+                                                    <button onClick={handleDownloadShortScript}
+                                                        className="px-3 py-1.5 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-xs font-medium flex items-center gap-1.5">
+                                                        <Download size={11} /> ดาวน์โหลด
+                                                    </button>
+                                                    <button onClick={handleStartShortMode}
+                                                        className="px-3 py-1.5 bg-gradient-to-r from-pink-600 to-violet-600 hover:from-pink-500 hover:to-violet-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(236,72,153,0.3)] transition-all">
+                                                        🎬 เริ่ม Short Mode → ไป Step 3
+                                                    </button>
+                                                </>
+                                            )}
+                                        </>
+                                    )}
                                 </div>
                             </div>
-                            {packagingText && (
-                                <div className="mt-3 pt-3 border-t border-violet-500/10 flex flex-col flex-1 min-h-0">
-                                    <div className="flex-1 bg-black/30 rounded-lg p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-violet-500/30 min-h-0">
-                                        <pre className="text-sm text-slate-200 whitespace-pre-wrap font-mono leading-relaxed">{packagingText}</pre>
-                                    </div>
-                                </div>
-                            )}
+
+                            {/* Tab Content */}
+                            <div className="mt-3 pt-3 border-t border-white/5 flex flex-col flex-1 min-h-0">
+                                {outputTab === "packaging" ? (
+                                    packagingText ? (
+                                        <div className="flex-1 bg-black/30 rounded-lg p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-violet-500/30 min-h-0">
+                                            <pre className="text-sm text-slate-200 whitespace-pre-wrap font-mono leading-relaxed">{packagingText}</pre>
+                                        </div>
+                                    ) : (
+                                        <div className="flex-1 flex items-center justify-center text-white/30 text-xs border border-dashed border-white/10 rounded-lg">
+                                            กด "สร้าง Packaging" เพื่อสร้าง Metadata & ปกคลิป
+                                        </div>
+                                    )
+                                ) : (
+                                    shortScriptText ? (
+                                        <div className="flex-1 bg-black/30 rounded-lg p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-pink-500/30 min-h-0">
+                                            <pre className="text-sm text-slate-200 whitespace-pre-wrap font-mono leading-relaxed">{shortScriptText}</pre>
+                                        </div>
+                                    ) : (
+                                        <div className="flex-1 flex items-center justify-center text-white/30 text-xs border border-dashed border-white/10 rounded-lg">
+                                            กด "สร้าง" เพื่อสร้าง Short Script จาก Script หลัก
+                                        </div>
+                                    )
+                                )}
+                            </div>
                         </div>
                     )}
 
-                    {/* ── Short Script Output ── */}
-                    {shortScriptText && (
-                        <div className="flex flex-col flex-1 bg-pink-900/10 border border-pink-500/20 rounded-xl p-4 min-h-0">
-                            <div className="flex items-center justify-between gap-4 shrink-0">
-                                <h3 className="text-xs font-semibold text-pink-300 flex items-center gap-2">
-                                    🎬 Short Script
-                                    <span className="text-[9px] text-pink-400/60">[LINE] / [BROLL] / [TEXT]</span>
-                                </h3>
-                                <div className="flex items-center gap-2">
-                                    <button onClick={handleDownloadShortScript}
-                                        className="px-3 py-1 bg-pink-600/20 border border-pink-500/30 text-pink-300 rounded-lg hover:bg-pink-600/30 text-xs font-medium flex items-center gap-1.5">
-                                        <Download size={11} /> ดาวน์โหลด
-                                    </button>
-                                    <button onClick={handleStartShortMode}
-                                        className="px-3 py-1.5 bg-gradient-to-r from-pink-600 to-violet-600 hover:from-pink-500 hover:to-violet-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(236,72,153,0.3)] transition-all">
-                                        🎬 เริ่ม Short Mode → ไป Step 3
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="mt-3 pt-3 border-t border-pink-500/10 flex flex-col flex-1 min-h-0">
-                                <div className="flex-1 bg-black/30 rounded-lg p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-pink-500/30 min-h-0">
-                                    <pre className="text-sm text-slate-200 whitespace-pre-wrap font-mono leading-relaxed">{shortScriptText}</pre>
-                                </div>
-                            </div>
-                        </div>
-                    )}
 
                 </div>
                 {/* ═══════════════════════════════════════════════════════════════════ */}
