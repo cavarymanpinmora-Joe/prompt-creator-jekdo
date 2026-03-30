@@ -220,8 +220,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 }
             });
 
-            // Draw full-width semi-transparent dark strip behind all OST lines
-            if (ostItems.length > 0) {
+            // Draw full-width semi-transparent dark strip behind all OST lines (Short Mode only)
+            const isShortProfile = renderConfig.profile === 'shorts';
+            if (ostItems.length > 0 && isShortProfile) {
                 const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
                 // ASS Alignment=8 (top-center): posY = TOP edge of text
                 let minY = Infinity, maxY = -Infinity;
