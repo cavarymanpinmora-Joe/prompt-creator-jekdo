@@ -297,10 +297,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
         let currentTime = 0;
         const voiceSpeed = renderConfig.voiceSpeed || 1.0;
-        // ElevenLabs TTS adds ~0.3-0.5s silence before speech. Whisper timestamps include this.
-        // Shift subtitles earlier by PRE_ROLL so they appear in sync with heard audio.
-        const SUBTITLE_PRE_ROLL = 0.35; // seconds — adjustable if needed
+        // Use per-scene leadingSilence (measured by ffmpeg silencedetect in worker.js)
+        const DEFAULT_PRE_ROLL = 0.35; // fallback if leadingSilence not available
         this.script.scenes.forEach((scene, index) => {
+            const preRoll = scene.leadingSilence || DEFAULT_PRE_ROLL;
             let duration = (scene.duration || 5) / voiceSpeed;  // scale to actual playback time
             if (index === 0 && renderConfig.bgmIntroDelay) {
                 currentTime += renderConfig.bgmIntroDelay;
@@ -311,9 +311,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if (scene.text) {
                 if (subtitles && subtitles[index] && Array.isArray(subtitles[index])) {
                     subtitles[index].forEach(phrase => {
-                        // Scale Whisper timestamps by voiceSpeed + apply pre-roll to compensate TTS silence
-                        const rawStart = phrase.start / voiceSpeed - SUBTITLE_PRE_ROLL;
-                        const rawEnd   = phrase.end   / voiceSpeed - SUBTITLE_PRE_ROLL;
+                        // Scale Whisper timestamps by voiceSpeed + per-scene pre-roll
+                        const rawStart = phrase.start / voiceSpeed - preRoll;
+                        const rawEnd   = phrase.end   / voiceSpeed - preRoll;
                         const pStart = this.formatAssTime(currentTime + Math.max(0, rawStart));
                         const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, rawEnd));
                         const cleanText = this._normalizeThai(phrase.text).replace(/\r?\n/g, '\\N');

@@ -27,6 +27,32 @@ function getAudioDuration(filePath) {
     }
 }
 
+/**
+ * Detect leading silence duration using ffmpeg silencedetect.
+ * Returns the duration (in seconds) of silence at the start of the audio file.
+ * Falls back to 0.35s if detection fails.
+ */
+function getLeadingSilence(filePath) {
+    try {
+        const { execSync } = require('child_process');
+        // silencedetect: noise threshold -30dB, minimum duration 0.02s
+        const out = execSync(
+            `ffmpeg -i "${filePath}" -af silencedetect=noise=-30dB:d=0.02 -f null - 2>&1`,
+            { timeout: 10000 }
+        ).toString();
+        // Parse first silence_end value (= leading silence duration)
+        const match = out.match(/silence_end:\s*([\d.]+)/);
+        if (match) {
+            const silenceEnd = parseFloat(match[1]);
+            // Cap at 1.5s to avoid outliers (e.g., intentional pauses)
+            return Math.min(silenceEnd, 1.5);
+        }
+        return 0.35; // fallback
+    } catch (_) {
+        return 0.35;
+    }
+}
+
 function buildShortsScriptJson(workDir) {
     const scriptPath = path.join(workDir, 'short_script.txt');
     if (!fs.existsSync(scriptPath)) return null;
@@ -164,6 +190,11 @@ const worker = new Worker(
                             console.log(`[Worker] Scene ${idx} duration corrected: ${scene.duration.toFixed(2)}s → ${measured.toFixed(2)}s (Δ${(measured - scene.duration).toFixed(3)}s)`);
                         }
                         scene.duration = measured;
+
+                        // Detect leading silence per audio file for accurate subtitle pre-roll
+                        const silence = getLeadingSilence(audioPath);
+                        scene.leadingSilence = silence;
+                        console.log(`[Worker] Scene ${idx} leadingSilence: ${silence.toFixed(3)}s`);
                     }
                 }
             });
