@@ -574,7 +574,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     command.input(sfOverlayPath).inputOptions(['-stream_loop', '-1']);
                     const overlayIndex = currentInputIndex++;
                     const opacity = renderConfig.overlayOpacity !== undefined ? renderConfig.overlayOpacity : 0.5;
-                    complexFilters.push(`[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},colorkey=black:0.1:0.2,format=rgba[sfScaledOverlay]`);
+                    const sfOverlayHasAlpha = !!renderConfig.customOverlayHasAlpha;
+                    const sfOverlayFilter = sfOverlayHasAlpha
+                        ? `[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},format=rgba[sfScaledOverlay]`
+                        : `[${overlayIndex}:v]colorkey=black:0.1:0.2,scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},format=rgba[sfScaledOverlay]`;
+                    complexFilters.push(sfOverlayFilter);
                     complexFilters.push(`[sfScaledOverlay]colorchannelmixer=aa=${opacity}[sfFadedOverlay]`);
                     complexFilters.push(`${finalVideoMap}[sfFadedOverlay]overlay=shortest=1[sfAfterOverlay]`);
                     finalVideoMap = '[sfAfterOverlay]';
@@ -751,7 +755,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     const overlayIndex = currentInputIndex;
                     currentInputIndex++;
                     const opacity = renderConfig.overlayOpacity !== undefined ? renderConfig.overlayOpacity : 0.5;
-                    complexFilters.push(`[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},colorkey=black:0.1:0.2,format=rgba[scaledOverlay]`);
+                    const overlayHasAlpha = !!renderConfig.customOverlayHasAlpha;
+                    const overlayFilter = overlayHasAlpha
+                        ? `[${overlayIndex}:v]scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},format=rgba[scaledOverlay]`
+                        : `[${overlayIndex}:v]colorkey=black:0.1:0.2,scale=${resString}:force_original_aspect_ratio=increase,crop=${resString},format=rgba[scaledOverlay]`;
+                    complexFilters.push(overlayFilter);
                     complexFilters.push(`[scaledOverlay]colorchannelmixer=aa=${opacity}[fadedOverlay]`);
                     complexFilters.push(`${finalVideoMap}[fadedOverlay]overlay=shortest=1[finalVideo]`);
                     finalVideoMap = '[finalVideo]';

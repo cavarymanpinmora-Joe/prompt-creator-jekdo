@@ -203,11 +203,14 @@ const worker = new Worker(
 
             console.log('[Worker] Scene 1 data:', JSON.stringify(scriptData.scenes[0], null, 2));
 
-            // [Bug #5] Detect overlay.mp4 and bgm file from extracted ZIP and set paths in renderConfig
-            const overlayPath = path.join(workDir, 'overlay.mp4');
-            if (fs.existsSync(overlayPath)) {
+            // [Bug #5] Detect overlay asset from extracted ZIP and set path in renderConfig
+            const overlayCandidates = ['overlay.webm', 'overlay.mov', 'overlay.mp4'];
+            const overlayFilename = overlayCandidates.find(filename => fs.existsSync(path.join(workDir, filename)));
+            if (overlayFilename) {
+                const overlayPath = path.join(workDir, overlayFilename);
                 mergedRenderConfig.customOverlayPath = overlayPath;
-                console.log(`[Worker] Found overlay: ${overlayPath}`);
+                mergedRenderConfig.customOverlayHasAlpha = overlayFilename.endsWith('.webm') || overlayFilename.endsWith('.mov');
+                console.log(`[Worker] Found overlay: ${overlayPath} (alpha=${mergedRenderConfig.customOverlayHasAlpha})`);
             }
             const bgmFilename = scriptData.projectInfo?.bgMusic;
             if (bgmFilename) {
