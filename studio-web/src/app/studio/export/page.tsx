@@ -679,8 +679,10 @@ export default function ExportPage() {
                 (scriptJson.projectInfo as Record<string, unknown>).dnaCover = fname;
             }
             if (overlayEnabled && overlayFile) {
-                zip.file("overlay.mp4", overlayFile);
-                (scriptJson.projectInfo as Record<string, unknown>).overlayVideo = "overlay.mp4";
+                const overlayExt = overlayFile.name.split('.').pop() || 'mp4';
+                const overlayName = `overlay.${overlayExt}`;
+                zip.file(overlayName, overlayFile);
+                (scriptJson.projectInfo as Record<string, unknown>).overlayVideo = overlayName;
             }
             zip.file("script.json", JSON.stringify(scriptJson, null, 2));
             if (scriptText) zip.file("script.txt", scriptText);
@@ -786,8 +788,10 @@ export default function ExportPage() {
                 (scriptJson.projectInfo as Record<string, unknown>).dnaCover = fname;
             }
             if (overlayEnabled && overlayFile) {
-                zip.file("overlay.mp4", overlayFile);
-                (scriptJson.projectInfo as Record<string, unknown>).overlayVideo = "overlay.mp4";
+                const overlayExt = overlayFile.name.split('.').pop() || 'mp4';
+                const overlayName = `overlay.${overlayExt}`;
+                zip.file(overlayName, overlayFile);
+                (scriptJson.projectInfo as Record<string, unknown>).overlayVideo = overlayName;
             }
             zip.file("script.json", JSON.stringify(scriptJson, null, 2));
             if (scriptText) zip.file("script.txt", scriptText);
