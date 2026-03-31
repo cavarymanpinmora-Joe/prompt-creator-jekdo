@@ -592,7 +592,8 @@ export default function ExportPage() {
             cue: t.text || `ฉาก ${i + 1}`,
             text: t.line,
             imagePrompt: t.broll,
-            visualCues: t.broll ? [{ prompt: t.broll }] : [],
+            triggerText: t.text, // [Story Flow] Preserve triggerText for B-roll matching
+            visualCues: t.broll ? [{ prompt: t.broll, triggerText: t.text }] : [],
         }));
 
         // Auto-switch to 9:16 Vertical when entering Short Mode
@@ -620,6 +621,7 @@ export default function ExportPage() {
                     onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect, color: sceneOst.color },
                     text: chunk.text, duration: chunk.audioDuration || 5,
                     subtitles: chunk.subtitles || [],
+                    triggerText: chunk.triggerText, // [Story Flow]
                 };
                 if (i === 0 && chunk.cue2) {
                     const ost2 = chunk.onScreenText2 ?? DEFAULT_OST_HOOK2;
@@ -728,6 +730,7 @@ export default function ExportPage() {
                     onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect, color: sceneOst.color },
                     text: chunk.text, duration: chunk.audioDuration || 5,
                     subtitles: chunk.subtitles || [],
+                    triggerText: chunk.triggerText, // [Story Flow]
                 };
                 if (i === 0 && chunk.cue2) {
                     const ost2 = chunk.onScreenText2 ?? DEFAULT_OST_HOOK2;
