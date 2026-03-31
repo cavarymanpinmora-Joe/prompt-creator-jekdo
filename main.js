@@ -259,7 +259,7 @@ let state = {
     // Image Generation settings
     imageProvider: localStorage.getItem("image_provider") || "flux",
     fluxBaseUrl: localStorage.getItem("flux_base_url") || "",
-    cloudRenderApi: localStorage.getItem("cloud_render_api") || "http://34.124.188.225:3001",
+    cloudRenderApi: localStorage.getItem("cloud_render_api") || "http://34.143.255.138:3001",
     googleImageModel: localStorage.getItem("google_image_model") || "gemini-3.1-flash-image-preview",
     productImage: null,
     modelImage: null,

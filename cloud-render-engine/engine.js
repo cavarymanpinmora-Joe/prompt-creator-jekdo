@@ -917,7 +917,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
             command.complexFilter(complexFilters);
 
-            const useGpu = config.useGpu !== undefined ? config.useGpu : true; // Default to true if user wants to upgrade
+            const useGpu = config.useGpu !== undefined ? config.useGpu : false; // Default to false — CPU server (no NVIDIA GPU)
 
             if (useGpu) {
                 command
