@@ -90,17 +90,21 @@ function buildShortsScriptJson(workDir) {
         const tryFiles = (base, exts) => exts.map(e => `${base}.${e}`).find(f => fs.existsSync(path.join(workDir, f))) || null;
 
         const audioFile = tryFiles(`line_${num}`, ['mp3', 'wav']);
+        const imageFile = tryFiles(`broll_${num}`, ['jpg', 'jpeg', 'png']);
         const duration = audioFile ? getAudioDuration(path.join(workDir, audioFile)) : 5;
+        const triggerText = t.text || '';
 
         return {
             id: idx + 1,
             text: t.line,
             duration,
             audioFile,
-            imageFile: tryFiles(`broll_${num}`, ['jpg', 'jpeg', 'png']),
+            imageFile,
+            triggerText, // [Story Flow]
+            visualCues: imageFile ? [{ imageFile, triggerText, enabled: true }] : [], // [Story Flow] wrap in visualCues
             subtitles: subtitlesMap[idx] || [],
             onScreenText: {
-                text: t.text || '',
+                text: triggerText,
                 x: 50,
                 y: 30,
                 fontSize: 48,

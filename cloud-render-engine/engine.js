@@ -473,15 +473,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                     if (scene.visualCues && scene.visualCues.length > 0) {
                         scene.visualCues.forEach((cue, cueIdx) => {
-                            if (cue.enabled === false || !cue.imageFile) return;
-                            const imgPath = path.join(this.workDir, cue.imageFile);
+                            if (cue.enabled === false || (!cue.imageFile && !scene.imageFile)) return;
+                            const imgPath = path.join(this.workDir, cue.imageFile || scene.imageFile);
                             if (!fs.existsSync(imgPath)) return;
 
                             // TriggerText matching (same logic as DNA Cover Loop)
                             let bRollRelStart = coverDuration;
                             let matchFound = false;
-                            if (sceneSubs.length > 0 && cue.triggerText) {
-                                const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
+                            const currentTriggerText = cue.triggerText || (cueIdx === 0 ? scene.triggerText : null);
+                            if (sceneSubs.length > 0 && currentTriggerText) {
+                                const cleanTrigger = currentTriggerText.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
                                 if (cleanTrigger.length > 0) {
                                     let match = null;
                                     const maxLen = Math.min(cleanTrigger.length, 35);
@@ -504,7 +505,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                             const absoluteStart = sfVideoTime + bRollRelStart;
                             sfAllBrolls.push({ imgPath, absoluteStart, id: `sf_${sceneIdx}_${cueIdx}` });
-                            console.log(`[Story Flow] Collected: scene=${sceneIdx} cue=${cueIdx} absStart=${absoluteStart.toFixed(2)}s trigger="${(cue.triggerText || '').substring(0, 30)}" match=${matchFound}`);
+                            console.log(`[Story Flow] Collected: scene=${sceneIdx} cue=${cueIdx} absStart=${absoluteStart.toFixed(2)}s trigger="${(currentTriggerText || '').substring(0, 30)}" match=${matchFound}`);
                         });
                     } else if (scene.imageFile) {
                         const imgPath = path.join(this.workDir, scene.imageFile);
