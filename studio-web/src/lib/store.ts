@@ -153,7 +153,7 @@ export const useSettingsStore = create<SettingsState>()(
             wavespeedApiKey: '',
             wavespeedImageModel: 'wavespeed-ai/z-image/turbo',
             groqApiKey: '',
-            cloudRenderApi: 'http://34.143.255.138:3001',
+            cloudRenderApi: 'http://136.110.57.246:3001',
             hostGender: 'male',
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),

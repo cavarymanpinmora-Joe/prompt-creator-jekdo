@@ -157,7 +157,7 @@
 
 ### Phase 10: Cutover to production
 
-- [x] เปลี่ยน endpoint/render API ไปเครื่องใหม่ (`34.143.255.138:3001`)
+- [x] เปลี่ยน endpoint/render API ไปเครื่องใหม่ (`136.110.57.246:3001` — Static IP)
 - [x] แก้ IP ใน `store.ts`, `SettingsModal.tsx`, `main.js`, `index.html`
 - [x] แก้ `engine.js` → `useGpu` default เป็น `false` (ใช้ `libx264`)
 - [x] ทดสอบจาก frontend จริง — งานวิ่งเข้าเครื่องใหม่สำเร็จ
@@ -173,14 +173,8 @@
 
 ## ⚠️ Static IP — สำคัญมากก่อนปิดเครื่อง!
 
-> **ตอนนี้เครื่องใหม่ใช้ IP แบบ Ephemeral (`34.143.255.138`)**
-> ถ้า Stop แล้ว Start ใหม่ IP จะเปลี่ยน → ต้องกลับมาแก้ Config ทุกที่อีกรอบ!
->
-> **แนะนำ:** ก่อน Stop เครื่อง ให้ไปจอง **Static IP** ที่ GCP Console ก่อน:
-> 1. ไปที่ **VPC Network → IP Addresses → Reserve External Static Address**
-> 2. เลือก Region เดียวกับ VM (`asia-southeast1`)
-> 3. Attach ไปที่ VM `render-cpu-server`
-> 4. หลังจากนี้ Stop/Start กี่ครั้งก็ IP เดิม
+> ✅ **จอง Static IP เรียบร้อยแล้ว!** IP ถาวร: `136.110.57.246`
+> Stop/Start เครื่องกี่ครั้งก็ IP เดิม ไม่ต้องแก้ Config อีก
 
 ## Checklist for the Agent Who Will Execute the Migration
 

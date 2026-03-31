@@ -337,7 +337,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                             <input
                                 value={s.cloudRenderApi}
                                 onChange={(e) => s.setSettings({ cloudRenderApi: e.target.value })}
-                                placeholder="http://34.143.255.138:3001"
+                                placeholder="http://136.110.57.246:3001"
                                 className="w-full bg-[#111827] border border-slate-700 rounded-xl px-4 py-3 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50"
                             />
                             <p className="text-xs text-slate-500 mt-2">ระบุ URL ของเซิร์ฟเวอร์เรนเดอร์ เช่น <code>http://your-ip:3001</code></p>
