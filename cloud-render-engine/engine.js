@@ -363,6 +363,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 enableBgm: config.enableBgm !== undefined ? config.enableBgm : true,
                 customBgmPath: config.customBgmPath || null,
                 customOverlayPath: config.customOverlayPath || null,
+                customOverlayHasAlpha: !!config.customOverlayHasAlpha,
+                overlayOpacity: config.overlayOpacity !== undefined ? parseFloat(config.overlayOpacity) : 0.5,
                 bgmIntroDelay: config.bgmIntroDelay || 0,
                 bgmOutroDelay: config.bgmOutroDelay || 0,
                 bgmDuckingVolume: config.bgmDuckingVolume !== undefined ? config.bgmDuckingVolume : 0.15,
