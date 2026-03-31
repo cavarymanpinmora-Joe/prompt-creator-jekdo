@@ -913,7 +913,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     .videoCodec('h264_nvenc')
                     .outputOptions([
                         '-pix_fmt yuv420p',
-                        '-preset p4', // Balanced preset for L4/T4
+                        '-preset p2', // Balanced preset for L4/T4
                         '-rc vbr',
                         '-cq 24',
                         '-max_muxing_queue_size 1024'
