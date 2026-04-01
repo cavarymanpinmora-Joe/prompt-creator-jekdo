@@ -31,6 +31,7 @@ export interface SceneChunk {
     visualCues?: VisualCue[];
     imageUrl?: string;        // Default image URL for this chunk
     imagePrompt?: string;     // Default image prompt for this chunk
+    triggerText?: string;     // [Story Flow] Text fragment that triggers B-roll switch
     subtitles?: { text: string; start: number; end: number }[]; // Word/Phrase level timestamps
     onScreenText?: OnScreenText;  // Per-scene text position & style
     onScreenText2?: OnScreenText; // Hook line 2 style

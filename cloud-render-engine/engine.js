@@ -487,9 +487,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                                     let match = null;
                                     const maxLen = Math.min(cleanTrigger.length, 35);
                                     for (let offset = 0; offset <= 8 && !match; offset++) {
-                                        for (let fragLen = maxLen; fragLen >= 6 && !match; fragLen -= 4) {
+                                        for (let fragLen = maxLen; fragLen >= 3 && !match; fragLen -= 2) {
                                             const fragment = cleanTrigger.substring(offset, offset + fragLen);
-                                            if (fragment.length >= 6) {
+                                            if (fragment.length >= 3) {
                                                 match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '').includes(fragment));
                                             }
                                         }
@@ -662,9 +662,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                                     let match = null;
                                     const maxLen = Math.min(cleanTrigger.length, 35);
                                     for (let offset = 0; offset <= 8 && !match; offset++) {
-                                        for (let fragLen = maxLen; fragLen >= 6 && !match; fragLen -= 4) {
+                                        for (let fragLen = maxLen; fragLen >= 3 && !match; fragLen -= 2) {
                                             const fragment = cleanTrigger.substring(offset, offset + fragLen);
-                                            if (fragment.length >= 6) {
+                                            if (fragment.length >= 3) {
                                                 match = sceneSubs.find(s => s.text && s.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '').includes(fragment));
                                             }
                                         }

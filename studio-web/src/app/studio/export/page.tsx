@@ -433,6 +433,7 @@ export default function ExportPage() {
                     text: scene.text || "",
                     subtitles: scene.subtitles || [],
                     onScreenText: scene.onScreenText || { ...DEFAULT_OST },
+                    triggerText: scene.triggerText || undefined, // [Story Flow] Preserve triggerText from ZIP
                 };
                 // Audio
                 if (scene.audioFile) {
