@@ -96,16 +96,42 @@ export default function VoicePage() {
         const total = parsedChunks.length;
         for (let i = 0; i < total; i++) {
             setGeneratingProgress({ current: i + 1, total });
-
-            // ข้ามการสร้างเสียง หากฉากนี้มีเสียงอยู่แล้ว (อัปโหลดเองหรือเคยสร้างไว้)
-            if (parsedChunks[i]?.audioUrl) {
-                continue;
-            }
-
+            if (parsedChunks[i]?.audioUrl) continue;
             await generateVoiceForChunk(i);
         }
         setGeneratingAll(false);
         setGeneratingProgress(null);
+    }
+
+    // Short Mode: Generate combined voice from all chunks as one TTS call
+    async function generateCombinedVoice() {
+        if (parsedChunks.length === 0) return;
+        setGeneratingAll(true);
+        setError("");
+        try {
+            // Combine all chunk texts into one narration
+            const combinedText = parsedChunks.map(c => c.text).join('\n');
+            const buffer = await generateTTS(combinedText, selectedVoice);
+            const blob = new Blob([buffer], { type: "audio/wav" });
+            const url = URL.createObjectURL(blob);
+
+            // Store combined audio on chunk[0] only
+            updateChunk(0, {
+                audioBlob: blob,
+                audioUrl: url,
+                audioFilename: 'combined_voice.wav',
+                text: combinedText, // full combined text for subtitle
+            });
+
+            // Clear audio from other chunks (they share chunk[0]'s audio)
+            for (let i = 1; i < parsedChunks.length; i++) {
+                updateChunk(i, { audioBlob: undefined, audioUrl: undefined, audioFilename: undefined });
+            }
+        } catch (e: unknown) {
+            setError(`สร้างเสียงผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
+        } finally {
+            setGeneratingAll(false);
+        }
     }
 
     async function handleGenerateTone() {
@@ -295,12 +321,14 @@ export default function VoicePage() {
                 {error && <p className="text-red-400 text-sm mb-3 bg-red-500/10 border border-red-500/20 p-2 rounded-lg">{error}</p>}
 
                 <button
-                    onClick={generateAll}
+                    onClick={shortMode ? generateCombinedVoice : generateAll}
                     disabled={generatingAll || parsedChunks.length === 0}
                     className="w-full py-3.5 rounded-xl font-bold text-lg text-white bg-gradient-to-br from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-[0_0_20px_rgba(168,85,247,0.3)] transition-all disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2"
                 >
                     {generatingAll ? (
-                        <><Loader2 size={20} className="animate-spin" /> กำลังสร้างเสียงทั้งหมด...{generatingProgress ? ` (${generatingProgress.current} / ${generatingProgress.total})` : ''}</>
+                        <><Loader2 size={20} className="animate-spin" /> กำลังสร้างเสียง...</>
+                    ) : shortMode ? (
+                        <><Volume2 size={20} /> 🎬 สร้างเสียงก้อนเดียว (รวมทุกบท)</>
                     ) : (
                         <><Volume2 size={20} /> สร้างเสียงทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
                     )}
@@ -358,7 +386,40 @@ export default function VoicePage() {
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {parsedChunks.map((chunk, i) => (
+                    {/* Short Mode: Combined text preview */}
+                    {shortMode && (
+                        <div className="glass-card p-5 border border-pink-500/20 bg-gradient-to-br from-pink-900/10 to-violet-900/10">
+                            <h3 className="text-sm font-bold text-pink-400 mb-3 flex items-center gap-2">
+                                🎬 บทรวมทั้งหมด (จะถูกสร้างเป็นเสียงก้อนเดียว)
+                            </h3>
+                            <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line mb-3" style={{ maxHeight: '200px', overflow: 'auto' }}>
+                                {parsedChunks.map(c => c.text).join('\n')}
+                            </p>
+                            <div className="flex items-center gap-3">
+                                <span className="text-xs text-slate-500 font-mono bg-black/20 px-2 py-1 rounded-md">
+                                    ≡ {parsedChunks.reduce((a, c) => a + c.text.length, 0)} ตัวอักษร | {parsedChunks.length} ท่อน
+                                </span>
+                            </div>
+                            {/* Combined audio player */}
+                            {parsedChunks[0]?.audioUrl && parsedChunks[0]?.audioFilename === 'combined_voice.wav' && (
+                                <div className="mt-4 flex items-center gap-3 bg-black/20 rounded-lg p-2">
+                                    <audio controls src={parsedChunks[0].audioUrl} className="h-8 flex-1" style={{ accentColor: '#ec4899' }} />
+                                    <a
+                                        href={parsedChunks[0].audioUrl}
+                                        download="combined_voice.wav"
+                                        className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition-colors"
+                                        title="ดาวน์โหลดเสียง"
+                                    >
+                                        <Download size={16} />
+                                    </a>
+                                    <span className="text-xs text-green-400">✅ เสียงก้อนเดียวพร้อมแล้ว</span>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Per-scene chunks (always show, but secondary in Short Mode) */}
+                    {(!shortMode || !parsedChunks[0]?.audioFilename?.includes('combined')) && parsedChunks.map((chunk, i) => (
                         <div key={i} className="glass-card p-5 border border-white/5 hover:border-white/10 transition-colors">
                             <div className="flex items-start justify-between gap-4 mb-3">
                                 <div className="flex-1">
@@ -368,7 +429,6 @@ export default function VoicePage() {
                                     </h3>
                                     <p className="text-sm text-slate-300 leading-relaxed mb-3 line-clamp-3" title={chunk.text}>{chunk.text}</p>
 
-                                    {/* Action Bar */}
                                     <div className="flex items-center gap-3">
                                         <span className="text-xs text-slate-500 font-mono bg-black/20 px-2 py-1 rounded-md">
                                             ≡ {chunk.text.length} ตัวอักษร
@@ -383,7 +443,6 @@ export default function VoicePage() {
                                 </div>
                             </div>
 
-                            {/* Generation & Controls Row */}
                             <div className="mt-4 pt-4 border-t border-white/5 flex flex-wrap items-center gap-3">
                                 <button
                                     onClick={() => generateVoiceForChunk(i)}
