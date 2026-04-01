@@ -155,6 +155,7 @@ export default function ExportPage() {
         setCoverDuration, setBrollDuration, setIntroDuration, setOutroDuration, setBgmVolume,
         fadeEnabled, fadeDuration, setFadeEnabled, setFadeDuration,
         voiceSpeed, setVoiceSpeed,
+        enableDarkStrip, setEnableDarkStrip,
         resolutionHeight, setResolutionHeight,
         orientation, setOrientation,
         shortMode, setShortMode, setShortScript,
@@ -549,7 +550,8 @@ export default function ExportPage() {
 กฎเหล็ก:
 - ทุก [LINE] ต้องตามด้วย [BROLL] และ [TEXT] ทันที ห้ามข้าม
 - ห้ามมีข้อความอื่นนอกจาก [LINE] / [BROLL] / [TEXT]
-- ห้ามมีเลขลำดับ ห้ามมีหัวข้อ ห้ามมีคำอธิบาย`;
+- ห้ามมีเลขลำดับ ห้ามมีหัวข้อ ห้ามมีคำอธิบาย
+- [LINE] แต่ละบรรทัดต้องสั้นกระชับ ไม่เกิน 18 ตัวอักษร เพื่อจังหวะหายใจและแสดง subtitle ได้พอดีจอ`;
         try {
             const result = await callAI(`[SYSTEM INSTRUCTION]\n${shortPrompt}\n\n[SCRIPT]\n${scriptText}`);
             setShortScriptText(result);
@@ -826,6 +828,7 @@ export default function ExportPage() {
                 bgmIntroDelay: introDuration || 0,                                  // [Bug #5]
                 bgmOutroDelay: outroDuration || 0,                                  // [Bug #5]
                 overlayOpacity: overlayEnabled ? (overlayOpacity / 100 || 0.5) : 0, // [Bug #5] UI uses 0-100%, engine uses 0-1
+                enableDarkStrip: enableDarkStrip,
             }));
             const renderEndpoint = shortMode ? '/render-shorts' : '/render';
             const uploadRes = await fetch(`${CLOUD_RENDER_API}${renderEndpoint}`, { method: 'POST', body: formData });
@@ -1196,6 +1199,25 @@ export default function ExportPage() {
                                 </div>
                             )}
                         </div>
+
+                        {/* Dark Strip Toggle (Short Mode only) */}
+                        {shortMode && (
+                            <>
+                                <hr className="border-white/5 mb-3" />
+                                <div className="mb-3">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <p className="text-[10px] text-white/50">แถบดำหลัง OST (Dark Strip)</p>
+                                        <button onClick={() => setEnableDarkStrip(!enableDarkStrip)}
+                                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${enableDarkStrip ? 'bg-violet-600' : 'bg-white/10'
+                                                }`}
+                                        >
+                                            <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${enableDarkStrip ? 'translate-x-4' : 'translate-x-1'
+                                                }`} />
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
+                        )}
 
                         <hr className="border-white/5 mb-3" />
 
