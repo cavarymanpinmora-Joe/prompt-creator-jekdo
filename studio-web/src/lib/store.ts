@@ -597,6 +597,10 @@ interface StudioState {
     voiceSpeed: number;
     setVoiceSpeed: (v: number) => void;
 
+    // Dark Strip behind OST
+    enableDarkStrip: boolean;
+    setEnableDarkStrip: (v: boolean) => void;
+
     // Render resolution
     resolutionHeight: number;
     setResolutionHeight: (v: number) => void;
@@ -711,6 +715,9 @@ export const useStudioStore = create<StudioState>((set) => ({
 
     voiceSpeed: 1.0,
     setVoiceSpeed: (v: number) => set({ voiceSpeed: v }),
+
+    enableDarkStrip: true,
+    setEnableDarkStrip: (v: boolean) => set({ enableDarkStrip: v }),
 
     resolutionHeight: 1080,
     setResolutionHeight: (v) => set({ resolutionHeight: v }),
