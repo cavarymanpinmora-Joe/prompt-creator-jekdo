@@ -279,11 +279,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         // For auto word-wrap: use Alignment=2 (bottom-center) + MarginV from bottom
         const marginV = Math.max(10, resHeight - subY);
         console.log(`[SubtitleScale] video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${defaultFontSize}px Y=${subtitleYPercent}% marginV=${marginV}px`);
-        const subMarginLR = Math.round(resWidth * 0.10); // 10% of video width
-        const availableWidth = resWidth - 2 * subMarginLR;
-        const charWidth = defaultFontSize * 0.55; // approximate Thai/Latin character width
-        const maxCharsPerLine = Math.max(8, Math.floor(availableWidth / charWidth));
-        console.log(`[Subtitle DEBUG] subMarginLR=${subMarginLR} resWidth=${resWidth} maxCharsPerLine=${maxCharsPerLine}`);
 
         let assContent = `[Script Info]
 Title: VAS Subtitles
@@ -295,7 +290,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,2,${subMarginLR},${subMarginLR},${marginV},1
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,2,80,80,${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -322,19 +317,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         const rawEnd   = phrase.end   / voiceSpeed - preRoll;
                         const pStart = this.formatAssTime(currentTime + Math.max(0, rawStart));
                         const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, rawEnd));
-                        let cleanText = this._normalizeThai(phrase.text).replace(/\r?\n/g, '\\N');
-                        if (cleanText.length > maxCharsPerLine) {
-                            const mid = Math.ceil(cleanText.length / 2);
-                            cleanText = cleanText.slice(0, mid) + '\\N' + cleanText.slice(mid);
-                        }
+                        const cleanText = this._normalizeThai(phrase.text).replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });
                 } else {
-                    let cleanText = this._normalizeThai(scene.text).replace(/\r?\n/g, '\\N');
-                    if (cleanText.length > maxCharsPerLine) {
-                        const mid = Math.ceil(cleanText.length / 2);
-                        cleanText = cleanText.slice(0, mid) + '\\N' + cleanText.slice(mid);
-                    }
+                    const cleanText = this._normalizeThai(scene.text).replace(/\r?\n/g, '\\N');
                     assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
                 }
             }
