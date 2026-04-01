@@ -272,7 +272,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
      */
     generateSubtitleAssFile(outputPath, renderConfig, subtitles = null, sceneGapSeconds = 0) {
         const { resHeight, resWidth, canvasH, canvasW, fontScale } = this._assLayout(renderConfig);
-        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale);
+        const isVertical = renderConfig.orientation === 'vertical';
+        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale * (isVertical ? 0.75 : 1));
         const subtitleFont = renderConfig.subtitleFontFamily || 'Sarabun';
         const subtitleYPercent = renderConfig.subtitleY || 85;
         const subY = Math.round((subtitleYPercent / 100) * resHeight);
@@ -375,7 +376,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 subtitleFontSize: config.subtitleFontSize || 36,
                 subtitleFontFamily: config.subtitleFontFamily || 'Inter',
                 subtitleY: config.subtitleY !== undefined ? config.subtitleY : 85,
-                voiceSpeed: config.voiceSpeed !== undefined ? parseFloat(config.voiceSpeed) : 1.0
+                voiceSpeed: config.voiceSpeed !== undefined ? parseFloat(config.voiceSpeed) : 1.0,
+                profile: config.profile || null,
+                enableDarkStrip: config.enableDarkStrip,
             };
 
             const isHorizontal = renderConfig.orientation === 'horizontal';
