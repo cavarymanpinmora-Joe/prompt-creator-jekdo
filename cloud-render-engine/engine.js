@@ -222,6 +222,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
             // Draw full-width semi-transparent dark strip behind all OST lines
             const enableDarkStrip = renderConfig.enableDarkStrip !== undefined ? renderConfig.enableDarkStrip : (renderConfig.profile === 'shorts');
+            console.log(`[DarkStrip DEBUG] enableDarkStrip=${enableDarkStrip} renderConfig.enableDarkStrip=${renderConfig.enableDarkStrip} profile=${renderConfig.profile} ostItems=${ostItems.length}`);
             if (ostItems.length > 0 && enableDarkStrip) {
                 const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
                 // ASS Alignment=8 (top-center): posY = TOP edge of text
@@ -278,7 +279,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         // For auto word-wrap: use Alignment=2 (bottom-center) + MarginV from bottom
         const marginV = Math.max(10, resHeight - subY);
         console.log(`[SubtitleScale] video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${defaultFontSize}px Y=${subtitleYPercent}% marginV=${marginV}px`);
-        const subMarginLR = Math.round(resWidth * 0.05); // 5% of video width (≈96px@1920, ≈54px@1080)
+        const subMarginLR = Math.round(resWidth * 0.10); // 10% of video width (≈192px@1920, ≈108px@1080)
+        console.log(`[Subtitle DEBUG] subMarginLR=${subMarginLR} resWidth=${resWidth}`);
 
         let assContent = `[Script Info]
 Title: VAS Subtitles
