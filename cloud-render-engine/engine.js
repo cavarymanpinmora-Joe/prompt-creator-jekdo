@@ -272,8 +272,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
      */
     generateSubtitleAssFile(outputPath, renderConfig, subtitles = null, sceneGapSeconds = 0) {
         const { resHeight, resWidth, canvasH, canvasW, fontScale } = this._assLayout(renderConfig);
-        const isVertical = renderConfig.orientation === 'vertical';
-        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale * (isVertical ? 0.75 : 1));
+        const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale);
         const subtitleFont = renderConfig.subtitleFontFamily || 'Sarabun';
         const subtitleYPercent = renderConfig.subtitleY || 85;
         const subY = Math.round((subtitleYPercent / 100) * resHeight);
