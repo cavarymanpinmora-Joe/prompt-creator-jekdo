@@ -392,34 +392,67 @@ export default function VoicePage() {
                             <h3 className="text-sm font-bold text-pink-400 mb-3 flex items-center gap-2">
                                 🎬 บทรวมทั้งหมด (จะถูกสร้างเป็นเสียงก้อนเดียว)
                             </h3>
-                            <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line mb-3" style={{ maxHeight: '200px', overflow: 'auto' }}>
+                            <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line mb-3" style={{ maxHeight: '250px', overflow: 'auto' }}>
                                 {parsedChunks.map(c => c.text).join('\n')}
                             </p>
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-3 mb-4">
                                 <span className="text-xs text-slate-500 font-mono bg-black/20 px-2 py-1 rounded-md">
                                     ≡ {parsedChunks.reduce((a, c) => a + c.text.length, 0)} ตัวอักษร | {parsedChunks.length} ท่อน
                                 </span>
+                                <button
+                                    onClick={() => handleCopy(parsedChunks.map(c => c.text).join('\n'))}
+                                    className="text-xs flex items-center gap-1 text-slate-400 hover:text-white transition-colors"
+                                >
+                                    <Copy size={12} /> Copy
+                                </button>
                             </div>
-                            {/* Combined audio player */}
-                            {parsedChunks[0]?.audioUrl && parsedChunks[0]?.audioFilename === 'combined_voice.wav' && (
-                                <div className="mt-4 flex items-center gap-3 bg-black/20 rounded-lg p-2">
-                                    <audio controls src={parsedChunks[0].audioUrl} className="h-8 flex-1" style={{ accentColor: '#ec4899' }} />
-                                    <a
-                                        href={parsedChunks[0].audioUrl}
-                                        download="combined_voice.wav"
-                                        className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition-colors"
-                                        title="ดาวน์โหลดเสียง"
-                                    >
-                                        <Download size={16} />
-                                    </a>
-                                    <span className="text-xs text-green-400">✅ เสียงก้อนเดียวพร้อมแล้ว</span>
-                                </div>
-                            )}
+
+                            {/* Action buttons */}
+                            <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-white/5">
+                                <button
+                                    onClick={generateCombinedVoice}
+                                    disabled={generatingAll}
+                                    className="px-4 py-2 rounded-lg text-sm font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-2"
+                                >
+                                    {generatingAll ? <Loader2 size={14} className="animate-spin" /> : <Volume2 size={14} />}
+                                    สร้างเสียง
+                                </button>
+
+                                <label className="cursor-pointer px-4 py-2 rounded-lg text-sm font-medium bg-white/5 border border-white/10 hover:bg-white/10 transition-all flex items-center gap-2">
+                                    <Upload size={14} className="text-slate-300" />
+                                    <span className="text-slate-300">อัปโหลดเสียง</span>
+                                    <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (!file) return;
+                                        const url = URL.createObjectURL(file);
+                                        const combinedText = parsedChunks.map(c => c.text).join('\n');
+                                        updateChunk(0, { audioBlob: file, audioUrl: url, audioFilename: 'combined_voice.wav', text: combinedText });
+                                        for (let i = 1; i < parsedChunks.length; i++) {
+                                            updateChunk(i, { audioBlob: undefined, audioUrl: undefined, audioFilename: undefined });
+                                        }
+                                    }} />
+                                </label>
+
+                                {/* Combined audio player */}
+                                {parsedChunks[0]?.audioUrl && parsedChunks[0]?.audioFilename === 'combined_voice.wav' && (
+                                    <div className="flex items-center gap-3 flex-1 min-w-[200px] bg-black/20 rounded-lg p-1">
+                                        <audio controls src={parsedChunks[0].audioUrl} className="h-8 flex-1" style={{ accentColor: '#ec4899', outline: 'none' }} />
+                                        <a
+                                            href={parsedChunks[0].audioUrl}
+                                            download="combined_voice.wav"
+                                            className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition-colors"
+                                            title="ดาวน์โหลดเสียง"
+                                        >
+                                            <Download size={16} />
+                                        </a>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     )}
 
-                    {/* Per-scene chunks (always show, but secondary in Short Mode) */}
-                    {(!shortMode || !parsedChunks[0]?.audioFilename?.includes('combined')) && parsedChunks.map((chunk, i) => (
+                    {/* Per-scene chunks (hidden in Short Mode) */}
+                    {!shortMode && parsedChunks.map((chunk, i) => (
                         <div key={i} className="glass-card p-5 border border-white/5 hover:border-white/10 transition-colors">
                             <div className="flex items-start justify-between gap-4 mb-3">
                                 <div className="flex-1">

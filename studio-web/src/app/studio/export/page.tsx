@@ -595,6 +595,9 @@ export default function ExportPage() {
                 cur.broll = l.replace(/^\[BROLL\]\s*/, "");
             } else if (l.startsWith("[TEXT]") && cur) {
                 cur.text = l.replace(/^\[TEXT\]\s*/, "");
+            } else if (l && cur && !cur.broll && !cur.text) {
+                // Sub-line belonging to current [LINE] block
+                cur.line += "\n" + l;
             }
         }
         if (cur?.line) triplets.push(cur as Triplet);
