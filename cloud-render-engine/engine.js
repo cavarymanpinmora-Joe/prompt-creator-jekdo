@@ -317,11 +317,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         const rawEnd   = phrase.end   / voiceSpeed - preRoll;
                         const pStart = this.formatAssTime(currentTime + Math.max(0, rawStart));
                         const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, rawEnd));
-                        const cleanText = this._normalizeThai(phrase.text).replace(/\r?\n/g, '\\N');
+                        const cleanText = this._normalizeThai(phrase.text).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });
                 } else {
-                    const cleanText = this._normalizeThai(scene.text).replace(/\r?\n/g, '\\N');
+                    const cleanText = this._normalizeThai(scene.text).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
                     assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
                 }
             }
