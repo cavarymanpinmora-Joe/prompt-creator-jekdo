@@ -220,9 +220,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 }
             });
 
-            // Draw full-width semi-transparent dark strip behind all OST lines (Short Mode only)
-            const isShortProfile = renderConfig.profile === 'shorts';
-            if (ostItems.length > 0 && isShortProfile) {
+            // Draw full-width semi-transparent dark strip behind all OST lines
+            const enableDarkStrip = renderConfig.enableDarkStrip !== undefined ? renderConfig.enableDarkStrip : (renderConfig.profile === 'shorts');
+            if (ostItems.length > 0 && enableDarkStrip) {
                 const fadeDur = Math.min(400, Math.round(duration * 1000 * 0.15));
                 // ASS Alignment=8 (top-center): posY = TOP edge of text
                 let minY = Infinity, maxY = -Infinity;
@@ -278,6 +278,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         // For auto word-wrap: use Alignment=2 (bottom-center) + MarginV from bottom
         const marginV = Math.max(10, resHeight - subY);
         console.log(`[SubtitleScale] video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${defaultFontSize}px Y=${subtitleYPercent}% marginV=${marginV}px`);
+        const subMarginLR = Math.round(resWidth * 0.05); // 5% of video width (≈96px@1920, ≈54px@1080)
 
         let assContent = `[Script Info]
 Title: VAS Subtitles
@@ -289,7 +290,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,2,80,80,${marginV},1
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,2,${subMarginLR},${subMarginLR},${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
