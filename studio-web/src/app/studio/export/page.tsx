@@ -840,7 +840,7 @@ export default function ExportPage() {
                 bgmIntroDelay: introDuration || 0,                                  // [Bug #5]
                 bgmOutroDelay: outroDuration || 0,                                  // [Bug #5]
                 overlayOpacity: overlayEnabled ? (overlayOpacity / 100 || 0.5) : 0, // [Bug #5] UI uses 0-100%, engine uses 0-1
-                enableDarkStrip: enableDarkStrip,
+                enableDarkStrip: shortMode ? enableDarkStrip : undefined,
             }));
             const renderEndpoint = shortMode ? '/render-shorts' : '/render';
             const uploadRes = await fetch(`${CLOUD_RENDER_API}${renderEndpoint}`, { method: 'POST', body: formData });
