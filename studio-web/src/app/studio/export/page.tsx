@@ -182,7 +182,11 @@ export default function ExportPage() {
     const [selectedBrollIndex, setSelectedBrollIndex] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
-    const CLOUD_RENDER_API = cloudRenderApi;
+    
+    // Use proxy on Vercel to avoid Mixed Content (HTTPS -> HTTP) blocking
+    const CLOUD_RENDER_API = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+        ? '/api/render-proxy'
+        : cloudRenderApi;
 
     // Canvas refs & scale state (CapCut-style fixed resolution)
     const containerRef = useRef<HTMLDivElement>(null);

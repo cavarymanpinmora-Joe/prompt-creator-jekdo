@@ -242,16 +242,21 @@ const worker = new Worker(
             );
 
 
-            // --- Step 5: Upload to Google Drive ---
-            const { uploadToDrive } = require('./gdrive');
-            const projectTitle = scriptData.projectInfo?.title || 'Video';
+            // --- Step 5: Upload to Google Drive (Optional) ---
             let gdriveUrl = null;
-            try {
-                // Upload MP4 and ZIP into a subfolder named after the project title
-                gdriveUrl = await uploadToDrive(outputPath, 'video/mp4', `render_${jobId}.mp4`, projectTitle);
-                await uploadToDrive(zipPath, 'application/zip', `project_${jobId}.zip`, projectTitle);
-            } catch (e) {
-                console.error(`[Worker] GDrive upload failed:`, e.message);
+            const skipGdrive = renderConfig.skipGdriveUpload === true || process.env.DISABLE_GDRIVE_UPLOAD === 'true';
+            if (!skipGdrive) {
+                const { uploadToDrive } = require('./gdrive');
+                const projectTitle = scriptData.projectInfo?.title || 'Video';
+                try {
+                    // Upload MP4 and ZIP into a subfolder named after the project title
+                    gdriveUrl = await uploadToDrive(outputPath, 'video/mp4', `render_${jobId}.mp4`, projectTitle);
+                    await uploadToDrive(zipPath, 'application/zip', `project_${jobId}.zip`, projectTitle);
+                } catch (e) {
+                    console.error(`[Worker] GDrive upload failed:`, e.message);
+                }
+            } else {
+                console.log(`[Worker] GDrive upload skipped (skipGdriveUpload=${renderConfig.skipGdriveUpload}, env=${process.env.DISABLE_GDRIVE_UPLOAD})`);
             }
 
             // --- Step 6: Cleanup work directory ---

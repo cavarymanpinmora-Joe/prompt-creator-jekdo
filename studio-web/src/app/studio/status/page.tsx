@@ -136,7 +136,9 @@ export default function StatusPage() {
     const { cloudRenderApi } = useSettingsStore();
     const [now, setNow] = useState(Date.now());
     const [cancelling, setCancelling] = useState<string | null>(null);
-    const CLOUD_RENDER_API = cloudRenderApi;
+    const CLOUD_RENDER_API = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+        ? '/api/render-proxy'
+        : cloudRenderApi;
 
     async function handleCancel(jobId: string) {
         setCancelling(jobId);
