@@ -310,7 +310,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             const endStr = this.formatAssTime(currentTime + duration);
 
             if (scene.text) {
-                if (subtitles && subtitles[index] && Array.isArray(subtitles[index])) {
+                if (subtitles && subtitles[index] && Array.isArray(subtitles[index]) && subtitles[index].length > 0) {
+                    // Path 1: Whisper timestamps available — render phrase by phrase (most accurate)
                     subtitles[index].forEach(phrase => {
                         // Scale Whisper timestamps by voiceSpeed + per-scene pre-roll
                         const rawStart = phrase.start / voiceSpeed - preRoll;
@@ -320,7 +321,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         const cleanText = this._normalizeThai(phrase.text).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });
+                } else if (scene.subtitleLines && Array.isArray(scene.subtitleLines) && scene.subtitleLines.length > 0) {
+                    // Path 2: [Short Mode V2] SUB lines available — distribute evenly across scene duration
+                    // Each line gets equal share of the scene duration for clean 9:16 display
+                    const lines = scene.subtitleLines;
+                    const sceneDuration = (scene.duration || 5) / voiceSpeed;
+                    const perLineDuration = sceneDuration / lines.length;
+                    lines.forEach((lineText, lineIdx) => {
+                        const lineStart = currentTime + lineIdx * perLineDuration;
+                        const lineEnd   = currentTime + (lineIdx + 1) * perLineDuration;
+                        const pStart = this.formatAssTime(Math.max(currentTime, lineStart));
+                        const pEnd   = this.formatAssTime(Math.min(currentTime + sceneDuration, lineEnd));
+                        const cleanText = this._normalizeThai(lineText).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
+                        if (cleanText) assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
+                    });
+                    console.log(`[SubtitleV2] Scene ${index}: distributed ${lines.length} SUB lines over ${sceneDuration.toFixed(2)}s`);
                 } else {
+                    // Path 3: Fallback — show full scene.text for entire scene duration
                     const cleanText = this._normalizeThai(scene.text).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
                     assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
                 }

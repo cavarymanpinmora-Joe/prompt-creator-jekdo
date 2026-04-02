@@ -57,23 +57,11 @@ function buildShortsScriptJson(workDir) {
     const scriptPath = path.join(workDir, 'short_script.txt');
     if (!fs.existsSync(scriptPath)) return null;
 
-    const lines = fs.readFileSync(scriptPath, 'utf8').split('\n');
-    const triplets = [];
-    let current = null;
+    const content = fs.readFileSync(scriptPath, 'utf8');
+    const lines = content.split('\n');
 
-    for (const raw of lines) {
-        const line = raw.trim();
-        if (line.startsWith('[LINE]')) {
-            if (current && current.line) triplets.push(current);
-            current = { line: line.replace(/^\[LINE\]\s*/, ''), broll: '', text: '' };
-        } else if (line.startsWith('[BROLL]') && current) {
-            current.broll = line.replace(/^\[BROLL\]\s*/, '');
-        } else if (line.startsWith('[TEXT]') && current) {
-            current.text = line.replace(/^\[TEXT\]\s*/, '');
-        }
-    }
-    if (current && current.line) triplets.push(current);
-    if (triplets.length === 0) return null;
+    // [Short Mode V2] Auto-detect format
+    const isV2Format = content.includes('[VOICE]');
 
     // Read subtitles.json if present (from Main Studio Short Mode Whisper generation)
     let subtitlesMap = [];
@@ -85,37 +73,114 @@ function buildShortsScriptJson(workDir) {
         } catch (_) {}
     }
 
-    const scenes = triplets.map((t, idx) => {
-        const num = String(idx + 1).padStart(3, '0');
-        const tryFiles = (base, exts) => exts.map(e => `${base}.${e}`).find(f => fs.existsSync(path.join(workDir, f))) || null;
+    let scenes;
 
-        const audioFile = tryFiles(`line_${num}`, ['mp3', 'wav']);
-        const imageFile = tryFiles(`broll_${num}`, ['jpg', 'jpeg', 'png']);
-        const duration = audioFile ? getAudioDuration(path.join(workDir, audioFile)) : 5;
-        const triggerText = t.text || '';
+    if (isV2Format) {
+        // ── V2 Parser: VOICE / SUB / BROLL / TEXT ──────────────────────────────
+        console.log('[buildShortsScriptJson] V2 format detected — parsing VOICE/SUB/BROLL/TEXT');
+        const blocks = [];
+        let current = null;
 
-        return {
-            id: idx + 1,
-            text: t.line,
-            duration,
-            audioFile,
-            imageFile,
-            triggerText, // [Story Flow]
-            visualCues: imageFile ? [{ imageFile, triggerText, enabled: true }] : [], // [Story Flow] wrap in visualCues
-            subtitles: subtitlesMap[idx] || [],
-            onScreenText: {
-                text: triggerText,
-                x: 50,
-                y: 30,
-                fontSize: 48,
-                font: 'Kanit',
-                glowEffect: false,
-                color: '#ffcc00'
+        for (const raw of lines) {
+            const line = raw.trim();
+            if (line.startsWith('[VOICE]')) {
+                if (current && current.voice) blocks.push(current);
+                current = { voice: line.replace(/^\[VOICE\]\s*/, ''), subs: [], broll: '', text: '' };
+            } else if (line.startsWith('[SUB]') && current) {
+                current.subs.push(line.replace(/^\[SUB\]\s*/, ''));
+            } else if (line.startsWith('[BROLL]') && current) {
+                current.broll = line.replace(/^\[BROLL\]\s*/, '');
+            } else if (line.startsWith('[TEXT]') && current) {
+                current.text = line.replace(/^\[TEXT\]\s*/, '');
             }
-        };
-    });
+        }
+        if (current && current.voice) blocks.push(current);
+        if (blocks.length === 0) return null;
 
-    console.log(`[buildShortsScriptJson] Parsed ${triplets.length} triplets → ${scenes.length} scenes`);
+        scenes = blocks.map((b, idx) => {
+            const num = String(idx + 1).padStart(3, '0');
+            const tryFiles = (base, exts) => exts.map(e => `${base}.${e}`).find(f => fs.existsSync(path.join(workDir, f))) || null;
+
+            const audioFile = tryFiles(`line_${num}`, ['mp3', 'wav']);
+            const imageFile = tryFiles(`broll_${num}`, ['jpg', 'jpeg', 'png']);
+            const duration = audioFile ? getAudioDuration(path.join(workDir, audioFile)) : 5;
+            const triggerText = b.text || '';
+
+            return {
+                id: idx + 1,
+                text: b.voice,                     // VOICE → narration/TTS (ลื่นหู)
+                subtitleLines: b.subs,             // SUB[] → subtitle lines (สั้น อ่านง่าย)
+                duration,
+                audioFile,
+                imageFile,
+                triggerText,                       // TEXT → B-roll trigger
+                visualCues: imageFile ? [{ imageFile, triggerText, enabled: true }] : [],
+                subtitles: subtitlesMap[idx] || [],
+                onScreenText: {
+                    text: triggerText,
+                    x: 50, y: 30,
+                    fontSize: 48,
+                    font: 'Kanit',
+                    glowEffect: false,
+                    color: '#ffcc00'
+                }
+            };
+        });
+
+        console.log(`[buildShortsScriptJson] V2: Parsed ${blocks.length} blocks → ${scenes.length} scenes`);
+
+    } else {
+        // ── V1 Legacy Parser: LINE / BROLL / TEXT (backward compat) ───────────
+        console.log('[buildShortsScriptJson] V1 (legacy) format detected — parsing LINE/BROLL/TEXT');
+        const triplets = [];
+        let current = null;
+
+        for (const raw of lines) {
+            const line = raw.trim();
+            if (line.startsWith('[LINE]')) {
+                if (current && current.line) triplets.push(current);
+                current = { line: line.replace(/^\[LINE\]\s*/, ''), broll: '', text: '' };
+            } else if (line.startsWith('[BROLL]') && current) {
+                current.broll = line.replace(/^\[BROLL\]\s*/, '');
+            } else if (line.startsWith('[TEXT]') && current) {
+                current.text = line.replace(/^\[TEXT\]\s*/, '');
+            }
+        }
+        if (current && current.line) triplets.push(current);
+        if (triplets.length === 0) return null;
+
+        scenes = triplets.map((t, idx) => {
+            const num = String(idx + 1).padStart(3, '0');
+            const tryFiles = (base, exts) => exts.map(e => `${base}.${e}`).find(f => fs.existsSync(path.join(workDir, f))) || null;
+
+            const audioFile = tryFiles(`line_${num}`, ['mp3', 'wav']);
+            const imageFile = tryFiles(`broll_${num}`, ['jpg', 'jpeg', 'png']);
+            const duration = audioFile ? getAudioDuration(path.join(workDir, audioFile)) : 5;
+            const triggerText = t.text || '';
+
+            return {
+                id: idx + 1,
+                text: t.line,
+                duration,
+                audioFile,
+                imageFile,
+                triggerText, // [Story Flow]
+                visualCues: imageFile ? [{ imageFile, triggerText, enabled: true }] : [], // [Story Flow]
+                subtitles: subtitlesMap[idx] || [],
+                onScreenText: {
+                    text: triggerText,
+                    x: 50, y: 30,
+                    fontSize: 48,
+                    font: 'Kanit',
+                    glowEffect: false,
+                    color: '#ffcc00'
+                }
+            };
+        });
+
+        console.log(`[buildShortsScriptJson] V1: Parsed ${triplets.length} triplets → ${scenes.length} scenes`);
+    }
+
     return {
         projectInfo: { title: 'Short', canvasWidth: 360, canvasHeight: 640 },
         scenes

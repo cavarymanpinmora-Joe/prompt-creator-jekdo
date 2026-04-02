@@ -534,39 +534,67 @@ export default function ExportPage() {
 
     // ── Short Script ────────────────────────────────────────────────────────────
 
+    // [Short Mode V2] Helper: ดึง section [Short Mode Rules] จาก packagingPrompt (กล่อง 3)
+    function extractShortModeRules(packagingPrompt: string): string | null {
+        const match = packagingPrompt.match(/\[Short Mode Rules\]([\s\S]*?)(?=\n\[|$)/i);
+        return match ? match[1].trim() : null;
+    }
+
+    // [Short Mode V2] Default rules — ใช้เมื่อ persona ไม่มี [Short Mode Rules] ใน Box 3
+    const DEFAULT_SHORT_RULES = `- Purpose: ดึงคนไปดูคลิปเต็มด้วย pain point ที่แรงที่สุด
+- Structure: Hook -> Tension Build -> CTA
+- Hook Style: เปิดด้วยความจริงที่คนไม่อยากยอมรับ หรือคำถามแทงใจทันที
+- Tension Style: ค่อย ๆ เปิดแผล, ขยาย pain, ทิ้ง open loop
+- CTA Style: ชวนไปดูคลิปเต็มแบบไม่ hard sell
+- Narration Rule: บทพูดต้องลื่น เร็ว คม มีแรงกดดันทางอารมณ์ ห้ามตัดสั้นแบบ subtitle
+- Subtitle Rule: subtitle ต้องสั้น อ่านง่าย แต่ละบรรทัดไม่เกิน 20 ตัวอักษร
+- Visual Direction: cinematic, symbolic, emotional tension
+- Target Blocks: 6-8 blocks สำหรับ short 1 นาที`;
+
     async function handleGenerateShortScript() {
         if (!scriptText) return setError("ไม่มี Script สำหรับสร้าง Short Script");
         const apiKey = aiProvider === "openai" ? openaiApiKey : geminiApiKey;
         if (!apiKey) return setError("กรุณาตั้งค่า API Key ใน Settings ก่อน");
         setError(""); setGeneratingShort(true);
-        const shortPrompt = `คุณคือผู้เชี่ยวชาญด้านการสร้าง YouTube Shorts จาก Script หลัก
 
-จากสคริปต์ที่ให้มา ให้สร้าง Short Script 1 นาที (120-150 คำ) ที่ดึง Pain Point ที่แรงที่สุดออกมา เพื่อให้ผู้ชมอยากไปดูคลิปเต็ม
-โครงสร้าง: [0-10s] HOOK | [10-40s] TENSION BUILD (Open Loop) | [40-60s] CTA ชี้ไปช่องหลัก
-ห้าม copy จากสคริปต์ต้นฉบับเด็ดขาด ต้องวิเคราะห์และเขียนใหม่ทั้งหมด
+        // [Short Mode V2] Step 1: ดึง Short Mode Rules จากกล่อง 3 (packagingPrompt) — fallback ถ้าไม่มี
+        let shortModeRules = DEFAULT_SHORT_RULES;
+        const persona = studioPersonas[activeStudioPersona];
+        if (persona?.packagingPrompt) {
+            const extracted = extractShortModeRules(persona.packagingPrompt);
+            if (extracted) shortModeRules = extracted;
+        }
 
-แล้วแปลง Script ที่ได้เป็น format นี้:
+        // [Short Mode V2] Step 2: System contract — โค้ดคุม output format ห้ามให้ AI เปลี่ยน
+        const systemContract = `คุณต้องแปลง Short Script เป็น format นี้เท่านั้น ห้ามออกนอก format เด็ดขาด:
 
-[LINE] บทพูดหลายบรรทัดย่อย (แต่ละบรรทัดย่อยไม่เกิน 18 ตัวอักษร เพื่อจังหวะหายใจ ใช้จุดไข่ปลา... ต่อท้ายได้)
-[BROLL] คำอธิบายภาพภาษาอังกฤษ 15 คำ สำหรับ image generation เพื่อแสดงสถานการณ์ของบรรทัดนั้น
-[TEXT] trigger text overlay ภาษาไทย 5 คำ punchy กระชับ
+[VOICE] บทพูดสำหรับ AI Voice เต็มประโยค ลื่น มีพลัง ฟังเป็นธรรมชาติ (ไม่ต้องสั้นเท่า subtitle)
+[SUB] ข้อความ subtitle บรรทัดที่ 1 (ไม่เกิน 20 ตัวอักษร)
+[SUB] ข้อความ subtitle บรรทัดที่ 2 ถ้าจำเป็น (optional)
+[BROLL] Image prompt ภาษาอังกฤษ cinematic style ประมาณ 10-15 คำ
+[TEXT] punch text ภาษาไทย สั้น คม 3-6 คำ
 
 ตัวอย่าง format ที่ถูกต้อง:
-[LINE] คุณกำลังหลอกตัวเอง...
-ด้วยความสำเร็จจอมปลอม...
-ที่แลกมาด้วยหนี้สิน...
-กองโตอยู่หรือเปล่า...
-[BROLL] Close up person crying holding luxury shopping bags in dark cinematic room with moody lighting.
-[TEXT] เลิกหลอกตัวเองได้แล้ว
+[VOICE] คุณไม่ได้จนเพราะรายได้น้อย คุณจนเพราะพยายามใช้เงินให้คนอื่นเชื่อว่าคุณสำเร็จ
+[SUB] คุณไม่ได้จนเพราะรายได้น้อย
+[SUB] คุณจนเพราะพยายามดูสำเร็จ
+[BROLL] Luxury lifestyle facade cracking under debt pressure, moody cinematic lighting, emotional tension
+[TEXT] หยุดใช้เงินซื้อภาพลวง
 
-กฎเหล็ก:
-- ทั้งหมดต้องมี 8-10 ชุด [LINE]/[BROLL]/[TEXT] เท่านั้น ห้ามเกิน 10 ชุด
-- ทุก [LINE] ต้องตามด้วย [BROLL] และ [TEXT] ทันที ห้ามข้าม
-- ภายใน [LINE] ให้แบ่งบทพูดเป็นหลายบรรทัดย่อย แต่ละบรรทัดย่อยไม่เกิน 18 ตัวอักษร
-- ห้ามมีข้อความอื่นนอกจาก [LINE] / [BROLL] / [TEXT]
+กฎเหล็กที่ห้ามฝ่าฝืน:
+- ทุก block ต้องมีครบ: [VOICE] + [SUB] อย่างน้อย 1 บรรทัด + [BROLL] + [TEXT]
+- [VOICE] ต้องเป็นประโยคสมบูรณ์ ลื่นหู ห้าม copy ซ้ำจาก [SUB]
+- [SUB] แต่ละบรรทัดไม่เกิน 20 ตัวอักษร
+- [BROLL] ต้องเป็นภาษาอังกฤษ
+- [TEXT] ต้องเป็นภาษาไทย สั้น คม 3-6 คำ
+- ห้ามมีข้อความอื่นนอกจาก tag เหล่านี้
 - ห้ามมีเลขลำดับ ห้ามมีหัวข้อ ห้ามมีคำอธิบาย`;
+
+        // [Short Mode V2] Step 3: ประกอบ prompt จาก Box 3 rules + system contract
+        const composedPrompt = `[Short Mode Strategy — กฎจากกล่อง 3]\n${shortModeRules}\n\n[System Output Contract — ห้ามเปลี่ยน format]\n${systemContract}`;
+
         try {
-            const result = await callAI(`[SYSTEM INSTRUCTION]\n${shortPrompt}\n\n[SCRIPT]\n${scriptText}`);
+            const result = await callAI(`[SYSTEM INSTRUCTION]\n${composedPrompt}\n\n[SCRIPT]\n${scriptText}`);
             setShortScriptText(result);
         } catch (e: unknown) {
             setError(`สร้าง Short Script ผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
@@ -586,42 +614,87 @@ export default function ExportPage() {
 
     function handleStartShortMode() {
         if (!shortScriptText) return;
-        const lines = shortScriptText.split("\n");
-        type Triplet = { line: string; broll: string; text: string };
-        const triplets: Triplet[] = [];
-        let cur: Partial<Triplet> | null = null;
-        for (const raw of lines) {
-            const l = raw.trim();
-            if (l.startsWith("[LINE]")) {
-                if (cur?.line) triplets.push(cur as Triplet);
-                cur = { line: l.replace(/^\[LINE\]\s*/, ""), broll: "", text: "" };
-            } else if (l.startsWith("[BROLL]") && cur) {
-                cur.broll = l.replace(/^\[BROLL\]\s*/, "");
-            } else if (l.startsWith("[TEXT]") && cur) {
-                cur.text = l.replace(/^\[TEXT\]\s*/, "");
-            } else if (l && cur && !cur.broll && !cur.text) {
-                // Sub-line belonging to current [LINE] block
-                cur.line += "\n" + l;
+
+        // [Short Mode V2] Auto-detect format: V2 uses [VOICE], V1 uses [LINE]
+        const isV2Format = shortScriptText.includes("[VOICE]");
+
+        if (isV2Format) {
+            // ── V2 Parser: VOICE / SUB / BROLL / TEXT ──────────────────────────
+            type V2Block = { voice: string; subs: string[]; broll: string; text: string };
+            const blocks: V2Block[] = [];
+            let cur: Partial<V2Block> | null = null;
+
+            for (const raw of shortScriptText.split("\n")) {
+                const l = raw.trim();
+                if (l.startsWith("[VOICE]")) {
+                    if (cur?.voice) blocks.push(cur as V2Block);
+                    cur = { voice: l.replace(/^\[VOICE\]\s*/, ""), subs: [], broll: "", text: "" };
+                } else if (l.startsWith("[SUB]") && cur) {
+                    cur.subs = [...(cur.subs || []), l.replace(/^\[SUB\]\s*/, "")];
+                } else if (l.startsWith("[BROLL]") && cur) {
+                    cur.broll = l.replace(/^\[BROLL\]\s*/, "");
+                } else if (l.startsWith("[TEXT]") && cur) {
+                    cur.text = l.replace(/^\[TEXT\]\s*/, "");
+                }
             }
+            if (cur?.voice) blocks.push(cur as V2Block);
+
+            if (blocks.length === 0) { setError("ไม่พบ [VOICE]/[SUB]/[BROLL]/[TEXT] ใน Short Script V2"); return; }
+
+            const chunks = blocks.map((b, i) => ({
+                cue: b.text || `ฉาก ${i + 1}`,           // TEXT → on-screen punch text
+                text: b.voice,                              // VOICE → narration/TTS input
+                subtitleLines: b.subs,                      // SUB[] → subtitle lines (V2 field)
+                imagePrompt: b.broll,
+                triggerText: b.text,                        // TEXT → B-roll trigger text
+                visualCues: b.broll ? [{ prompt: b.broll, triggerText: b.text }] : [],
+            }));
+
+            setOrientation('vertical');
+            setShortMode(true);
+            setShortScript(shortScriptText);
+            setParsedChunks(chunks);
+            setStep(3);
+            router.push("/studio/voice");
+
+        } else {
+            // ── V1 Legacy Parser: LINE / BROLL / TEXT (backward compat) ────────
+            const lines = shortScriptText.split("\n");
+            type Triplet = { line: string; broll: string; text: string };
+            const triplets: Triplet[] = [];
+            let cur: Partial<Triplet> | null = null;
+            for (const raw of lines) {
+                const l = raw.trim();
+                if (l.startsWith("[LINE]")) {
+                    if (cur?.line) triplets.push(cur as Triplet);
+                    cur = { line: l.replace(/^\[LINE\]\s*/, ""), broll: "", text: "" };
+                } else if (l.startsWith("[BROLL]") && cur) {
+                    cur.broll = l.replace(/^\[BROLL\]\s*/, "");
+                } else if (l.startsWith("[TEXT]") && cur) {
+                    cur.text = l.replace(/^\[TEXT\]\s*/, "");
+                } else if (l && cur && !cur.broll && !cur.text) {
+                    // Sub-line belonging to current [LINE] block
+                    cur.line += "\n" + l;
+                }
+            }
+            if (cur?.line) triplets.push(cur as Triplet);
+            if (triplets.length === 0) { setError("ไม่พบ [LINE]/[BROLL]/[TEXT] ใน Short Script"); return; }
+
+            const chunks = triplets.map((t, i) => ({
+                cue: t.text || `ฉาก ${i + 1}`,
+                text: t.line,
+                imagePrompt: t.broll,
+                triggerText: t.text, // [Story Flow] Preserve triggerText for B-roll matching
+                visualCues: t.broll ? [{ prompt: t.broll, triggerText: t.text }] : [],
+            }));
+
+            setOrientation('vertical');
+            setShortMode(true);
+            setShortScript(shortScriptText);
+            setParsedChunks(chunks);
+            setStep(3);
+            router.push("/studio/voice");
         }
-        if (cur?.line) triplets.push(cur as Triplet);
-        if (triplets.length === 0) { setError("ไม่พบ [LINE]/[BROLL]/[TEXT] ใน Short Script"); return; }
-
-        const chunks = triplets.map((t, i) => ({
-            cue: t.text || `ฉาก ${i + 1}`,
-            text: t.line,
-            imagePrompt: t.broll,
-            triggerText: t.text, // [Story Flow] Preserve triggerText for B-roll matching
-            visualCues: t.broll ? [{ prompt: t.broll, triggerText: t.text }] : [],
-        }));
-
-        // Auto-switch to 9:16 Vertical when entering Short Mode
-        setOrientation('vertical');
-        setShortMode(true);
-        setShortScript(shortScriptText);
-        setParsedChunks(chunks);
-        setStep(3);
-        router.push("/studio/voice");
     }
 
     // ── Download ZIP ─────────────────────────────────────────────────────────
@@ -640,6 +713,7 @@ export default function ExportPage() {
                     onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect, color: sceneOst.color },
                     text: chunk.text, duration: chunk.audioDuration || 5,
                     subtitles: chunk.subtitles || [],
+                    subtitleLines: chunk.subtitleLines || [],  // [Short Mode V2] SUB lines from [SUB] tags
                     triggerText: chunk.triggerText, // [Story Flow]
                 };
                 if (i === 0 && chunk.cue2) {
@@ -749,6 +823,7 @@ export default function ExportPage() {
                     onScreenText: { text: chunk.cue, x: sceneOst.x, y: sceneOst.y, fontSize: sceneOst.fontSize, font: sceneOst.font, glowEffect: sceneOst.glowEffect, color: sceneOst.color },
                     text: chunk.text, duration: chunk.audioDuration || 5,
                     subtitles: chunk.subtitles || [],
+                    subtitleLines: chunk.subtitleLines || [],  // [Short Mode V2] SUB lines from [SUB] tags
                     triggerText: chunk.triggerText, // [Story Flow]
                 };
                 if (i === 0 && chunk.cue2) {

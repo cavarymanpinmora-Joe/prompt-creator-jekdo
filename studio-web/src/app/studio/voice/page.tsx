@@ -182,7 +182,7 @@ export default function VoicePage() {
                 <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-pink-600/20 to-violet-600/20 border border-pink-500/30">
                     <div className="flex items-center gap-2 text-sm text-pink-200 font-medium">
                         🎬 <span>Short Mode เปิดอยู่</span>
-                        <span className="text-[10px] text-pink-400/70">(Script จาก [LINE] / ภาพ 9:16 / Render ผ่าน /render-shorts)</span>
+                        <span className="text-[10px] text-pink-400/70">(V2: VOICE → TTS | SUB → subtitle | BROLL → ภาพ | TEXT → trigger)</span>
                     </div>
                     <button onClick={() => setShortMode(false)}
                         className="px-3 py-1 rounded-lg text-xs font-medium bg-white/10 border border-white/20 text-slate-300 hover:bg-white/20 transition-all">
