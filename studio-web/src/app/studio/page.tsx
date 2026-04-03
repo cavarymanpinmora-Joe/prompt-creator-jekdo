@@ -4,16 +4,16 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Lightbulb, Loader2, ArrowRight, UserPlus, Edit3, Trash2, Upload, CheckCircle2, ChevronRight, X, FileText, Image as ImageIcon, Settings, Play, Film, MessageSquare, Type, Package, Wand2 } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData, SceneChunk, VisualCue, IdeaCard } from "@/lib/store";
-import { callAI, generateAutoPersona } from "@/lib/api";
+import { callAI, generateAutoPersona, HARDCODED_SCRIPT_RULES } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
-const HOOK_STYLES: Record<string, { label: string; description: string }> = {
-    pain:       { label: "A — สายขยี้ (Pain)",               description: "เปิด Hook ด้วย Pain Point และความกลัวโดยตรง" },
-    curiosity:  { label: "B — สายความลับ (Curiosity Gap)",   description: "เปิด Hook ด้วยสิ่งที่คนทั่วไปไม่รู้ หรือความลับที่ถูกซ่อน" },
-    number:     { label: "C — สายตัวเลข (Number Hook)",      description: "เปิด Hook ด้วยการ preview จำนวนข้อหรือเหตุผลชัดเจน" },
-    contrarian: { label: "D — สายท้าทาย (Contrarian)",      description: "เปิด Hook ด้วยการโต้แย้งความเชื่อเดิม ท้าทายสิ่งที่คนกำลังทำอยู่" },
-    outcome:    { label: "E — สายผลลัพธ์ (Outcome Promise)",  description: "เปิด Hook ด้วยการสัญญา Transformation ชัดเจน" },
-    fomo:       { label: "F — สาย FOMO",                     description: "เปิด Hook ด้วยความรู้สึกว่าสิ่งนี้กำลังเกิดขึ้นตอนนี้แล้ว คนอื่นรู้แล้วแต่คุณยังไม่รู้" },
+const HOOK_STYLES: Record<string, { label: string; description: string; structure: string }> = {
+    pain:       { label: "A — สายขยี้ (Pain)",               description: "เปิด Hook ด้วย Pain Point และความกลัวโดยตรง",   structure: "เน้น Pain Point / ความกลัวโดยตรง" },
+    curiosity:  { label: "B — สายความลับ (Curiosity Gap)",   description: "เปิด Hook ด้วยสิ่งที่คนทั่วไปไม่รู้ หรือความลับที่ถูกซ่อน",   structure: "สิ่งที่คนทั่วไปไม่รู้ / ซ่อนอยู่" },
+    number:     { label: "C — สายตัวเลข (Number Hook)",      description: "เปิด Hook ด้วยการ preview จำนวนข้อหรือเหตุผลชัดเจน",  structure: "ตัวเลขนำหน้า = proven CTR สูง" },
+    contrarian: { label: "D — สายท้าทาย (Contrarian)",      description: "เปิด Hook ด้วยการโต้แย้งความเชื่อเดิม ท้าทายสิ่งที่คนกำลังทำอยู่",   structure: "โต้แย้งความเชื่อเดิม" },
+    outcome:    { label: "E — สายผลลัพธ์ (Outcome Promise)",  description: "เปิด Hook ด้วยการสัญญา Transformation ชัดเจน",   structure: "สัญญา transformation ชัดเจน" },
+    fomo:       { label: "F — สาย FOMO",                     description: "เปิด Hook ด้วยความรู้สึกว่าสิ่งนี้กำลังเกิดขึ้นตอนนี้แล้ว คนอื่นรู้แล้วแต่คุณยังไม่รู้",   structure: "กำลังเกิดขึ้นตอนนี้ / คนอื่นรู้หมดแล้ว" },
 };
 
 const LENGTH_OPTIONS = [
@@ -368,7 +368,9 @@ ${lengthInstruction}
 - บังคับใช้คำลงท้ายว่า "${hostGender === 'male' ? 'ครับ / นะครับ' : 'ค่ะ / นะคะ'}" ตลอดทั้งสคริปต์
 - ห้ามใช้คำลงท้าย "${hostGender === 'male' ? 'คะ / ค่ะ / นะคะ' : 'ครับ / นะครับ'}" เด็ดขาด
 === จบกฎเรื่องเพศ ===`;
-            const prompt = systemPrompt ? `${systemPrompt}\n\n---\n\n${userPrompt}` : userPrompt;
+            const prompt = systemPrompt
+                ? `${systemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
+                : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
             const result = await callAI(prompt);
             setScriptText(result);
             setParsedChunks(parseScript(result));
@@ -474,12 +476,9 @@ ${lengthInstruction}
                         >
                             <option value="">— ไม่ระบุ (ให้ AI เลือกเอง) —</option>
                             {Object.entries(HOOK_STYLES).map(([key, val]) => (
-                                <option key={key} value={key} className="bg-gray-900">{val.label}</option>
+                                <option key={key} value={key} className="bg-gray-900">{val.label}  –  {val.structure}</option>
                             ))}
                         </select>
-                        {hookStyle && (
-                            <p className="mt-1 text-xs text-violet-400/80">✦ {HOOK_STYLES[hookStyle]?.description}</p>
-                        )}
                     </div>
                 </div>
 
