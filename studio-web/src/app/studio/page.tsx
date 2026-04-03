@@ -7,6 +7,15 @@ import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData, S
 import { callAI, generateAutoPersona } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
+const HOOK_STYLES: Record<string, { label: string; description: string }> = {
+    pain:       { label: "A — สายขยี้ (Pain)",               description: "เปิด Hook ด้วย Pain Point และความกลัวโดยตรง" },
+    curiosity:  { label: "B — สายความลับ (Curiosity Gap)",   description: "เปิด Hook ด้วยสิ่งที่คนทั่วไปไม่รู้ หรือความลับที่ถูกซ่อน" },
+    number:     { label: "C — สายตัวเลข (Number Hook)",      description: "เปิด Hook ด้วยการ preview จำนวนข้อหรือเหตุผลชัดเจน" },
+    contrarian: { label: "D — สายท้าทาย (Contrarian)",      description: "เปิด Hook ด้วยการโต้แย้งความเชื่อเดิม ท้าทายสิ่งที่คนกำลังทำอยู่" },
+    outcome:    { label: "E — สายผลลัพธ์ (Outcome Promise)",  description: "เปิด Hook ด้วยการสัญญา Transformation ชัดเจน" },
+    fomo:       { label: "F — สาย FOMO",                     description: "เปิด Hook ด้วยความรู้สึกว่าสิ่งนี้กำลังเกิดขึ้นตอนนี้แล้ว คนอื่นรู้แล้วแต่คุณยังไม่รู้" },
+};
+
 const LENGTH_OPTIONS = [
     { value: "5-8", label: "5-8 นาที (Short)" },
     { value: "8-10", label: "8-10 นาที (Standard)" },
@@ -140,6 +149,8 @@ export default function IdeatorPage() {
         setStep,
         setScriptText,
         setParsedChunks,
+        hookStyle,
+        setHookStyle,
     } = useStudioStore();
     const { geminiApiKey, hostGender, setSettings } = useSettingsStore();
 
@@ -453,6 +464,22 @@ ${lengthInstruction}
                                 <option key={o.value} value={o.value}>{o.label}</option>
                             ))}
                         </select>
+                    </div>
+                    <div>
+                        <label className="block text-sm text-slate-400 mb-1">Hook Style <span className="text-xs text-slate-500">(Angle สำหรับ Script)</span></label>
+                        <select
+                            value={hookStyle}
+                            onChange={(e) => setHookStyle(e.target.value)}
+                            className="w-full"
+                        >
+                            <option value="">— ไม่ระบุ (ให้ AI เลือกเอง) —</option>
+                            {Object.entries(HOOK_STYLES).map(([key, val]) => (
+                                <option key={key} value={key} className="bg-gray-900">{val.label}</option>
+                            ))}
+                        </select>
+                        {hookStyle && (
+                            <p className="mt-1 text-xs text-violet-400/80">✦ {HOOK_STYLES[hookStyle]?.description}</p>
+                        )}
                     </div>
                 </div>
 

@@ -131,6 +131,8 @@ interface SettingsState {
     cloudRenderApi: string;
     // Host Gender
     hostGender: 'male' | 'female';
+    // TTS Custom Rules (editable by user)
+    ttsCustomRules: string;
     // Setters
     setSettings: (s: Partial<SettingsState>) => void;
 }
@@ -157,6 +159,10 @@ export const useSettingsStore = create<SettingsState>()(
             groqApiKey: '',
             cloudRenderApi: 'http://136.110.57.246:3001',
             hostGender: 'male',
+            ttsCustomRules: `[TTS Formatting (Technical Instruction)]
+1. "Strict 1-Line = 1-Thought": บังคับเคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 จังหวะหายใจ 1 บรรทัดต้องสั้นกระชับ ห้ามเขียนข้อความติดกันเป็นเรียงความ
+2. "Punctuation Control": ใช้เฉพาะ "จุดไข่ปลา (...)" ท้ายประโยคเพื่อสร้างจังหวะหยุดพักหรือดึงอารมณ์ความกดดันเท่านั้น
+3. "Zero Symbols Ban": ห้ามใช้เครื่องหมายตกใจ (!), เครื่องหมายคำถาม (?), เครื่องหมายคำพูด (" " หรือ ' '), หรือวงเล็บ ( ) ในส่วนของบทพูดโดยเด็ดขาด`,
             setSettings: (s) => set((state) => ({ ...state, ...s })),
         }),
         {
@@ -524,8 +530,10 @@ interface StudioState {
     // Step 2 — Script
     topicInput: string;
     scriptText: string;
+    hookStyle: string;
     setTopicInput: (v: string) => void;
     setScriptText: (v: string) => void;
+    setHookStyle: (v: string) => void;
 
     // Short Mode
     shortMode: boolean;
@@ -635,8 +643,10 @@ export const useStudioStore = create<StudioState>((set) => ({
 
     topicInput: '',
     scriptText: '',
+    hookStyle: '',
     setTopicInput: (v) => set({ topicInput: v }),
     setScriptText: (v) => set({ scriptText: v }),
+    setHookStyle: (v) => set({ hookStyle: v }),
 
     shortMode: false,
     setShortMode: (v) => set({ shortMode: v }),

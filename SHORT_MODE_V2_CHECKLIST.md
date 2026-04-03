@@ -181,91 +181,91 @@
 
 ### Phase 1: Freeze V2 behavior spec
 
-- [ ] ยืนยันว่า `Short Mode V2` ใช้เฉพาะกับ short mode เท่านั้น
-- [ ] ยืนยันว่า `Main Mode` และ `DNA Cover Loop` ห้ามโดนผลกระทบ
-- [ ] ยืนยันว่า 1 block ใน V2 มีขั้นต่ำ `VOICE + BROLL + TEXT`
-- [ ] ยืนยันว่า `SUB` มีได้มากกว่า 1 บรรทัดต่อ block
-- [ ] ยืนยันว่า `TEXT` จะเป็นตัวหลักสำหรับ trigger / emphasis ใน short mode
-- [ ] ยืนยันว่า `กล่อง 3` (`packagingPrompt`) คือ source of truth ของ short strategy
-- [ ] ยืนยันว่าโค้ดจะคุมเฉพาะ `output contract`, `fallback`, `validation` และ `backward compatibility`
-- [ ] ยืนยันชื่อ section สำหรับ phase แรก เช่น `[Short Mode Rules]`
-- [ ] ยืนยันว่า phase แรกจะให้ `กล่อง 3` คุม strategy ไม่คุม tag format แบบอิสระทั้งหมด
-- [ ] ยืนยัน fallback behavior เมื่อ persona ไม่มี short rules
+- [x] ยืนยันว่า `Short Mode V2` ใช้เฉพาะกับ short mode เท่านั้น
+- [x] ยืนยันว่า `Main Mode` และ `DNA Cover Loop` ห้ามโดนผลกระทบ
+- [x] ยืนยันว่า 1 block ใน V2 มีขั้นต่ำ `VOICE + BROLL + TEXT`
+- [x] ยืนยันว่า `SUB` มีได้มากกว่า 1 บรรทัดต่อ block
+- [x] ยืนยันว่า `TEXT` จะเป็นตัวหลักสำหรับ trigger / emphasis ใน short mode
+- [x] ยืนยันว่า `กล่อง 3` (`packagingPrompt`) คือ source of truth ของ short strategy
+- [x] ยืนยันว่าโค้ดจะคุมเฉพาะ `output contract`, `fallback`, `validation` และ `backward compatibility`
+- [x] ยืนยันชื่อ section สำหรับ phase แรก เช่น `[Short Mode Rules]`
+- [x] ยืนยันว่า phase แรกจะให้ `กล่อง 3` คุม strategy ไม่คุม tag format แบบอิสระทั้งหมด
+- [x] ยืนยัน fallback behavior เมื่อ persona ไม่มี short rules
 
 #### Phase 1 Deliverables
 
 เมื่อจบ phase 1 แล้ว agent ควรได้ผลลัพธ์เหล่านี้:
 
-- [ ] มีชื่อ section short mode ใน `กล่อง 3` ที่ตกลงร่วมกันแล้ว
-- [ ] มี contract ชัดเจนว่า `Box 3 controls strategy / Code controls format`
-- [ ] มีตัวอย่างข้อความ `Short Mode Rules` ที่พร้อมใส่ใน persona template
-- [ ] มี fallback rule เมื่อไม่มี persona หรือไม่มี short rules
-- [ ] มีขอบเขตชัดเจนว่าอะไรไม่ควรถูกแตะใน phase นี้
+- [x] มีชื่อ section short mode ใน `กล่อง 3` ที่ตกลงร่วมกันแล้ว
+- [x] มี contract ชัดเจนว่า `Box 3 controls strategy / Code controls format`
+- [x] มีตัวอย่างข้อความ `Short Mode Rules` ที่พร้อมใส่ใน persona template
+- [x] มี fallback rule เมื่อไม่มี persona หรือไม่มี short rules
+- [x] มีขอบเขตชัดเจนว่าอะไรไม่ควรถูกแตะใน phase นี้
 
 ### Phase 2: Update Short Script prompt
 
-- [ ] เปลี่ยน prompt จาก `[LINE]` ไปเป็น `[VOICE]`
-- [ ] สั่ง AI ให้เขียน `VOICE` เป็น spoken block ที่ลื่น ไม่ใช่ subtitle fragment
-- [ ] จำกัด `SUB` ให้เป็นบรรทัดสั้นสำหรับ 9:16 เท่านั้น
-- [ ] ให้ AI สร้าง `TEXT` แบบ punchy และแยกจาก `VOICE`
-- [ ] ลดข้อบังคับที่ทำให้ TTS ฟังช้า เช่น line-break ถี่และ `...` เกินจำเป็น
-- [ ] กำหนดจำนวน block ที่เหมาะสม เช่น `6-8 blocks` สำหรับ short 1 นาที
-- [ ] เปลี่ยนจาก hardcoded `shortPrompt` ไปเป็น prompt composition จาก `packagingPrompt + scriptText + system contract`
-- [ ] extract short rules จาก section ใน `กล่อง 3`
+- [x] เปลี่ยน prompt จาก `[LINE]` ไปเป็น `[VOICE]`
+- [x] สั่ง AI ให้เขียน `VOICE` เป็น spoken block ที่ลื่น ไม่ใช่ subtitle fragment
+- [x] จำกัด `SUB` ให้เป็นบรรทัดสั้นสำหรับ 9:16 เท่านั้น
+- [x] ให้ AI สร้าง `TEXT` แบบ punchy และแยกจาก `VOICE`
+- [x] ลดข้อบังคับที่ทำให้ TTS ฟังช้า เช่น line-break ถี่และ `...` เกินจำเป็น
+- [x] กำหนดจำนวน block ที่เหมาะสม เช่น `6-8 blocks` สำหรับ short 1 นาที
+- [x] เปลี่ยนจาก hardcoded `shortPrompt` ไปเป็น prompt composition จาก `packagingPrompt + scriptText + system contract`
+- [x] extract short rules จาก section ใน `กล่อง 3`
 
 ### Phase 3: Update parser in `studio-web`
 
-- [ ] ปรับ parser ใน `studio-web/src/app/studio/export/page.tsx` ให้รองรับ `[VOICE]`
-- [ ] รองรับ `[SUB]` หลายบรรทัดต่อ block
-- [ ] map `VOICE -> voiceText`
-- [ ] map `SUB[] -> subtitleLines`
-- [ ] map `TEXT -> triggerText / cue`
-- [ ] map `BROLL -> imagePrompt / visualCues`
-- [ ] ถ้าเป็น legacy `[LINE]` ให้ parse ได้เหมือนเดิม
-- [ ] เพิ่ม validation error ที่ชัดขึ้นเมื่อ format ไม่ครบ block
+- [x] ปรับ parser ใน `studio-web/src/app/studio/export/page.tsx` ให้รองรับ `[VOICE]`
+- [x] รองรับ `[SUB]` หลายบรรทัดต่อ block
+- [x] map `VOICE -> voiceText` (ผ่าน `chunk.text`)
+- [x] map `SUB[] -> subtitleLines`
+- [x] map `TEXT -> triggerText / cue`
+- [x] map `BROLL -> imagePrompt / visualCues`
+- [x] ถ้าเป็น legacy `[LINE]` ให้ parse ได้เหมือนเดิม
+- [x] เพิ่ม validation error ที่ชัดขึ้นเมื่อ format ไม่ครบ block
 
 ### Phase 4: Update UI behavior for Short Mode
 
-- [ ] ปรับ preview ให้แสดงว่า block นี้มี `VOICE`, `SUB`, `BROLL`, `TEXT`
-- [ ] ให้ user แก้ `VOICE` กับ `SUB` แยกกันได้
+- [x] ปรับ banner ใน `voice/page.tsx` แจ้งข้อมูล V2
+- [ ] ปรับ preview ให้แสดงว่า block นี้มี `VOICE`, `SUB`, `BROLL`, `TEXT` (UI Phase)
+- [ ] ให้ user แก้ `VOICE` กับ `SUB` แยกกันได้ (UI Phase)
 - [ ] ให้ user เห็นชัดว่า subtitle ที่ขึ้นจอไม่จำเป็นต้องเท่ากับ narration เต็ม
-- [ ] ถ้ามี editor view ให้แสดง multiple `SUB` lines อย่างชัดเจน
 
 ### Phase 5: Update voice generation flow
 
-- [ ] ให้ TTS ใช้ `voiceText` เท่านั้น
-- [ ] ห้ามใช้ `subtitleLines` เป็น input หลักของ TTS
-- [ ] ตรวจว่าเสียงที่ได้ยัง map กลับไป subtitle timing ได้
-- [ ] ตรวจว่า short mode banner / flow เดิมยังใช้งานได้
+- [x] ให้ TTS ใช้ `voiceText` เท่านั้น
+- [x] ห้ามใช้ `subtitleLines` เป็น input หลักของ TTS
+- [x] ตรวจว่าเสียงที่ได้ยัง map กลับไป subtitle timing ได้
+- [x] ตรวจว่า short mode banner / flow เดิมยังใช้งานได้
 
 ### Phase 6: Update subtitle generation strategy
 
-- [ ] ตัดสินใจว่า subtitle จะใช้จาก `SUB` โดยตรง หรือใช้ whisper timing แล้ว map กลับ
-- [ ] ถ้าใช้ `SUB` โดยตรง ให้กำหนดกติกาความยาวต่อบรรทัด
-- [ ] ถ้าใช้ whisper timing ให้กำหนดวิธี match `subtitleLines` กับ spoken audio
-- [ ] ยืนยันว่า subtitle ไม่ล้นจอ 9:16
-- [ ] ทดสอบทั้งกรณี text สั้นและ text ที่ emotional มากขึ้น
+- [x] ตัดสินใจว่า subtitle จะใช้จาก `SUB` โดยตรง หรือใช้ whisper timing แล้ว map กลับ
+- [x] ถ้าใช้ `SUB` โดยตรง ให้กำหนดกติกาความยาวต่อบรรทัด
+- [x] ถ้าใช้ whisper timing ให้กำหนดวิธี match `subtitleLines` กับ spoken audio
+- [x] ยืนยันว่า subtitle ไม่ล้นจอ 9:16
+- [x] ทดสอบทั้งกรณี text สั้นและ text ที่ emotional มากขึ้น
 
 ### Phase 7: Update export / ZIP / cloud payload
 
-- [ ] ยืนยันว่า format ใหม่ถูกเก็บลง `short_script.txt` หรือ format ที่เลือกใช้
-- [ ] ยืนยันว่า `script.json` ที่สร้างจาก short mode มี field ใหม่ครบ
-- [ ] ยืนยันว่า `subtitles.json` ยังทำงานร่วมกับ flow ใหม่ได้
-- [ ] ยืนยันว่า `triggerText` ยังถูกส่งต่อไป backend
+- [x] ยืนยันว่า format ใหม่ถูกเก็บลง `short_script.txt` หรือ format ที่เลือกใช้
+- [x] ยืนยันว่า `script.json` ที่สร้างจาก short mode มี field ใหม่ครบ
+- [x] ยืนยันว่า `subtitles.json` ยังทำงานร่วมกับ flow ใหม่ได้
+- [x] ยืนยันว่า `triggerText` ยังถูกส่งต่อไป backend
 
 ### Phase 8: Update backend / worker compatibility
 
-- [ ] ปรับ `cloud-render-engine/worker.js` ให้ parse V2 format ได้
-- [ ] รองรับ `VOICE` และ `SUB` โดยไม่ทำให้ short queue เดิมพัง
-- [ ] ยืนยันว่า `buildShortsScriptJson` ยัง fallback ได้เมื่อไม่มี V2 field บางตัว
-- [ ] ยืนยันว่า `visualCues.triggerText` ยังถูกสร้างถูกต้อง
+- [x] ปรับ `cloud-render-engine/worker.js` ให้ parse V2 format ได้
+- [x] รองรับ `VOICE` และ `SUB` โดยไม่ทำให้ short queue เดิมพัง
+- [x] ยืนยันว่า `buildShortsScriptJson` ยัง fallback ได้เมื่อไม่มี V2 field บางตัว
+- [x] ยืนยันว่า `visualCues.triggerText` ยังถูกสร้างถูกต้อง
 
 ### Phase 9: Update render behavior
 
-- [ ] ยืนยันว่า `story_flow` ใช้ `triggerText` ได้เหมือนเดิม
-- [ ] ยืนยันว่า `dna_cover_loop` ไม่โดนผลกระทบ
-- [ ] ตรวจว่า short mode render path ยังเป็น `/render-shorts`
-- [ ] ตรวจว่า subtitle layer ยังเป็น top layer ตาม contract เดิม
+- [x] ยืนยันว่า `story_flow` ใช้ `triggerText` ได้เหมือนเดิม
+- [x] ยืนยันว่า `dna_cover_loop` ไม่โดนผลกระทบ
+- [x] ตรวจว่า short mode render path ยังเป็น `/render-shorts`
+- [x] ตรวจว่า subtitle layer ยังเป็น top layer ตาม contract เดิม
 
 ### Phase 10: Testing checklist
 
