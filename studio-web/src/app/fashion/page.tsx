@@ -148,6 +148,7 @@ export default function FashionPage() {
     const [videoMotion, setVideoMotion] = useState<VideoMotionType>('walk');
     const [videoProvider, setVideoProvider] = useState<FashionVideoProvider>('kie');
     const [videoJob, setVideoJob] = useState<FashionVideoJobState>({ status: 'idle', resultUrl: null, error: null });
+    const [videoPromptOverride, setVideoPromptOverride] = useState(''); // custom prompt, empty = use preset
 
     // ── File upload ───────────────────────────────────────────────────────
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, setter: (url: string | null) => void) => {
@@ -276,6 +277,8 @@ export default function FashionPage() {
     const isUGC = activeFashionPersona.toLowerCase().includes('ugc');
 
     const getVideoPrompt = () => {
+        // User override takes priority
+        if (videoPromptOverride.trim()) return videoPromptOverride.trim();
         if (isUGC) return videoMotion === 'ugc_mirror' ? UGC_VIDEO_PROMPT_MIRROR : UGC_VIDEO_PROMPT_ZOOM;
         return videoMotion === 'walk' ? VIDEO_PROMPT_WALK : VIDEO_PROMPT_ZOOM;
     };
@@ -810,6 +813,32 @@ export default function FashionPage() {
                                                 </>
                                             )}
                                         </div>
+                                    </div>
+
+                                    {/* Custom Video Prompt Override */}
+                                    <div className="flex flex-col gap-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <label className="text-[10px] text-white/40 uppercase tracking-wider">
+                                                📝 Video Prompt
+                                                {videoPromptOverride.trim()
+                                                    ? <span className="ml-1.5 text-amber-400/80">● Custom</span>
+                                                    : <span className="ml-1.5 text-emerald-400/60">● Preset ({videoMotion})</span>
+                                                }
+                                            </label>
+                                            {videoPromptOverride.trim() && (
+                                                <button
+                                                    onClick={() => setVideoPromptOverride('')}
+                                                    className="text-[10px] text-white/35 hover:text-red-300 transition-colors"
+                                                >↩ Reset Preset</button>
+                                            )}
+                                        </div>
+                                        <textarea
+                                            value={videoPromptOverride}
+                                            onChange={e => setVideoPromptOverride(e.target.value)}
+                                            placeholder={`ใส่ Custom Prompt หรือปล่อยว่างไว้เพื่อใช้ Preset:\n${getVideoPrompt().slice(0, 120)}...`}
+                                            rows={4}
+                                            className="bg-white/5 border border-white/12 rounded-xl px-3 py-2 text-xs text-white placeholder-white/20 resize-none focus:outline-none focus:border-violet-400/60 transition-colors leading-relaxed font-mono"
+                                        />
                                     </div>
 
                                     {/* Generate Button */}

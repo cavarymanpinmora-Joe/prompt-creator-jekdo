@@ -128,81 +128,74 @@ export interface FashionVideoJobState {
     error: string | null;
 }
 
-// ── Video Prompt Constants (migrated from main.js) ────────────────────────
+// ── Video Prompt Constants ────────────────────────────────────────────────
+// Plain-text directive style — concise and efficient for Grok 720p
 
-export const VIDEO_PROMPT_WALK = `Use the same female model exactly as shown in Reference Image 1. Face, hairstyle, facial structure, skin tone, expression style, and hair accessories must match Reference Image 1 exactly. Use the background exactly as shown in Reference Image 1 without modification. The model is wearing the outfit exactly as shown in Reference Image 1.
+/**
+ * WALK — Lateral tracking shot, model walks toward camera
+ */
+export const VIDEO_PROMPT_WALK = `Female model from reference image walking slowly toward camera. Face, outfit, and background must be identical to reference image throughout. 9:16 vertical portrait. 6 seconds.
 
-Framing: chest-up vertical 9:16 composition. Eye-level stabilized commercial tracking shot.
+CAMERA: Smooth lateral tracking pan — camera glides left to right at walking pace. Model stays centered. Background shifts in parallax creating depth. No zoom. No orbit. No spin.
 
-Lighting control: consistent soft frontal key light locked to the subject's face at all times. The face must remain evenly illuminated throughout the entire clip regardless of camera pan. No harsh shadows under eyes. No dark patches across cheeks. Skin tone must appear bright, clean, and naturally radiant. Balanced exposure on face with soft highlight retention and smooth shadow roll-off. Background exposure remains natural and slightly softer than subject priority.
+ACTION: Natural unhurried walk toward camera. Arms swing relaxed. Hands never touch or adjust outfit. Mid-clip: subtle weight shift and gentle head turn (30° max, both eyes always visible). Continuous motion — no full stop, no static pose.
 
-Scene action: The model performs a slow, natural TikTok-style continuous stroll toward the camera. Movement remains fluid from start to finish with no full stop and no static posing. She takes small relaxed steps forward while maintaining consistent rhythm. Arms swing naturally. Hands remain relaxed at her sides with loose fingers, never touching, holding, adjusting, or interacting with the outfit. No pocket posing. No fabric contact.
+LIGHTING: Soft frontal key light locked to face throughout. Bright even skin tone. No harsh shadows under eyes or cheeks.
 
-Camera movement: dynamic lateral tracking pan with controlled parallax. The camera glides smoothly from left to right while simultaneously matching the model's forward walking speed. The model remains perfectly centered in frame at all times, acting as the stable focal point. The outfit stays locked in the middle of the composition.
+FABRIC: Structure and flow revealed through walking bounce and subtle airflow response only.
 
-Parallax effect: background shifts visibly from left to right while the subject stays centered and stable, creating depth and premium fashion advertisement energy. No orbit. No circular movement. No arc spin. No vertical tilt. No zoom. Strict horizontal lateral glide only.
+NEGATIVE: spinning, orbit camera, touching outfit, side-profile over 1s, harsh face shadows, static freeze.`;
 
-Mid-sequence, she performs a subtle micro weight shift while still walking, maintaining uninterrupted motion. Head movement is identity-safe: a gentle turn within 30-45 degrees maximum while walking, both eyes visible at all times.
+/**
+ * ZOOM — Product detail reveal with close-in camera choreography
+ */
+export const VIDEO_PROMPT_ZOOM = `Female model from reference image. Outfit and background locked exactly to reference. 9:16 vertical portrait. 6 seconds.
 
-Fabric selling through motion only: consistent walking bounce, subtle airflow response, slight rhythmic movement from step cadence.
+ACTION: Model transitions from a slow step into a relaxed casual stance — weight naturally distributed, slightly asymmetric posture, subtle breathing. She is unaware of camera, not posing.
 
-Ending: lateral camera motion gradually softens but never fully stops. No freeze. No static frame.
+CAMERA SEQUENCE:
+0–1s: Model slows to natural standing position.
+1–2.5s: Camera pushes in smoothly toward upper torso — reveal fabric texture, weave detail, and stitching.
+2.5–3.5s: Smooth downward pan from chest to waist level.
+3.5–6s: Gradual pull-back revealing full upper body and face framing.
 
-Micro realism boost: subtle breathing movement in shoulders and chest, natural blink timing, gentle hair drift with motion, slight imperfect human rhythm in steps.
+LIGHTING: Consistent soft frontal daylight. Bright face. Even skin tone throughout.
 
-Negative: spinning, twirling, back-view, side-profile, touching outfit, adjusting clothes, speaking, music, morphing, orbit camera, circular camera movement, zooming, harsh shadows on face`;
+FABRIC: Visible textile weave, natural micro-folds, fit and silhouette preserved exactly.
 
-export const VIDEO_PROMPT_ZOOM = `STRICT PRODUCT LOCK: The outfit must remain 100% identical to the reference image. No redesign. No reinterpretation. No modification of garment structure. No change in fit, length, waistline, stitching, fabric pattern, sleeve length, or silhouette. The exact same garment proportions and construction must be preserved. The system must animate the existing garment only.
+NEGATIVE: outfit redesign, garment modification, model posing artificially, camera below waist during downward phase, static freeze, harsh shadows.`;
 
-SCENE LOCK: Background must remain exactly the same as the reference image.
+/**
+ * UGC MIRROR — Silent handheld mirror selfie, no speech
+ */
+export const UGC_VIDEO_PROMPT_MIRROR = `Silent handheld mirror selfie video of the woman from reference image. UGC style — raw authentic smartphone footage. 9:16 vertical. 6 seconds.
 
-SEQUENCE STRUCTURE (6 seconds total):
-0.0-1.0s: The model takes one natural step forward and gradually slows down. She transitions into a relaxed stance without abrupt stopping.
+STRICT: Zero speech. Zero mouth movement. Lips fully stationary throughout. Natural smile or neutral expression only. Model holds phone naturally facing mirror — body does not rotate.
 
-NATURAL LIFESTYLE BODY BEHAVIOR: She is not posing for a photoshoot. She is simply standing casually as if someone nearby is filming her naturally. Weight shifts subtly and unconsciously. Shoulders must not be perfectly level. Knees relaxed. Hips neutral without intentional emphasis. Arms must not be locked. She must feel alive and present, not frozen.
+CAMERA SEQUENCE (only movement):
+0–2s: Camera slowly pushes in toward mirror reflection, focusing on fabric texture and waistline detail.
+2–4s: Smooth natural pan downward from waist to bottom of garment.
+4–6s: Gradual pull-back to original full-look framing.
 
-CAMERA CHOREOGRAPHY:
-1.0-2.5s: Natural close-in toward upper torso fabric to reveal visible weave texture and stitching detail.
-2.5-3.5s: Smooth vertical pan downward from chest level to waist level only.
-3.5-6.0s: Smooth gradual pull-back revealing upper body and face framing. Framing must not go below waist level during downward phase.
+HANDHELD FEEL: Slight organic micro-shakes and natural drift — authentic person filming a quick fit check. Not mechanical. Not tripod.
 
-Micro realism boost: visible textile weave clarity, natural fabric micro-folds, subtle breathing movement, slight handheld camera drift like casual smartphone filming, relaxed human posture dynamics.
+STYLE: UGC, mirror selfie, natural home environment, authentic raw footage.
 
-Negative: garment redesign, altered waistband, modified silhouette, fabric pattern change, lifting hem, exaggerated pose, runway stance, stiff posture, spinning, below waist framing during downward phase`;
+NEGATIVE: talking, mouth movement, lip-sync, body rotation, robotic movement, blurred face, static tripod.`;
 
-export const UGC_VIDEO_PROMPT_MIRROR = `A silent handheld mirror selfie video of the woman in the reference image.
+/**
+ * UGC ZOOM — Dynamic mirror selfie with push-in and reveal
+ */
+export const UGC_VIDEO_PROMPT_ZOOM = `Dynamic handheld mirror selfie video of the woman from reference image. UGC style — raw authentic smartphone footage. 9:16 vertical. 6 seconds.
 
-STRICT BEHAVIOR RULES:
-- NO SPEECH: The model is not speaking and there is no dialogue.
-- ZERO MOUTH MOVEMENT: The lips must remain 100% stationary. The facial expression stays fixed as a natural smile or neutral look throughout the entire 6 seconds.
-- FIXED POSE: The model remains in a natural standing position holding the phone, not turning her body.
+CAMERA SEQUENCE:
+0–3s CLOSE-IN: Start medium shot. Camera physically moves closer toward mirror reflection while tilting downward — from chest/top area, scanning past waistline, ending on pants/shorts area. Feels like a natural fabric inspection.
+3–6s PULL-BACK REVEAL: Camera smoothly pulls back without cut, widening to full-body view showing complete outfit naturally after the detail inspection.
 
-CAMERA CHOREOGRAPHY (The Only Movement):
-- [0s-2s] The handheld camera slowly pushes in towards the mirror reflection to focus on the fabric texture and waistline detail.
-- [2s-4s] A smooth, natural handheld pan down from the waist to the bottom of the garment (shorts/pants).
-- [4s-6s] The camera gradually pulls back to the original framing, revealing the full look again.
+HANDHELD FEEL: Push-in, tilt, and pull-back must feel organic — slight natural hand tremors, imperfect framing adjustments. Not mechanical zoom, not robotic slider.
 
-HANDHELD DYNAMICS: The only movement comes from the camera (phone in reflection). It must feature organic, slight micro-shakes and natural handheld drift to feel like a real person filming a quick fit check without speaking.
+STYLE: UGC, mirror selfie, raw smartphone, natural home environment, dynamic and authentic.
 
-Style: UGC, authentic mirror selfie, raw smartphone footage, natural home environment.
+NEGATIVE: static shot, tripod, optical zoom effect, jerky movement, blurry detail, too fast.`;
 
-Negative: talking, mouth moving, lip-sync, whispering, smiling changes, teeth showing, body rotation, extra limbs, third arm, floating phone, robotic camera, static tripod, blurred face`;
 
-export const UGC_VIDEO_PROMPT_ZOOM = `A dynamic handheld mirror selfie video of the woman in the reference image, focusing on showcasing outfit details through camera movement.
-
-CAMERA & ACTION SEQUENCE (6s total):
-
-[0s-3.0s: The Close-in & Pan Down]
-- Start with a medium shot. The camera (holding smartphone) physically moves closer towards the mirror reflection.
-- As it gets closer, the camera tilts smoothly downwards, starting focus on the chest/top area, scanning down past the waistline, and ending focused on the pants/shorts area.
-- The movement should feel like a natural inspection of the fabric texture and fit.
-
-[3.0s-6.0s: The Pull-back Reveal]
-- Without cutting, the camera smoothly pulls back away from the mirror.
-- The frame widens to reveal the full-body view of the woman standing naturally in the complete outfit, similar to the initial framing but now showing the whole look after seeing the details.
-
-HANDHELD DYNAMICS: The movements (push-in, tilt down, pull-back) must feel organic and handheld, not like a mechanical zoom lens or a robotic slider. Slight natural hand tremors and imperfect framing adjustments are essential for authenticity.
-
-Style: UGC, authentic mirror selfie, raw smartphone footage, natural home environment, dynamic camera movement.
-
-Negative: static shot, tripod stabilization, optical zoom lens effect, jerky camera movements, too fast, blurry details, breaking reflections`;
