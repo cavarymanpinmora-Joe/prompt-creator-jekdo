@@ -223,14 +223,6 @@ interface PersonaState {
     setActiveStudioPersona: (name: string) => void;
     upsertStudioPersona: (name: string, data: StudioPersonaData) => void;
     deleteStudioPersona: (name: string) => void;
-
-    // Fashion personas
-    fashionPersonas: FashionPersonaMap;
-    activeFashionPersona: string;
-    setFashionPersonas: (p: FashionPersonaMap) => void;
-    setActiveFashionPersona: (name: string) => void;
-    upsertFashionPersona: (name: string, system: string) => void;
-    deleteFashionPersona: (name: string) => void;
 }
 
 const DEFAULT_ASSISTANT_PERSONAS: AssistantPersonaMap = {
@@ -490,20 +482,6 @@ export const usePersonaStore = create<PersonaState>()(
                     const p = { ...s.studioPersonas };
                     delete p[name];
                     return { studioPersonas: p };
-                }),
-
-            // ── Fashion ──────────────────────────────────
-            fashionPersonas: {},
-            activeFashionPersona: '',
-            setFashionPersonas: (p) => set({ fashionPersonas: p }),
-            setActiveFashionPersona: (name) => set({ activeFashionPersona: name }),
-            upsertFashionPersona: (name, system) =>
-                set((s) => ({ fashionPersonas: { ...s.fashionPersonas, [name]: system } })),
-            deleteFashionPersona: (name) =>
-                set((s) => {
-                    const p = { ...s.fashionPersonas };
-                    delete p[name];
-                    return { fashionPersonas: p };
                 }),
         }),
         { name: 'studio-personas' }
@@ -790,17 +768,50 @@ export interface FashionState {
     fashionImageProvider: 'google' | 'kie' | 'wavespeed';
     setProductImage: (url: string | null) => void;
     setModelImage: (url: string | null) => void;
+    // Fashion Personas (independent from AI Studio)
+    fashionPersonas: string[];
+    activeFashionPersona: string;
+    addFashionPersona: (name: string) => void;
+    deleteFashionPersona: (name: string) => void;
+    setActiveFashionPersona: (name: string) => void;
     setFashionImageProvider: (p: 'google' | 'kie' | 'wavespeed') => void;
 }
 
-export const useFashionStore = create<FashionState>()((set) => ({
-    productImageDataUrl: null,
-    modelImageDataUrl: null,
-    fashionImageProvider: 'kie',
-    setProductImage: (url) => set({ productImageDataUrl: url }),
-    setModelImage: (url) => set({ modelImageDataUrl: url }),
-    setFashionImageProvider: (p) => set({ fashionImageProvider: p }),
-}));
+export const useFashionStore = create<FashionState>()(
+    persist(
+        (set) => ({
+            productImageDataUrl: null,
+            modelImageDataUrl: null,
+            fashionImageProvider: 'kie',
+            setProductImage: (url) => set({ productImageDataUrl: url }),
+            setModelImage: (url) => set({ modelImageDataUrl: url }),
+            setFashionImageProvider: (p) => set({ fashionImageProvider: p }),
+            // Personas — independent from AI Studio
+            fashionPersonas: ['MASTER_ROLE', 'UGC Style'],
+            activeFashionPersona: 'MASTER_ROLE',
+            addFashionPersona: (name) =>
+                set((s) => ({
+                    fashionPersonas: s.fashionPersonas.includes(name)
+                        ? s.fashionPersonas
+                        : [...s.fashionPersonas, name],
+                    activeFashionPersona: name,
+                })),
+            deleteFashionPersona: (name) =>
+                set((s) => {
+                    const next = s.fashionPersonas.filter((n) => n !== name);
+                    return {
+                        fashionPersonas: next,
+                        activeFashionPersona:
+                            s.activeFashionPersona === name
+                                ? (next[0] || '')
+                                : s.activeFashionPersona,
+                    };
+                }),
+            setActiveFashionPersona: (name) => set({ activeFashionPersona: name }),
+        }),
+        { name: 'fashion-store' }
+    )
+);
 
 // ── Assistant State (in-memory) ────────────────────────────────────────────
 

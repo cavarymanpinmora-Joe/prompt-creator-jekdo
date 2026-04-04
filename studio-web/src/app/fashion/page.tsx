@@ -1,16 +1,17 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { usePersonaStore, useSettingsStore, useFashionStore } from '@/lib/store';
+import { useSettingsStore, useFashionStore } from '@/lib/store';
 import { buildFashionPrompt, generateFashionImage, callFashionVideo } from '@/lib/api';
 import {
     VIDEO_PROMPT_WALK, VIDEO_PROMPT_ZOOM,
     UGC_VIDEO_PROMPT_MIRROR, UGC_VIDEO_PROMPT_ZOOM,
+    FASHION_POSES,
 } from '@/lib/fashion-types';
 import type {
     FashionImageProvider, FashionJobState,
     ProductCategory, BottomPairing, ScenePreset, Mood, Accessory,
-    VideoMotionType, FashionVideoProvider, FashionVideoJobState,
+    VideoMotionType, FashionVideoProvider, FashionVideoJobState, PoseId,
 } from '@/lib/fashion-types';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -78,11 +79,12 @@ function maskKey(key: string): string {
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function FashionPage() {
-    const { fashionPersonas, activeFashionPersona, setActiveFashionPersona } = usePersonaStore();
     const {
         productImageDataUrl, setProductImage,
         modelImageDataUrl, setModelImage,
         fashionImageProvider, setFashionImageProvider,
+        fashionPersonas, activeFashionPersona, setActiveFashionPersona,
+        addFashionPersona, deleteFashionPersona,
     } = useFashionStore();
     const settings = useSettingsStore();
 
@@ -116,6 +118,10 @@ export default function FashionPage() {
     const [mood, setMood] = useState<Mood | ''>('');
     const [accessories, setAccessories] = useState<Accessory[]>([]);
     const [extraDetails, setExtraDetails] = useState('');
+    const [pose, setPose] = useState<PoseId>('random');
+
+    // ── Persona manager state ─────────────────────────────────────────────
+    const [newPersonaName, setNewPersonaName] = useState('');
 
     // ── Job state ──────────────────────────────────────────────────
     const [job, setJob] = useState<FashionJobState>({ status: 'idle', resultUrl: null, error: null });
@@ -172,6 +178,7 @@ export default function FashionPage() {
 
         try {
             const finalScene = scene === 'Custom...' ? customScene : scene;
+            const selectedPose = FASHION_POSES.find(p => p.id === pose);
             const prompt = buildFashionPrompt({
                 productCategory,
                 bottomPairing: bottomPairing || undefined,
@@ -179,6 +186,8 @@ export default function FashionPage() {
                 mood: mood || undefined,
                 accessories,
                 extraDetails,
+                posePromptEn: selectedPose?.promptEn || '',
+                isUGC: activeFashionPersona.toLowerCase().includes('ugc'),
             });
 
             setJob(j => ({ ...j, status: 'generating' }));
@@ -252,7 +261,6 @@ export default function FashionPage() {
         a.click();
     };
 
-    const personaNames = Object.keys(fashionPersonas);
     const isGenerating = job.status === 'building_prompt' || job.status === 'generating';
 
     return (
@@ -262,18 +270,55 @@ export default function FashionPage() {
             <div className="border-b border-white/10 px-5 py-3 flex flex-wrap gap-3 items-center bg-black/30 backdrop-blur-sm">
                 <div className="flex flex-col gap-0.5">
                     <label className="text-[10px] text-white/40 uppercase tracking-widest">Fashion Persona</label>
-                    <select
-                        value={activeFashionPersona}
-                        onChange={(e) => setActiveFashionPersona(e.target.value)}
-                        className="text-sm bg-white/8 border border-white/15 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-pink-400 min-w-[180px] transition-colors"
-                    >
-                        {personaNames.length === 0 && (
-                            <option value="" className="bg-gray-900">— สร้าง Persona ใน AI Studio —</option>
+                    <div className="flex items-center gap-1.5">
+                        <select
+                            value={activeFashionPersona}
+                            onChange={(e) => setActiveFashionPersona(e.target.value)}
+                            className="text-sm bg-white/8 border border-white/15 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-pink-400 min-w-[150px] transition-colors"
+                        >
+                            {fashionPersonas.length === 0 && (
+                                <option value="" className="bg-gray-900">— ยังไม่มี Persona —</option>
+                            )}
+                            {fashionPersonas.map(name => (
+                                <option key={name} value={name} className="bg-gray-900">{name}</option>
+                            ))}
+                        </select>
+                        {/* Delete current persona (protect defaults) */}
+                        {activeFashionPersona && !['MASTER_ROLE', 'UGC Style'].includes(activeFashionPersona) && (
+                            <button
+                                onClick={() => deleteFashionPersona(activeFashionPersona)}
+                                className="p-1.5 bg-red-500/20 hover:bg-red-500/35 text-red-300 rounded-lg text-xs transition-colors"
+                                title="ลบ Persona นี้"
+                            >🗑️</button>
                         )}
-                        {personaNames.map(name => (
-                            <option key={name} value={name} className="bg-gray-900">{name}</option>
-                        ))}
-                    </select>
+                        {/* Add persona */}
+                        {newPersonaName ? (
+                            <>
+                                <input
+                                    type="text"
+                                    value={newPersonaName}
+                                    onChange={e => setNewPersonaName(e.target.value)}
+                                    placeholder="ชื่อ Persona..."
+                                    className="w-28 bg-white/8 border border-pink-400/40 rounded-lg px-2 py-1 text-xs text-white placeholder-white/25 focus:outline-none"
+                                    autoFocus
+                                />
+                                <button
+                                    onClick={() => { if (newPersonaName.trim()) { addFashionPersona(newPersonaName.trim()); setNewPersonaName(''); } }}
+                                    className="px-2 py-1 bg-pink-600 hover:bg-pink-500 text-white rounded-lg text-xs"
+                                >✓</button>
+                                <button
+                                    onClick={() => setNewPersonaName('')}
+                                    className="px-2 py-1 bg-white/8 hover:bg-white/15 text-white/50 rounded-lg text-xs"
+                                >✕</button>
+                            </>
+                        ) : (
+                            <button
+                                onClick={() => setNewPersonaName(' ')}
+                                className="px-2.5 py-1.5 bg-white/8 hover:bg-pink-600/30 border border-white/12 hover:border-pink-400/50 text-white/60 hover:text-pink-200 rounded-lg text-xs transition-all"
+                                title="เพิ่ม Persona ใหม่"
+                            >＋</button>
+                        )}
+                    </div>
                 </div>
 
                 <div className="ml-auto flex items-center gap-2">
@@ -512,6 +557,25 @@ export default function FashionPage() {
                                     >{acc}</button>
                                 ))}
                             </div>
+                        </div>
+
+                        {/* Pose Selector */}
+                        <div className="flex flex-col gap-2">
+                            <label className="text-xs text-white/55 font-medium">💃 ท่าโพส (Pose)</label>
+                            <select
+                                value={pose}
+                                onChange={e => setPose(e.target.value as PoseId)}
+                                className="bg-white/5 border border-white/12 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-pink-400 transition-colors"
+                            >
+                                {FASHION_POSES.map(p => (
+                                    <option key={p.id} value={p.id} className="bg-gray-900">{p.label}</option>
+                                ))}
+                            </select>
+                            {pose !== 'random' && (
+                                <p className="text-[10px] text-white/30 leading-relaxed">
+                                    {FASHION_POSES.find(p => p.id === pose)?.promptEn}
+                                </p>
+                            )}
                         </div>
 
                         {/* Extra Details */}

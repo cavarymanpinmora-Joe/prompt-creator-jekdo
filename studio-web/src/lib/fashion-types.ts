@@ -65,6 +65,49 @@ export interface FashionFormInput {
     extraDetails: string;
 }
 
+// ── Pose System ───────────────────────────────────────────────────────────
+
+export type PoseId = 'random' | 'pose_a' | 'pose_b' | 'pose_c' | 'pose_d' | 'pose_e';
+
+export interface PoseOption {
+    id: PoseId;
+    label: string;          // Thai display name
+    promptEn: string;       // English text injected into image prompt
+}
+
+export const FASHION_POSES: PoseOption[] = [
+    {
+        id: 'random',
+        label: '🎲 Random (AI เลือก)',
+        promptEn: '',
+    },
+    {
+        id: 'pose_a',
+        label: '🧍 POSE A — Icon Stand',
+        promptEn: 'Standing straight facing camera, weight shifted to one leg, one hand raised touching ear. Confident eye contact with lens. Classic editorial stance.',
+    },
+    {
+        id: 'pose_b',
+        label: '✋ POSE B — Modern Touch',
+        promptEn: 'Slightly turned maximum 15 degrees from camera, one hand resting on hip, opposite hand relaxed at side. Showcases outfit silhouette and waist. Effortless confidence.',
+    },
+    {
+        id: 'pose_c',
+        label: '🚶 POSE C — Natural Stride',
+        promptEn: 'Mid-stride walking naturally toward camera, relaxed arm swing, one foot forward, slight natural body movement. Fabric in motion. Candid commercial energy.',
+    },
+    {
+        id: 'pose_d',
+        label: '💪 POSE D — Modern Arch',
+        promptEn: 'Back slightly arched, one arm raised with hand touching back of head, elbow wide open to the side. Chest forward. Outfit fabric fully visible and open. High-fashion editorial.',
+    },
+    {
+        id: 'pose_e',
+        label: '👖 POSE E — Pocket Hook',
+        promptEn: 'Facing camera directly, one finger hooked over waistband or pocket, slight elbow flare. Relaxed and cool. Draws attention to waistline and outfit detail.',
+    },
+];
+
 // ── Video Motion Types ────────────────────────────────────────────────────
 
 export type VideoMotionType = 'walk' | 'zoom' | 'ugc_mirror' | 'ugc_zoom';

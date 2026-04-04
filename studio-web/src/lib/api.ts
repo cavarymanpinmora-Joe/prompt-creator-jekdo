@@ -364,6 +364,121 @@ Negative Prompt: "(กำหนดรายการสิ่งที่ห้�
     throw new Error("AI ตอบกลับผิดรูปแบบ — ลองกด สร้าง Persona อัตโนมัติ อีกครั้ง หรือลองเปลี่ยนโมเดลใน Settings");
 }
 
+export function buildFashionPrompt(params: {
+    productCategory: string;
+    bottomPairing?: string;
+    scene?: string;
+    mood?: string;
+    accessories?: string[];
+    extraDetails?: string;
+    posePromptEn?: string;
+    isUGC?: boolean;
+}): string {
+    const {
+        productCategory,
+        bottomPairing,
+        scene,
+        mood,
+        accessories = [],
+        extraDetails,
+        posePromptEn = '',
+        isUGC = false,
+    } = params;
+
+    const isUpperBody = productCategory.includes('\u0e40\u0e2a\u0e37\u0e49\u0e2d');
+    const isShorts    = productCategory.includes('\u0e02\u0e32\u0e2a\u0e31\u0e49\u0e19');
+    const framing = (isUpperBody || isShorts)
+        ? 'Mid-shot framing (above knee) — full outfit visible from waist up, both legs visible'
+        : 'Full-body shot head to toe — complete silhouette visible';
+
+    const sceneMap: Record<string, string> = {
+        '\u0e04\u0e32\u0e40\u0e1f\u0e48 balcony': 'mountain view cafe balcony, clean airy background, natural greenery',
+        '\u0e23\u0e34\u0e21\u0e17\u0e30\u0e40\u0e25': 'seaside beach location, golden hour natural light',
+        '\u0e43\u0e19\u0e1a\u0e49\u0e32\u0e19\u0e21\u0e34\u0e19\u0e34\u0e21\u0e2d\u0e25': 'minimalist modern home interior, neutral tones',
+        '\u0e2a\u0e15\u0e39\u0e14\u0e34\u0e42\u0e2d\u0e02\u0e32\u0e27': 'clean white studio, soft diffused lighting, seamless backdrop',
+        '\u0e15\u0e25\u0e32\u0e14\u0e19\u0e31\u0e14\u0e2a\u0e32\u0e22': 'vibrant morning weekend market, lifestyle atmosphere',
+    };
+    const sceneEn = scene && sceneMap[scene] ? sceneMap[scene] : (scene || 'mountain view cafe balcony, clean airy background');
+
+    const moodMap: Record<string, string> = {
+        '\u0e2a\u0e19\u0e38\u0e01/\u0e21\u0e35\u0e04\u0e27\u0e32\u0e21\u0e2a\u0e38\u0e02': 'joyful and playful expression, bright happy energy',
+        '\u0e21\u0e31\u0e48\u0e19\u0e43\u0e08': 'confident and empowered look, strong eye contact',
+        '\u0e2a\u0e1a\u0e32\u0e22\u0e46 \u0e18\u0e23\u0e23\u0e21\u0e0a\u0e32\u0e15\u0e34': 'relaxed casual natural vibe, effortless everyday style',
+        'Professional': 'polished professional demeanor, clean composed expression',
+        'Auto': '',
+    };
+    const moodEn = mood && moodMap[mood] ? moodMap[mood] : '';
+
+    const bottomMap: Record<string, string> = {
+        '\u0e01\u0e32\u0e07\u0e40\u0e01\u0e07\u0e22\u0e35\u0e19\u0e02\u0e32\u0e27': 'white denim jeans',
+        '\u0e01\u0e32\u0e07\u0e40\u0e01\u0e07\u0e02\u0e32\u0e2a\u0e31\u0e49\u0e19\u0e2a\u0e35\u0e14\u0e33': 'black shorts',
+        '\u0e01\u0e23\u0e30\u0e42\u0e1b\u0e23\u0e07\u0e21\u0e34\u0e19\u0e34': 'mini skirt',
+        '\u0e01\u0e32\u0e07\u0e40\u0e01\u0e07\u0e2a\u0e35\u0e04\u0e23\u0e35\u0e21': 'cream-colored pants',
+    };
+
+    const accItems = accessories.filter(a => a !== 'Auto match');
+    const accEn = accItems.length > 0
+        ? accItems.join(', ')
+        : (accessories.includes('Auto match') ? 'minimal jewelry (thin earrings, dainty necklace, small ring)' : '');
+
+    const lines: string[] = [
+        `[DIRECT COMMAND]`,
+        `The female model from Reference Image 2 is wearing the complete outfit from Reference Image 1.`,
+        `Treat Reference Image 2 as the person and Reference Image 1 as the clothing — combine them into one realistic fashion photo.`,
+        ``,
+        `[IDENTITY LOCK — Reference Image 2]`,
+        `Preserve the exact face, skin tone, hair color, hair style, eye shape, lip shape, and all facial features from Reference Image 2.`,
+        `If dental braces are visible in Reference Image 2, they MUST appear in the output — do not remove or hide them.`,
+        `Do NOT apply AI face smoothing, beautification, or over-retouching. Preserve natural authenticity. This is a real person's identity.`,
+        ``,
+        `[PRODUCT LOCK — Reference Image 1]`,
+        `The outfit must be taken 100% exactly as shown in Reference Image 1.`,
+        `Preserve: exact color, exact pattern, exact fabric texture, exact cut, exact proportions, exact sleeve length, exact waistline.`,
+        `Do NOT redesign, reinterpret, recolor, or modify any part of the garment.`,
+        `Do NOT add clothing items, accessories, or styling elements that are NOT visible in Reference Image 1.`,
+        ``,
+        `[FRAMING]`,
+        `${framing}. 9:16 portrait format. 35mm–50mm lens look. Eye-level camera angle. Center-weighted composition.`,
+        ``,
+        `[POSE]`,
+        `${posePromptEn || 'Natural standing pose, relaxed posture.'}`,
+    ];
+
+    if (bottomPairing && bottomPairing !== 'Auto (\u0e15\u0e32\u0e21 Ref 1)' && bottomPairing !== 'Auto (AI \u0e40\u0e25\u0e37\u0e2d\u0e01)') {
+        lines.push(``, `[BOTTOM PAIRING]`, `Pair the top with: ${bottomMap[bottomPairing] || bottomPairing}.`);
+    }
+
+    lines.push(
+        ``,
+        `[SCENE & LIGHTING]`,
+        `Location: ${sceneEn}.`,
+        `Lighting: natural soft daylight, 9:30–11:00 AM quality, 45-degree front-side light. Face must be bright, glowing, and evenly lit. No harsh shadows under eyes or cheeks.`,
+        `Background: slightly soft depth-of-field (bokeh), subject clearly separated from background. Background must not compete with the outfit.`
+    );
+
+    if (moodEn) lines.push(``, `[MOOD & EXPRESSION]`, moodEn);
+
+    if (accEn || isUGC) {
+        lines.push(``, `[STYLING]`);
+        if (accEn) lines.push(`Accessories: ${accEn}.`);
+        lines.push(isUGC ? `Natural makeup, casual hair — authentic UGC lifestyle look.` : `Makeup: fresh Korean glow, glossy lips, soft natural wavy hair.`);
+    }
+
+    if (extraDetails?.trim()) lines.push(``, `[ADDITIONAL STYLING]`, extraDetails.trim());
+
+    lines.push(
+        ``,
+        `[TECHNICAL SPECS]`,
+        `Photorealistic commercial fashion photography. High detail. Skin texture natural. Outfit texture visible.`,
+        `Output: 9:16 portrait. No watermarks. No text overlays.`,
+        ``,
+        `[NEGATIVE — STRICTLY FORBIDDEN]`,
+        `No cropped limbs. No face alteration or AI beautification. No removal of dental braces. No outfit redesign or color change. No added items not in Reference Image 1. No harsh shadows. No blurry subject. No duplicate body parts. No morphed face.`
+    );
+
+    return lines.join('\n');
+}
+
 async function callGemini(prompt: string, apiKey: string, model: string): Promise<string> {
     if (!apiKey) throw new Error('กรุณาใส่ Gemini API Key ในหน้า Settings');
     const res = await fetch(
@@ -967,88 +1082,6 @@ export async function refineSubtitles(originalScript: string, whisperSegments: a
 }
 
 // ── Fashion Image Generation ──────────────────────────────────────────────
-
-/**
- * Build a structured English prompt for fashion image generation.
- * Uses reference images lock: Ref1 = product outfit, Ref2 = model face/identity.
- */
-export function buildFashionPrompt(params: {
-    productCategory: string;
-    bottomPairing?: string;
-    scene?: string;
-    mood?: string;
-    accessories?: string[];
-    extraDetails?: string;
-}): string {
-    const {
-        productCategory,
-        bottomPairing,
-        scene,
-        mood,
-        accessories = [],
-        extraDetails,
-    } = params;
-
-    // Determine framing based on category
-    const isUpperBody = productCategory.includes('เสื้อ');
-    const isShorts = productCategory.includes('ขาสั้น');
-    const framing = (isUpperBody || isShorts)
-        ? 'mid-shot (above knee), showing full outfit from waist up'
-        : 'full-body shot head to toe';
-
-    // Map Thai scene names to English
-    const sceneMap: Record<string, string> = {
-        'คาเฟ่ balcony': 'outdoor cafe balcony with natural greenery',
-        'ริมทะเล': 'seaside beach with soft natural light',
-        'ในบ้านมินิมอล': 'minimalist modern home interior',
-        'สตูดิโอขาว': 'clean white studio with soft diffused lighting',
-        'ตลาดนัดสาย': 'vibrant morning weekend market',
-    };
-    const sceneEn = scene && sceneMap[scene] ? sceneMap[scene] : (scene || 'outdoor lifestyle location');
-
-    // Map Thai mood to English
-    const moodMap: Record<string, string> = {
-        'สนุก/มีความสุข': 'joyful and playful expression',
-        'มั่นใจ': 'confident and empowered look',
-        'สบายๆ ธรรมชาติ': 'relaxed, casual, and natural atmosphere',
-        'Professional': 'polished and professional demeanor',
-        'Auto': '',
-    };
-    const moodEn = mood && moodMap[mood] ? moodMap[mood] : '';
-
-    const lines: string[] = [
-        `The female model from Reference Image 2 wearing the outfit from Reference Image 1.`,
-        `Product category: ${productCategory}.`,
-    ];
-
-    if (bottomPairing && bottomPairing !== 'Auto (AI เลือก)') {
-        const bottomMap: Record<string, string> = {
-            'กางเกงยีนขาว': 'white denim jeans',
-            'กางเกงขาสั้นสีดำ': 'black shorts',
-            'กระโปรงมินิ': 'mini skirt',
-            'กางเกงสีครีม': 'cream-colored pants',
-        };
-        lines.push(`Paired with: ${bottomMap[bottomPairing] || bottomPairing}.`);
-    }
-
-    lines.push(`Location: ${sceneEn}.`);
-
-    if (moodEn) lines.push(`Mood: ${moodEn}.`);
-
-    const accEn = accessories.filter(a => a !== 'Auto match');
-    if (accEn.length > 0) lines.push(`Accessories: ${accEn.join(', ')}.`);
-
-    lines.push(`Framing: ${framing}.`);
-    lines.push(`PRODUCT LOCK: exact outfit from Reference Image 1 — no redesign, no modification.`);
-    lines.push(`IDENTITY LOCK: exact face and features from Reference Image 2.`);
-    lines.push(`High quality, photorealistic fashion photography, natural lighting, 9:16 portrait.`);
-
-    if (extraDetails?.trim()) {
-        lines.push(`Additional styling: ${extraDetails.trim()}`);
-    }
-
-    return lines.join('\n');
-}
 
 /**
  * Main dispatcher: route to correct provider for fashion image generation with ref images.
