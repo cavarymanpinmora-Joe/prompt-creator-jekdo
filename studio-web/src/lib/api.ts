@@ -1,4 +1,5 @@
 import { useSettingsStore } from './store';
+import type { FashionGenerationInput, FashionRefImage } from './fashion-types';
 
 // ── Shared Script Rules (injected at runtime in both auto-script and manual generate) ──
 export const HARDCODED_SCRIPT_RULES = `
@@ -963,4 +964,275 @@ export async function refineSubtitles(originalScript: string, whisperSegments: a
     } catch (e) {
         throw new Error("Failed to parse Gemini JSON response: " + rawJsonText);
     }
+}
+
+// ── Fashion Image Generation ──────────────────────────────────────────────
+
+/**
+ * Build a structured English prompt for fashion image generation.
+ * Uses reference images lock: Ref1 = product outfit, Ref2 = model face/identity.
+ */
+export function buildFashionPrompt(params: {
+    productCategory: string;
+    bottomPairing?: string;
+    scene?: string;
+    mood?: string;
+    accessories?: string[];
+    extraDetails?: string;
+}): string {
+    const {
+        productCategory,
+        bottomPairing,
+        scene,
+        mood,
+        accessories = [],
+        extraDetails,
+    } = params;
+
+    // Determine framing based on category
+    const isUpperBody = productCategory.includes('เสื้อ');
+    const isShorts = productCategory.includes('ขาสั้น');
+    const framing = (isUpperBody || isShorts)
+        ? 'mid-shot (above knee), showing full outfit from waist up'
+        : 'full-body shot head to toe';
+
+    // Map Thai scene names to English
+    const sceneMap: Record<string, string> = {
+        'คาเฟ่ balcony': 'outdoor cafe balcony with natural greenery',
+        'ริมทะเล': 'seaside beach with soft natural light',
+        'ในบ้านมินิมอล': 'minimalist modern home interior',
+        'สตูดิโอขาว': 'clean white studio with soft diffused lighting',
+        'ตลาดนัดสาย': 'vibrant morning weekend market',
+    };
+    const sceneEn = scene && sceneMap[scene] ? sceneMap[scene] : (scene || 'outdoor lifestyle location');
+
+    // Map Thai mood to English
+    const moodMap: Record<string, string> = {
+        'สนุก/มีความสุข': 'joyful and playful expression',
+        'มั่นใจ': 'confident and empowered look',
+        'สบายๆ ธรรมชาติ': 'relaxed, casual, and natural atmosphere',
+        'Professional': 'polished and professional demeanor',
+        'Auto': '',
+    };
+    const moodEn = mood && moodMap[mood] ? moodMap[mood] : '';
+
+    const lines: string[] = [
+        `The female model from Reference Image 2 wearing the outfit from Reference Image 1.`,
+        `Product category: ${productCategory}.`,
+    ];
+
+    if (bottomPairing && bottomPairing !== 'Auto (AI เลือก)') {
+        const bottomMap: Record<string, string> = {
+            'กางเกงยีนขาว': 'white denim jeans',
+            'กางเกงขาสั้นสีดำ': 'black shorts',
+            'กระโปรงมินิ': 'mini skirt',
+            'กางเกงสีครีม': 'cream-colored pants',
+        };
+        lines.push(`Paired with: ${bottomMap[bottomPairing] || bottomPairing}.`);
+    }
+
+    lines.push(`Location: ${sceneEn}.`);
+
+    if (moodEn) lines.push(`Mood: ${moodEn}.`);
+
+    const accEn = accessories.filter(a => a !== 'Auto match');
+    if (accEn.length > 0) lines.push(`Accessories: ${accEn.join(', ')}.`);
+
+    lines.push(`Framing: ${framing}.`);
+    lines.push(`PRODUCT LOCK: exact outfit from Reference Image 1 — no redesign, no modification.`);
+    lines.push(`IDENTITY LOCK: exact face and features from Reference Image 2.`);
+    lines.push(`High quality, photorealistic fashion photography, natural lighting, 9:16 portrait.`);
+
+    if (extraDetails?.trim()) {
+        lines.push(`Additional styling: ${extraDetails.trim()}`);
+    }
+
+    return lines.join('\n');
+}
+
+/**
+ * Main dispatcher: route to correct provider for fashion image generation with ref images.
+ * Returns image URL or data URL.
+ */
+export async function generateFashionImage(input: FashionGenerationInput): Promise<string> {
+    switch (input.provider) {
+        case 'google':
+            return callGoogleFashionImage(input.prompt, input.apiKey, input.refImages);
+        case 'kie':
+            return callKieFashionImage(input.prompt, input.apiKey, input.refImages);
+        case 'wavespeed':
+            return callWavespeedFashionImage(input.prompt, input.apiKey, input.refImages);
+        default:
+            throw new Error('Unsupported fashion image provider');
+    }
+}
+
+/**
+ * Google Gemini image generation with reference images (multipart inline data).
+ */
+async function callGoogleFashionImage(
+    prompt: string,
+    apiKey: string,
+    refImages: FashionRefImage[]
+): Promise<string> {
+    if (!apiKey) throw new Error('กรุณาใส่ Gemini API Key ใน Settings');
+
+    const inlineDataParts = refImages.map(img => ({
+        inlineData: { data: img.base64, mimeType: img.mimeType }
+    }));
+
+    const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        ...inlineDataParts
+                    ]
+                }],
+                generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
+            }),
+        }
+    );
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Google Fashion Image Error ${res.status}: ${err.substring(0, 200)}`);
+    }
+    const data = await res.json();
+    const part = data.candidates?.[0]?.content?.parts?.find(
+        (p: { inlineData?: unknown }) => p.inlineData
+    ) as { inlineData: { mimeType: string; data: string } } | undefined;
+    if (!part) throw new Error('ไม่ได้รับภาพจาก Google AI — ลองเปลี่ยน provider หรือตรวจสอบ API Key');
+    return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+}
+
+/**
+ * Kie.ai nano-banana-2 with reference images (base64 reference_image_list).
+ */
+async function callKieFashionImage(
+    prompt: string,
+    apiKey: string,
+    refImages: FashionRefImage[]
+): Promise<string> {
+    if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key ใน Settings');
+
+    const referenceImageList = refImages.map(img => ({
+        data: img.base64,
+        mime_type: img.mimeType,
+    }));
+
+    const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+            model: 'nano-banana-2',
+            input: {
+                prompt,
+                aspect_ratio: '9:16',
+                reference_image_list: referenceImageList,
+            },
+        }),
+    });
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Kie Fashion Image Error ${res.status}: ${err.substring(0, 200)}`);
+    }
+    const data = await res.json();
+    const taskId = data.data?.taskId || data.data?.id;
+    if (!taskId) throw new Error('ไม่ได้รับ Task ID จาก Kie.ai');
+
+    // Poll until done
+    for (let i = 0; i < 40; i++) {
+        await new Promise(r => setTimeout(r, 3000));
+        const poll = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+        });
+        const pData = await poll.json();
+        const status = (pData.data?.state || '').toUpperCase();
+
+        if (status === 'SUCCESS') {
+            let url: string | null = null;
+            if (pData.data?.resultUrls?.[0]) url = pData.data.resultUrls[0];
+            else if (pData.data?.imageUrl) url = pData.data.imageUrl;
+            else if (pData.data?.resultJson) {
+                try {
+                    const rj = typeof pData.data.resultJson === 'string'
+                        ? JSON.parse(pData.data.resultJson) : pData.data.resultJson;
+                    if (rj?.resultUrls?.[0]) url = rj.resultUrls[0];
+                } catch { /* silent */ }
+            }
+            if (url) return url;
+            throw new Error('Kie.ai SUCCESS แต่ไม่พบ URL รูปภาพ');
+        }
+        if (status === 'FAILED' || status === 'ERROR') {
+            throw new Error(pData.data?.failMsg || 'Kie.ai fashion image failed');
+        }
+    }
+    throw new Error('Kie.ai: หมดเวลาสร้างภาพ Fashion (timeout 2 นาที)');
+}
+
+/**
+ * WaveSpeed nano-banana-2 with reference images.
+ * NOTE: WaveSpeed reference image format is assumed based on docs — may need adjustment.
+ */
+async function callWavespeedFashionImage(
+    prompt: string,
+    apiKey: string,
+    refImages: FashionRefImage[]
+): Promise<string> {
+    if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ใน Settings');
+
+    // Build reference_images array from base64 data URIs
+    const referenceImages = refImages.map(img => ({
+        image_data: `data:${img.mimeType};base64,${img.base64}`,
+        weight: 1.0,
+    }));
+
+    const submitRes = await fetch('https://api.wavespeed.ai/api/v3/wavespeed-ai/nano-banana-2', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+            prompt,
+            size: '576*1024',
+            seed: -1,
+            reference_images: referenceImages,
+        }),
+    });
+    if (!submitRes.ok) {
+        const errText = await submitRes.text();
+        throw new Error(`WaveSpeed Fashion Error ${submitRes.status}: ${errText.substring(0, 200)}`);
+    }
+    const submitData = await submitRes.json();
+    const predictionId = submitData?.data?.id || submitData?.id;
+    if (!predictionId) throw new Error('WaveSpeed Fashion: ไม่ได้รับ prediction ID');
+
+    // Poll until done
+    for (let i = 0; i < 60; i++) {
+        await new Promise(r => setTimeout(r, 2000));
+        const pollRes = await fetch(
+            `https://api.wavespeed.ai/api/v3/predictions/${predictionId}/result`,
+            { headers: { 'Authorization': `Bearer ${apiKey}` } }
+        );
+        if (!pollRes.ok) continue;
+        const pollData = await pollRes.json();
+        const status = (pollData?.data?.status || pollData?.status || '').toLowerCase();
+
+        if (status === 'completed' || status === 'succeeded') {
+            const outputs = pollData?.data?.outputs || pollData?.outputs;
+            const url = Array.isArray(outputs) ? outputs[0] : (typeof outputs === 'string' ? outputs : null);
+            if (url) return url;
+            throw new Error('WaveSpeed Fashion: task สำเร็จแต่ไม่พบ URL รูปภาพ');
+        }
+        if (status === 'failed' || status === 'error') {
+            const errMsg = pollData?.data?.error || pollData?.error || 'WaveSpeed fashion task failed';
+            throw new Error(`WaveSpeed Fashion: ${errMsg}`);
+        }
+    }
+    throw new Error('WaveSpeed Fashion: หมดเวลาสร้างภาพ (timeout 2 นาที)');
 }

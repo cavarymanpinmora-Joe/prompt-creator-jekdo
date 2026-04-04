@@ -787,15 +787,19 @@ export const useStoryEngineStore = create<StoryEngineState>((set) => ({
 export interface FashionState {
     productImageDataUrl: string | null;
     modelImageDataUrl: string | null;
+    fashionImageProvider: 'google' | 'kie' | 'wavespeed';
     setProductImage: (url: string | null) => void;
     setModelImage: (url: string | null) => void;
+    setFashionImageProvider: (p: 'google' | 'kie' | 'wavespeed') => void;
 }
 
 export const useFashionStore = create<FashionState>()((set) => ({
     productImageDataUrl: null,
     modelImageDataUrl: null,
+    fashionImageProvider: 'kie',
     setProductImage: (url) => set({ productImageDataUrl: url }),
     setModelImage: (url) => set({ modelImageDataUrl: url }),
+    setFashionImageProvider: (p) => set({ fashionImageProvider: p }),
 }));
 
 // ── Assistant State (in-memory) ────────────────────────────────────────────
