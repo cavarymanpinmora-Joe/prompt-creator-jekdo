@@ -311,8 +311,10 @@ async function callWavespeedFashionImage(
   - model: Grok 720p
   - output: video URL
 
-- [ ] **⚠️ ต้องยืนยัน endpoint และ format**: Grok 720p ผ่าน Kie.ai หรือ WaveSpeed
-  - ต้องเช็ค API model ID ของ Grok 720p บนทั้งสองแพลตฟอร์ม
+- **✅ ยืนยัน Model ID แล้ว**:
+  - **Kie.ai**: `grok-imagine/image-to-video` · field: `image_urls[]` · `resolution: "720p"` · `duration: "6"`
+  - **WaveSpeed**: endpoint `xai/grok-imagine-image-to-video` · field: `image` · `size: "576*1024"`
+  - ⚠️ **ข้อสำคัญ**: Grok ต้องการ public URL (https://) — ไม่รับข้อมูล base64 หรือ data URI
 - [ ] Poll สถานะงานจนเสร็จ (pattern เดิมจาก image polling)
 - [ ] แสดง video player inline หลัง generate เสร็จ
 - [ ] ปุ่ม `ดาวน์โหลดวิดีโอ`
@@ -343,10 +345,10 @@ async function callWavespeedFashionImage(
 
 | จุด | วิธียืนยัน |
 |---|---|
-| WaveSpeed nano-banana-2 reference image parameter name | ดู WaveSpeed API docs หรือ inspect network request บนเว็บ |
-| Kie.ai nano-banana-2 reference image parameter name | ดู Kie.ai API docs |
-| Grok 720p model ID บน Kie.ai | เช็ค Kie.ai model list |
-| Grok 720p model ID บน WaveSpeed | เช็ค WaveSpeed model list |
+| WaveSpeed nano-banana-2 reference image parameter name | สันนิษฐานว่า `reference_images[].image_data` — ต้องทดสอบ |
+| Kie.ai nano-banana-2 reference image parameter name | สันนิษฐานว่า `reference_image_list[].data` — ต้องทดสอบ |
+| Grok 720p model ID บน Kie.ai | ✅ **ยืนยันแล้ว**: `grok-imagine/image-to-video` |
+| Grok 720p model ID บน WaveSpeed | ✅ **ยืนยันแล้ว**: `xai/grok-imagine-image-to-video` |
 
 ---
 

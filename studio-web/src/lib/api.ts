@@ -1256,39 +1256,40 @@ export async function callFashionVideo(input: FashionVideoInput): Promise<string
 }
 
 /**
- * Kie.ai Image-to-Video using Kling v1.6 (6s, 720p, 9:16)
+ * Kie.ai Image-to-Video using Grok Imagine (720p, 6s, 9:16)
  */
 async function callKieFashionVideo(input: FashionVideoInput): Promise<string> {
     const { imageUrl, videoPrompt, apiKey, duration = 6 } = input;
     if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key ใน Settings');
 
-    // Resolve image: if data URL, upload to get public URL (or pass as-is if already https)
-    const imageSource = imageUrl.startsWith('http') ? { image_url: imageUrl } : { image_data: imageUrl };
+    // Grok requires a public URL — only works if imageUrl is already https://
+    if (!imageUrl.startsWith('http')) {
+        throw new Error('Grok 720p ต้องการ URL สาธารณะ (https://) — กรุณาใช้ Provider ที่ ได้พิกัด Kie.ai หรือ WaveSpeed เพื่อให้ได้ URL สาธารณะก่อน');
+    }
 
     const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-            model: 'kling-v1-6',
+            model: 'grok-imagine/image-to-video',
             input: {
-                ...imageSource,
+                image_urls: [imageUrl],
                 prompt: videoPrompt,
-                aspect_ratio: '9:16',
-                duration,
-                mode: 'pro',
+                resolution: '720p',
+                duration: String(duration),
             },
         }),
     });
 
     if (!res.ok) {
         const err = await res.text();
-        throw new Error(`Kie Video Error ${res.status}: ${err.substring(0, 200)}`);
+        throw new Error(`Kie Grok Video Error ${res.status}: ${err.substring(0, 200)}`);
     }
     const data = await res.json();
     const taskId = data.data?.taskId || data.data?.id;
-    if (!taskId) throw new Error('ไม่ได้รับ Task ID จาก Kie.ai Video');
+    if (!taskId) throw new Error('ไม่ได้รับ Task ID จาก Kie.ai Grok Video');
 
-    // Poll until done (video takes longer — 90 × 5s = 7.5 min max)
+    // Poll until done (90 × 5s = 7.5 min max)
     for (let i = 0; i < 90; i++) {
         await new Promise(r => setTimeout(r, 5000));
         const poll = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
@@ -1310,23 +1311,23 @@ async function callKieFashionVideo(input: FashionVideoInput): Promise<string> {
                 } catch { /* silent */ }
             }
             if (url) return url;
-            throw new Error('Kie.ai Video: SUCCESS แต่ไม่พบ URL วิดีโอ');
+            throw new Error('Kie.ai Grok Video: SUCCESS แต่ไม่พบ URL วิดีโอ');
         }
         if (status === 'FAILED' || status === 'ERROR') {
-            throw new Error(pData.data?.failMsg || 'Kie.ai video generation failed');
+            throw new Error(pData.data?.failMsg || 'Kie.ai Grok video generation failed');
         }
     }
-    throw new Error('Kie.ai Video: หมดเวลา (timeout 7.5 นาที)');
+    throw new Error('Kie.ai Grok Video: หมดเวลา (timeout 7.5 นาที)');
 }
 
 /**
- * WaveSpeed Wan 2.1 Image-to-Video (720p)
+ * WaveSpeed Grok Imagine Image-to-Video (720p)
  */
 async function callWavespeedFashionVideo(input: FashionVideoInput): Promise<string> {
-    const { imageUrl, videoPrompt, apiKey, duration = 5 } = input;
+    const { imageUrl, videoPrompt, apiKey, duration = 6 } = input;
     if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ใน Settings');
 
-    const submitRes = await fetch('https://api.wavespeed.ai/api/v3/wavespeed-ai/wan-i2v-720p', {
+    const submitRes = await fetch('https://api.wavespeed.ai/api/v3/xai/grok-imagine-image-to-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
         body: JSON.stringify({
@@ -1338,11 +1339,11 @@ async function callWavespeedFashionVideo(input: FashionVideoInput): Promise<stri
     });
     if (!submitRes.ok) {
         const errText = await submitRes.text();
-        throw new Error(`WaveSpeed Video Error ${submitRes.status}: ${errText.substring(0, 200)}`);
+        throw new Error(`WaveSpeed Grok Video Error ${submitRes.status}: ${errText.substring(0, 200)}`);
     }
     const submitData = await submitRes.json();
     const predictionId = submitData?.data?.id || submitData?.id;
-    if (!predictionId) throw new Error('WaveSpeed Video: ไม่ได้รับ prediction ID');
+    if (!predictionId) throw new Error('WaveSpeed Grok Video: ไม่ได้รับ prediction ID');
 
     // Poll until done (90 × 5s = 7.5 min max)
     for (let i = 0; i < 90; i++) {
@@ -1359,11 +1360,11 @@ async function callWavespeedFashionVideo(input: FashionVideoInput): Promise<stri
             const outputs = pollData?.data?.outputs || pollData?.outputs;
             const url = Array.isArray(outputs) ? outputs[0] : (typeof outputs === 'string' ? outputs : null);
             if (url) return url;
-            throw new Error('WaveSpeed Video: สำเร็จแต่ไม่พบ URL วิดีโอ');
+            throw new Error('WaveSpeed Grok Video: สำเร็จแต่ไม่พบ URL วิดีโอ');
         }
         if (status === 'failed' || status === 'error') {
-            throw new Error(`WaveSpeed Video: ${pollData?.data?.error || 'generation failed'}`);
+            throw new Error(`WaveSpeed Grok Video: ${pollData?.data?.error || 'generation failed'}`);
         }
     }
-    throw new Error('WaveSpeed Video: หมดเวลา (timeout 7.5 นาที)');
+    throw new Error('WaveSpeed Grok Video: หมดเวลา (timeout 7.5 นาที)');
 }

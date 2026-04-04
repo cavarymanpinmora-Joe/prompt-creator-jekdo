@@ -600,8 +600,8 @@ export default function FashionPage() {
                             {/* ═══ PHASE 4: Image-to-Video ═══ */}
                             <div className="w-full max-w-sm border border-white/10 rounded-2xl overflow-hidden bg-white/3">
                                 <div className="px-4 py-3 bg-gradient-to-r from-violet-900/40 to-purple-900/30 border-b border-white/8">
-                                    <p className="text-xs font-semibold text-violet-300">🎬 Phase 4 — Image to Video</p>
-                                    <p className="text-[10px] text-white/30 mt-0.5">{videoProvider === 'kie' ? 'Kling v1.6 · 720p · 6s' : 'Wan 2.1 i2v · 720p · 5s'}</p>
+                                    <p className="text-xs font-semibold text-violet-300">🎬 Phase 4 — Image to Video (Grok 720p)</p>
+                                    <p className="text-[10px] text-white/30 mt-0.5">{videoProvider === 'kie' ? 'grok-imagine/image-to-video · Kie.ai · 720p · 6s' : 'xai/grok-imagine-image-to-video · WaveSpeed · 720p · 6s'}</p>
                                 </div>
 
                                 <div className="p-4 flex flex-col gap-3">
