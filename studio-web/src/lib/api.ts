@@ -1,5 +1,5 @@
 import { useSettingsStore } from './store';
-import type { FashionGenerationInput, FashionRefImage } from './fashion-types';
+import type { FashionGenerationInput, FashionRefImage, FashionVideoInput } from './fashion-types';
 
 // ── Shared Script Rules (injected at runtime in both auto-script and manual generate) ──
 export const HARDCODED_SCRIPT_RULES = `
@@ -1235,4 +1235,135 @@ async function callWavespeedFashionImage(
         }
     }
     throw new Error('WaveSpeed Fashion: หมดเวลาสร้างภาพ (timeout 2 นาที)');
+}
+
+// ── Fashion Image-to-Video ────────────────────────────────────────────────
+
+/**
+ * Main dispatcher for image-to-video generation.
+ * Kie.ai: Kling v1.6 (720p, 6s, 9:16)
+ * WaveSpeed: Wan 2.1 i2v (720p)
+ */
+export async function callFashionVideo(input: FashionVideoInput): Promise<string> {
+    switch (input.provider) {
+        case 'kie':
+            return callKieFashionVideo(input);
+        case 'wavespeed':
+            return callWavespeedFashionVideo(input);
+        default:
+            throw new Error('Unsupported video provider');
+    }
+}
+
+/**
+ * Kie.ai Image-to-Video using Kling v1.6 (6s, 720p, 9:16)
+ */
+async function callKieFashionVideo(input: FashionVideoInput): Promise<string> {
+    const { imageUrl, videoPrompt, apiKey, duration = 6 } = input;
+    if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key ใน Settings');
+
+    // Resolve image: if data URL, upload to get public URL (or pass as-is if already https)
+    const imageSource = imageUrl.startsWith('http') ? { image_url: imageUrl } : { image_data: imageUrl };
+
+    const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+            model: 'kling-v1-6',
+            input: {
+                ...imageSource,
+                prompt: videoPrompt,
+                aspect_ratio: '9:16',
+                duration,
+                mode: 'pro',
+            },
+        }),
+    });
+
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Kie Video Error ${res.status}: ${err.substring(0, 200)}`);
+    }
+    const data = await res.json();
+    const taskId = data.data?.taskId || data.data?.id;
+    if (!taskId) throw new Error('ไม่ได้รับ Task ID จาก Kie.ai Video');
+
+    // Poll until done (video takes longer — 90 × 5s = 7.5 min max)
+    for (let i = 0; i < 90; i++) {
+        await new Promise(r => setTimeout(r, 5000));
+        const poll = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+        });
+        if (!poll.ok) continue;
+        const pData = await poll.json();
+        const status = (pData.data?.state || '').toUpperCase();
+
+        if (status === 'SUCCESS') {
+            let url: string | null = null;
+            if (pData.data?.resultUrls?.[0]) url = pData.data.resultUrls[0];
+            else if (pData.data?.videoUrl) url = pData.data.videoUrl;
+            else if (pData.data?.resultJson) {
+                try {
+                    const rj = typeof pData.data.resultJson === 'string'
+                        ? JSON.parse(pData.data.resultJson) : pData.data.resultJson;
+                    if (rj?.resultUrls?.[0]) url = rj.resultUrls[0];
+                } catch { /* silent */ }
+            }
+            if (url) return url;
+            throw new Error('Kie.ai Video: SUCCESS แต่ไม่พบ URL วิดีโอ');
+        }
+        if (status === 'FAILED' || status === 'ERROR') {
+            throw new Error(pData.data?.failMsg || 'Kie.ai video generation failed');
+        }
+    }
+    throw new Error('Kie.ai Video: หมดเวลา (timeout 7.5 นาที)');
+}
+
+/**
+ * WaveSpeed Wan 2.1 Image-to-Video (720p)
+ */
+async function callWavespeedFashionVideo(input: FashionVideoInput): Promise<string> {
+    const { imageUrl, videoPrompt, apiKey, duration = 5 } = input;
+    if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ใน Settings');
+
+    const submitRes = await fetch('https://api.wavespeed.ai/api/v3/wavespeed-ai/wan-i2v-720p', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+        body: JSON.stringify({
+            prompt: videoPrompt,
+            image: imageUrl,
+            duration,
+            size: '576*1024',
+        }),
+    });
+    if (!submitRes.ok) {
+        const errText = await submitRes.text();
+        throw new Error(`WaveSpeed Video Error ${submitRes.status}: ${errText.substring(0, 200)}`);
+    }
+    const submitData = await submitRes.json();
+    const predictionId = submitData?.data?.id || submitData?.id;
+    if (!predictionId) throw new Error('WaveSpeed Video: ไม่ได้รับ prediction ID');
+
+    // Poll until done (90 × 5s = 7.5 min max)
+    for (let i = 0; i < 90; i++) {
+        await new Promise(r => setTimeout(r, 5000));
+        const pollRes = await fetch(
+            `https://api.wavespeed.ai/api/v3/predictions/${predictionId}/result`,
+            { headers: { 'Authorization': `Bearer ${apiKey}` } }
+        );
+        if (!pollRes.ok) continue;
+        const pollData = await pollRes.json();
+        const status = (pollData?.data?.status || pollData?.status || '').toLowerCase();
+
+        if (status === 'completed' || status === 'succeeded') {
+            const outputs = pollData?.data?.outputs || pollData?.outputs;
+            const url = Array.isArray(outputs) ? outputs[0] : (typeof outputs === 'string' ? outputs : null);
+            if (url) return url;
+            throw new Error('WaveSpeed Video: สำเร็จแต่ไม่พบ URL วิดีโอ');
+        }
+        if (status === 'failed' || status === 'error') {
+            throw new Error(`WaveSpeed Video: ${pollData?.data?.error || 'generation failed'}`);
+        }
+    }
+    throw new Error('WaveSpeed Video: หมดเวลา (timeout 7.5 นาที)');
 }

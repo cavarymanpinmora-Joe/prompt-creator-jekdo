@@ -2,15 +2,15 @@
 
 import { useState, useRef } from 'react';
 import { usePersonaStore, useSettingsStore, useFashionStore } from '@/lib/store';
-import { buildFashionPrompt, generateFashionImage } from '@/lib/api';
+import { buildFashionPrompt, generateFashionImage, callFashionVideo } from '@/lib/api';
+import {
+    VIDEO_PROMPT_WALK, VIDEO_PROMPT_ZOOM,
+    UGC_VIDEO_PROMPT_MIRROR, UGC_VIDEO_PROMPT_ZOOM,
+} from '@/lib/fashion-types';
 import type {
-    FashionImageProvider,
-    FashionJobState,
-    ProductCategory,
-    BottomPairing,
-    ScenePreset,
-    Mood,
-    Accessory,
+    FashionImageProvider, FashionJobState,
+    ProductCategory, BottomPairing, ScenePreset, Mood, Accessory,
+    VideoMotionType, FashionVideoProvider, FashionVideoJobState,
 } from '@/lib/fashion-types';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -117,9 +117,14 @@ export default function FashionPage() {
     const [accessories, setAccessories] = useState<Accessory[]>([]);
     const [extraDetails, setExtraDetails] = useState('');
 
-    // ── Job state ─────────────────────────────────────────────────────────
+    // ── Job state ──────────────────────────────────────────────────
     const [job, setJob] = useState<FashionJobState>({ status: 'idle', resultUrl: null, error: null });
     const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+
+    // ── Video state ────────────────────────────────────────────────
+    const [videoMotion, setVideoMotion] = useState<VideoMotionType>('walk');
+    const [videoProvider, setVideoProvider] = useState<FashionVideoProvider>('kie');
+    const [videoJob, setVideoJob] = useState<FashionVideoJobState>({ status: 'idle', resultUrl: null, error: null });
 
     // ── File upload ───────────────────────────────────────────────────────
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, setter: (url: string | null) => void) => {
@@ -201,6 +206,7 @@ export default function FashionPage() {
     const handleRegen = () => {
         setSelectedImageUrl(null);
         setJob({ status: 'idle', resultUrl: null, error: null });
+        setVideoJob({ status: 'idle', resultUrl: null, error: null });
     };
 
     const handleDownload = () => {
@@ -208,6 +214,41 @@ export default function FashionPage() {
         const a = document.createElement('a');
         a.href = selectedImageUrl;
         a.download = `fashion-${Date.now()}.jpg`;
+        a.click();
+    };
+
+    // ── Generate Video ────────────────────────────────────────────────
+    const isUGC = activeFashionPersona.toLowerCase().includes('ugc');
+
+    const getVideoPrompt = () => {
+        if (isUGC) return videoMotion === 'ugc_mirror' ? UGC_VIDEO_PROMPT_MIRROR : UGC_VIDEO_PROMPT_ZOOM;
+        return videoMotion === 'walk' ? VIDEO_PROMPT_WALK : VIDEO_PROMPT_ZOOM;
+    };
+
+    const handleGenerateVideo = async () => {
+        if (!selectedImageUrl) return;
+        const apiKey = videoProvider === 'kie' ? settings.kieApiKey : settings.wavespeedApiKey;
+        if (!apiKey) return alert(`กรุณาตั้งค่า ${videoProvider === 'kie' ? 'Kie.ai' : 'WaveSpeed'} API Key`);
+        setVideoJob({ status: 'generating', resultUrl: null, error: null });
+        try {
+            const videoUrl = await callFashionVideo({
+                imageUrl: selectedImageUrl,
+                videoPrompt: getVideoPrompt(),
+                provider: videoProvider,
+                apiKey,
+                duration: videoProvider === 'kie' ? 6 : 5,
+            });
+            setVideoJob({ status: 'done', resultUrl: videoUrl, error: null });
+        } catch (e: unknown) {
+            setVideoJob({ status: 'failed', resultUrl: null, error: (e as Error).message });
+        }
+    };
+
+    const handleDownloadVideo = () => {
+        if (!videoJob.resultUrl) return;
+        const a = document.createElement('a');
+        a.href = videoJob.resultUrl;
+        a.download = `fashion-video-${Date.now()}.mp4`;
         a.click();
     };
 
@@ -538,42 +579,119 @@ export default function FashionPage() {
                         </div>
                     )}
 
-                    {/* Done — Image Result */}
+                    {/* Done — Image Result + Phase 4 Video */}
                     {job.status === 'done' && selectedImageUrl && (
-                        <div className="flex flex-col gap-4 items-center">
+                        <div className="flex flex-col gap-5 items-center">
+
                             {/* Image Preview */}
-                            <div className="relative group rounded-2xl overflow-hidden shadow-2xl shadow-pink-900/20 max-w-sm w-full">
-                                <img
-                                    src={selectedImageUrl}
-                                    alt="Fashion Result"
-                                    className="w-full object-contain rounded-2xl"
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl flex items-end justify-center pb-4 gap-3">
-                                    <button
-                                        onClick={handleDownload}
-                                        className="px-4 py-2 bg-white/15 backdrop-blur-sm hover:bg-white/25 text-white rounded-xl text-sm font-medium transition-all border border-white/20"
-                                    >💾 ดาวน์โหลด</button>
+                            <div className="relative group rounded-2xl overflow-hidden shadow-2xl shadow-pink-900/20 max-w-xs w-full">
+                                <img src={selectedImageUrl} alt="Fashion Result" className="w-full object-contain rounded-2xl" />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl flex items-end justify-center pb-4">
+                                    <button onClick={handleDownload} className="px-4 py-2 bg-white/15 backdrop-blur-sm hover:bg-white/25 text-white rounded-xl text-sm font-medium border border-white/20">💾 ดาวน์โหลด</button>
                                 </div>
                             </div>
 
-                            {/* Action Buttons */}
+                            {/* Image Action Buttons */}
                             <div className="flex gap-3 flex-wrap justify-center">
-                                <button
-                                    onClick={handleRegen}
-                                    className="px-5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-medium transition-colors border border-white/10"
-                                >🔄 สร้างใหม่</button>
-                                <button
-                                    onClick={handleDownload}
-                                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white text-sm font-medium transition-all shadow-lg shadow-pink-900/30"
-                                >💾 ดาวน์โหลดภาพ</button>
+                                <button onClick={handleRegen} className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-medium transition-colors border border-white/10">🔄 สร้างใหม่</button>
+                                <button onClick={handleDownload} className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white text-sm font-medium transition-all">💾 ดาวน์โหลดภาพ</button>
                             </div>
 
-                            {/* Phase 4 placeholder — Video */}
-                            <div className="w-full max-w-sm p-4 rounded-2xl bg-white/4 border border-white/8 text-center">
-                                <p className="text-xs text-white/30 mb-1">🎬 Phase 4 — Image to Video</p>
-                                <p className="text-[10px] text-white/20">เลือกภาพที่พอใจแล้ว กด <span className="text-pink-400/60">สร้างวิดีโอ (Grok 720p)</span> ได้เลย</p>
-                                <p className="text-[10px] text-amber-400/40 mt-2">⚠️ Coming in Phase 4 — ต้องยืนยัน Grok 720p Model ID ก่อน</p>
+                            {/* ═══ PHASE 4: Image-to-Video ═══ */}
+                            <div className="w-full max-w-sm border border-white/10 rounded-2xl overflow-hidden bg-white/3">
+                                <div className="px-4 py-3 bg-gradient-to-r from-violet-900/40 to-purple-900/30 border-b border-white/8">
+                                    <p className="text-xs font-semibold text-violet-300">🎬 Phase 4 — Image to Video</p>
+                                    <p className="text-[10px] text-white/30 mt-0.5">{videoProvider === 'kie' ? 'Kling v1.6 · 720p · 6s' : 'Wan 2.1 i2v · 720p · 5s'}</p>
+                                </div>
+
+                                <div className="p-4 flex flex-col gap-3">
+
+                                    {/* Video Provider */}
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-[10px] text-white/40 uppercase tracking-wider">Video Provider</label>
+                                        <div className="flex gap-2">
+                                            {(['kie', 'wavespeed'] as FashionVideoProvider[]).map(p => (
+                                                <button key={p} onClick={() => setVideoProvider(p)}
+                                                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${videoProvider === p ? 'bg-violet-600/40 border-violet-500/60 text-violet-200' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>
+                                                    {p === 'kie' ? 'Kie.ai (Kling)' : 'WaveSpeed (Wan)'}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Motion Type */}
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-[10px] text-white/40 uppercase tracking-wider">รูปแบบการเคลื่อนไหว</label>
+                                        <div className="flex gap-2 flex-wrap">
+                                            {isUGC ? (
+                                                <>
+                                                    <button onClick={() => setVideoMotion('ugc_mirror')}
+                                                        className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${videoMotion === 'ugc_mirror' ? 'bg-violet-600/40 border-violet-500/60 text-violet-200 font-semibold' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>
+                                                        🪞 Mirror Focus
+                                                    </button>
+                                                    <button onClick={() => setVideoMotion('ugc_zoom')}
+                                                        className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${videoMotion === 'ugc_zoom' ? 'bg-violet-600/40 border-violet-500/60 text-violet-200 font-semibold' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>
+                                                        🔍 Mirror Zoom
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <button onClick={() => setVideoMotion('walk')}
+                                                        className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${videoMotion === 'walk' ? 'bg-violet-600/40 border-violet-500/60 text-violet-200 font-semibold' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>
+                                                        🚶 Walk (มุมเดิน)
+                                                    </button>
+                                                    <button onClick={() => setVideoMotion('zoom')}
+                                                        className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${videoMotion === 'zoom' ? 'bg-violet-600/40 border-violet-500/60 text-violet-200 font-semibold' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>
+                                                        🔍 Zoom/Detail
+                                                    </button>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Generate Button */}
+                                    {videoJob.status !== 'done' && (
+                                        <button
+                                            onClick={handleGenerateVideo}
+                                            disabled={videoJob.status === 'generating'}
+                                            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all shadow-lg shadow-violet-900/30"
+                                        >
+                                            {videoJob.status === 'generating'
+                                                ? <><span className="inline-block animate-spin mr-1.5">⏳</span>กำลังสร้างวิดีโอ... (อาจใช้เวลา 2-5 นาที)</>
+                                                : '✨ สร้างวิดีโอ'}
+                                        </button>
+                                    )}
+
+                                    {/* Video Failed */}
+                                    {videoJob.status === 'failed' && (
+                                        <div className="p-3 rounded-xl bg-red-900/20 border border-red-500/30">
+                                            <p className="text-red-300 text-xs font-semibold mb-1">⚠️ เกิดข้อผิดพลาด</p>
+                                            <p className="text-red-400/80 text-[11px]">{videoJob.error}</p>
+                                            <button onClick={() => setVideoJob({ status: 'idle', resultUrl: null, error: null })} className="mt-2 text-[11px] px-3 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg">🔄 ลองใหม่</button>
+                                        </div>
+                                    )}
+
+                                    {/* Video Result */}
+                                    {videoJob.status === 'done' && videoJob.resultUrl && (
+                                        <div className="flex flex-col gap-2">
+                                            <video
+                                                src={videoJob.resultUrl}
+                                                controls
+                                                autoPlay
+                                                loop
+                                                playsInline
+                                                className="w-full rounded-xl border border-violet-500/20 max-h-[360px]"
+                                            />
+                                            <div className="flex gap-2">
+                                                <button onClick={() => setVideoJob({ status: 'idle', resultUrl: null, error: null })} className="flex-1 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-white/70 text-xs transition-colors border border-white/10">🔄 สร้างใหม่</button>
+                                                <button onClick={handleDownloadVideo} className="flex-1 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white text-xs font-medium transition-all">💾 ดาวน์โหลดวิดีโอ</button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                </div>
                             </div>
+
                         </div>
                     )}
                 </div>
