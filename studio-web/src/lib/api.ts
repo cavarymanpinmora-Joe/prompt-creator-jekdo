@@ -1360,19 +1360,20 @@ async function callWavespeedFashionVideo(input: FashionVideoInput): Promise<stri
     const { imageUrl, videoPrompt, apiKey, duration = 6 } = input;
     if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ใน Settings');
 
-    const submitRes = await fetch('https://api.wavespeed.ai/api/v2/xai/grok-imagine-image-to-video', {
+    const submitRes = await fetch('https://api.wavespeed.ai/api/v2/wavespeed-ai/wan-i2v-720p', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
         body: JSON.stringify({
             prompt: videoPrompt,
             image: imageUrl,
-            duration,
-            size: '576*1024',
+            num_frames: duration === 5 ? 65 : 81,  // ~13fps: 5s=65, 6s=81
+            resolution: '720p',
+            enable_safety_checker: false,
         }),
     });
     if (!submitRes.ok) {
         const errText = await submitRes.text();
-        throw new Error(`WaveSpeed Grok Video Error ${submitRes.status}: ${errText.substring(0, 300)}`);
+        throw new Error(`WaveSpeed Video Error ${submitRes.status}: ${errText.substring(0, 300)}`);
     }
     const submitData = await submitRes.json();
     const predictionId = submitData?.data?.id || submitData?.id;
@@ -1382,7 +1383,7 @@ async function callWavespeedFashionVideo(input: FashionVideoInput): Promise<stri
     for (let i = 0; i < 90; i++) {
         await new Promise(r => setTimeout(r, 5000));
         const pollRes = await fetch(
-            `https://api.wavespeed.ai/api/v3/predictions/${predictionId}/result`,
+            `https://api.wavespeed.ai/api/v2/predictions/${predictionId}/result`,
             { headers: { 'Authorization': `Bearer ${apiKey}` } }
         );
         if (!pollRes.ok) continue;
