@@ -768,6 +768,11 @@ export interface FashionState {
     fashionImageProvider: 'google' | 'kie' | 'wavespeed';
     setProductImage: (url: string | null) => void;
     setModelImage: (url: string | null) => void;
+    // Persisted result state (survives navigation)
+    selectedImageUrl: string | null;
+    videoResultUrl: string | null;
+    setSelectedImageUrl: (url: string | null) => void;
+    setVideoResultUrl: (url: string | null) => void;
     // Fashion Personas (independent from AI Studio)
     fashionPersonas: string[];
     activeFashionPersona: string;
@@ -786,6 +791,11 @@ export const useFashionStore = create<FashionState>()(
             setProductImage: (url) => set({ productImageDataUrl: url }),
             setModelImage: (url) => set({ modelImageDataUrl: url }),
             setFashionImageProvider: (p) => set({ fashionImageProvider: p }),
+            // Persisted result state
+            selectedImageUrl: null,
+            videoResultUrl: null,
+            setSelectedImageUrl: (url) => set({ selectedImageUrl: url }),
+            setVideoResultUrl: (url) => set({ videoResultUrl: url }),
             // Personas — independent from AI Studio
             fashionPersonas: ['MASTER_ROLE', 'UGC Style'],
             activeFashionPersona: 'MASTER_ROLE',

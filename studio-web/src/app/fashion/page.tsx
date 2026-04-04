@@ -85,16 +85,22 @@ export default function FashionPage() {
         fashionImageProvider, setFashionImageProvider,
         fashionPersonas, activeFashionPersona, setActiveFashionPersona,
         addFashionPersona, deleteFashionPersona,
+        selectedImageUrl, setSelectedImageUrl,
+        videoResultUrl, setVideoResultUrl,
     } = useFashionStore();
     const settings = useSettingsStore();
 
     // Refs
     const productInputRef = useRef<HTMLInputElement>(null);
     const modelInputRef = useRef<HTMLInputElement>(null);
+    const directPhotoRef = useRef<HTMLInputElement>(null);
 
-    // ── Provider / API Key panel ──────────────────────────────────────────
+    // ── Provider / API Key panel ───────────────────────────────────────────────────────
+    const [providerTab, setProviderTab] = useState<'image' | 'video'>('image');
     const [editingKey, setEditingKey] = useState(false);
     const [keyDraft, setKeyDraft] = useState('');
+    const [videoEditingKey, setVideoEditingKey] = useState(false);
+    const [videoKeyDraft, setVideoKeyDraft] = useState('');
 
     const currentApiKey = () => {
         if (fashionImageProvider === 'google') return settings.geminiApiKey;
@@ -110,6 +116,17 @@ export default function FashionPage() {
         setKeyDraft('');
     };
 
+    const currentVideoApiKey = () => {
+        if (videoProvider === 'kie') return settings.kieApiKey;
+        return settings.wavespeedApiKey;
+    };
+    const saveVideoApiKey = () => {
+        if (videoProvider === 'kie') settings.setSettings({ kieApiKey: videoKeyDraft });
+        else settings.setSettings({ wavespeedApiKey: videoKeyDraft });
+        setVideoEditingKey(false);
+        setVideoKeyDraft('');
+    };
+
     // ── Form inputs ───────────────────────────────────────────────────────
     const [productCategory, setProductCategory] = useState<ProductCategory | ''>('');
     const [bottomPairing, setBottomPairing] = useState<BottomPairing | ''>('');
@@ -123,9 +140,9 @@ export default function FashionPage() {
     // ── Persona manager state ─────────────────────────────────────────────
     const [newPersonaName, setNewPersonaName] = useState('');
 
-    // ── Job state ──────────────────────────────────────────────────
+    // ── Job state ───────────────────────────────────────────────────────────
     const [job, setJob] = useState<FashionJobState>({ status: 'idle', resultUrl: null, error: null });
-    const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+    // NOTE: selectedImageUrl and videoResultUrl are persisted in useFashionStore
 
     // ── Video state ────────────────────────────────────────────────
     const [videoMotion, setVideoMotion] = useState<VideoMotionType>('walk');
@@ -214,6 +231,7 @@ export default function FashionPage() {
 
     const handleRegen = () => {
         setSelectedImageUrl(null);
+        setVideoResultUrl(null);
         setJob({ status: 'idle', resultUrl: null, error: null });
         setVideoJob({ status: 'idle', resultUrl: null, error: null });
     };
@@ -226,6 +244,34 @@ export default function FashionPage() {
         a.click();
     };
 
+    // ── Direct Phase 4 upload ───────────────────────────────────────────────
+    const handleDirectPhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            if (ev.target?.result) {
+                const url = ev.target.result as string;
+                setSelectedImageUrl(url);
+                setVideoResultUrl(null);
+                setVideoJob({ status: 'idle', resultUrl: null, error: null });
+                setJob({ status: 'done', resultUrl: url, error: null });
+            }
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const handleDirectPhotoUrl = (url: string) => {
+        if (!url.startsWith('http')) {
+            alert('กรุณาใส่ URL ที่เป็น https:// เพื่อให้ Grok Video ประมวลผลได้');
+            return;
+        }
+        setSelectedImageUrl(url);
+        setVideoResultUrl(null);
+        setVideoJob({ status: 'idle', resultUrl: null, error: null });
+        setJob({ status: 'done', resultUrl: url, error: null });
+    };
+
     // ── Generate Video ────────────────────────────────────────────────
     const isUGC = activeFashionPersona.toLowerCase().includes('ugc');
 
@@ -236,7 +282,7 @@ export default function FashionPage() {
 
     const handleGenerateVideo = async () => {
         if (!selectedImageUrl) return;
-        const apiKey = videoProvider === 'kie' ? settings.kieApiKey : settings.wavespeedApiKey;
+        const apiKey = currentVideoApiKey();
         if (!apiKey) return alert(`กรุณาตั้งค่า ${videoProvider === 'kie' ? 'Kie.ai' : 'WaveSpeed'} API Key`);
         setVideoJob({ status: 'generating', resultUrl: null, error: null });
         try {
@@ -248,15 +294,17 @@ export default function FashionPage() {
                 duration: videoProvider === 'kie' ? 6 : 5,
             });
             setVideoJob({ status: 'done', resultUrl: videoUrl, error: null });
+            setVideoResultUrl(videoUrl);
         } catch (e: unknown) {
             setVideoJob({ status: 'failed', resultUrl: null, error: (e as Error).message });
         }
     };
 
     const handleDownloadVideo = () => {
-        if (!videoJob.resultUrl) return;
+        const url = videoResultUrl || videoJob.resultUrl;
+        if (!url) return;
         const a = document.createElement('a');
-        a.href = videoJob.resultUrl;
+        a.href = url;
         a.download = `fashion-video-${Date.now()}.mp4`;
         a.click();
     };
@@ -341,58 +389,86 @@ export default function FashionPage() {
                 {/* ═══ LEFT PANEL — Form ═══ */}
                 <div className="lg:w-[420px] xl:w-[460px] flex flex-col gap-0 overflow-y-auto">
 
-                    {/* Section A: Provider Panel */}
+                    {/* Section A: Provider Panel — Tabs */}
                     <div className="p-4 border-b border-white/8">
-                        <p className="text-[10px] text-pink-400/80 uppercase tracking-widest font-semibold mb-3">🔌 Image Provider</p>
-                        <div className="flex gap-2 flex-wrap mb-3">
-                            {PROVIDERS.map(p => (
-                                <button
-                                    key={p.value}
-                                    onClick={() => { setFashionImageProvider(p.value); setEditingKey(false); }}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${fashionImageProvider === p.value
-                                        ? 'bg-pink-600/30 border-pink-500/60 text-pink-200'
-                                        : 'bg-white/5 border-white/12 text-white/50 hover:border-pink-400/40 hover:text-white/80'
-                                        }`}
-                                >
-                                    {p.label}
-                                </button>
-                            ))}
+                        {/* Tab toggle */}
+                        <div className="flex gap-1 p-1 bg-white/5 rounded-xl mb-4">
+                            <button
+                                onClick={() => setProviderTab('image')}
+                                className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-all ${providerTab === 'image' ? 'bg-pink-600/40 text-pink-200 shadow-sm border border-pink-500/30' : 'text-white/40 hover:text-white/70'}`}
+                            >🖼️ Image API</button>
+                            <button
+                                onClick={() => setProviderTab('video')}
+                                className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-all ${providerTab === 'video' ? 'bg-violet-600/40 text-violet-200 shadow-sm border border-violet-500/30' : 'text-white/40 hover:text-white/70'}`}
+                            >🎬 Video API</button>
                         </div>
 
-                        {/* Model label — static */}
-                        <div className="flex items-center gap-2 mb-2">
-                            <span className="text-[10px] text-white/35 uppercase tracking-wider">Model:</span>
-                            <span className="text-xs text-emerald-400 font-mono font-semibold">nano-banana-2</span>
-                        </div>
+                        {/* ── IMAGE tab ── */}
+                        {providerTab === 'image' && (
+                            <>
+                                <div className="flex gap-2 flex-wrap mb-3">
+                                    {PROVIDERS.map(p => (
+                                        <button
+                                            key={p.value}
+                                            onClick={() => { setFashionImageProvider(p.value); setEditingKey(false); }}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${fashionImageProvider === p.value ? 'bg-pink-600/30 border-pink-500/60 text-pink-200' : 'bg-white/5 border-white/12 text-white/50 hover:border-pink-400/40 hover:text-white/80'}`}
+                                        >{p.label}</button>
+                                    ))}
+                                </div>
+                                <div className="flex items-center gap-2 mb-2">
+                                    <span className="text-[10px] text-white/35 uppercase tracking-wider">Model:</span>
+                                    <span className="text-xs text-emerald-400 font-mono font-semibold">nano-banana-2</span>
+                                </div>
+                                {editingKey ? (
+                                    <div className="flex gap-2 items-center">
+                                        <input type="text" value={keyDraft} onChange={e => setKeyDraft(e.target.value)}
+                                            placeholder="วาง API Key ใหม่ที่นี่..." autoFocus
+                                            className="flex-1 bg-white/8 border border-pink-500/40 rounded-lg px-3 py-1.5 text-xs text-white placeholder-white/25 focus:outline-none focus:border-pink-400" />
+                                        <button onClick={saveApiKey} className="px-3 py-1.5 bg-pink-600 hover:bg-pink-500 text-white rounded-lg text-xs font-medium">Save</button>
+                                        <button onClick={() => setEditingKey(false)} className="px-3 py-1.5 bg-white/8 text-white/50 rounded-lg text-xs">ยกเลิก</button>
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs font-mono text-white/40 flex-1">{maskKey(currentApiKey())}</span>
+                                        <button onClick={() => { setEditingKey(true); setKeyDraft(''); }}
+                                            className="px-3 py-1 bg-white/8 hover:bg-white/15 text-white/50 hover:text-white rounded-lg text-xs border border-white/10 transition-colors">แก้ไข Key</button>
+                                    </div>
+                                )}
+                            </>
+                        )}
 
-                        {/* Inline API Key */}
-                        {editingKey ? (
-                            <div className="flex gap-2 items-center">
-                                <input
-                                    type="text"
-                                    value={keyDraft}
-                                    onChange={e => setKeyDraft(e.target.value)}
-                                    placeholder="วาง API Key ใหม่ที่นี่..."
-                                    className="flex-1 bg-white/8 border border-pink-500/40 rounded-lg px-3 py-1.5 text-xs text-white placeholder-white/25 focus:outline-none focus:border-pink-400"
-                                    autoFocus
-                                />
-                                <button
-                                    onClick={saveApiKey}
-                                    className="px-3 py-1.5 bg-pink-600 hover:bg-pink-500 text-white rounded-lg text-xs font-medium transition-colors"
-                                >Save</button>
-                                <button
-                                    onClick={() => setEditingKey(false)}
-                                    className="px-3 py-1.5 bg-white/8 hover:bg-white/15 text-white/50 rounded-lg text-xs transition-colors"
-                                >ยกเลิก</button>
-                            </div>
-                        ) : (
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs font-mono text-white/40 flex-1">{maskKey(currentApiKey())}</span>
-                                <button
-                                    onClick={() => { setEditingKey(true); setKeyDraft(''); }}
-                                    className="px-3 py-1 bg-white/8 hover:bg-white/15 text-white/50 hover:text-white rounded-lg text-xs transition-colors border border-white/10"
-                                >แก้ไข Key</button>
-                            </div>
+                        {/* ── VIDEO tab ── */}
+                        {providerTab === 'video' && (
+                            <>
+                                <p className="text-[10px] text-violet-400/70 uppercase tracking-widest mb-2">Grok 720p Image-to-Video</p>
+                                <div className="flex gap-2 flex-wrap mb-3">
+                                    {(['kie', 'wavespeed'] as FashionVideoProvider[]).map(p => (
+                                        <button key={p} onClick={() => { setVideoProvider(p); setVideoEditingKey(false); }}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${videoProvider === p ? 'bg-violet-600/40 border-violet-500/60 text-violet-200' : 'bg-white/5 border-white/12 text-white/50 hover:border-violet-400/40 hover:text-white/80'}`}>
+                                            {p === 'kie' ? 'Kie.ai [Grok]' : 'WaveSpeed [Grok]'}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className="flex items-center gap-2 mb-2">
+                                    <span className="text-[10px] text-white/35 uppercase tracking-wider">Model:</span>
+                                    <span className="text-xs text-violet-400 font-mono font-semibold">{videoProvider === 'kie' ? 'grok-imagine/i2v' : 'xai/grok-imagine-i2v'}</span>
+                                </div>
+                                {videoEditingKey ? (
+                                    <div className="flex gap-2 items-center">
+                                        <input type="text" value={videoKeyDraft} onChange={e => setVideoKeyDraft(e.target.value)}
+                                            placeholder="วาง API Key..." autoFocus
+                                            className="flex-1 bg-white/8 border border-violet-500/40 rounded-lg px-3 py-1.5 text-xs text-white placeholder-white/25 focus:outline-none focus:border-violet-400" />
+                                        <button onClick={saveVideoApiKey} className="px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-medium">Save</button>
+                                        <button onClick={() => setVideoEditingKey(false)} className="px-3 py-1.5 bg-white/8 text-white/50 rounded-lg text-xs">ยกเลิก</button>
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs font-mono text-white/40 flex-1">{maskKey(currentVideoApiKey())}</span>
+                                        <button onClick={() => { setVideoEditingKey(true); setVideoKeyDraft(''); }}
+                                            className="px-3 py-1 bg-white/8 hover:bg-white/15 text-white/50 hover:text-white rounded-lg text-xs border border-white/10 transition-colors">แก้ไข Key</button>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
 
@@ -603,7 +679,30 @@ export default function FashionPage() {
                                 <p className="text-base font-medium text-white/35">Creative Fashion Mode</p>
                                 <p className="text-sm mt-1 text-white/20">อัปโหลดรูปสินค้า + นางแบบ → เลือกรูปแบบ → กด สร้างภาพแฟชั่น</p>
                             </div>
-                            <div className="mt-4 p-4 rounded-2xl bg-white/4 border border-white/8 text-left max-w-md text-xs text-white/30 space-y-1.5">
+
+                            {/* Direct Phase 4 upload zone */}
+                            <div className="mt-2 w-full max-w-sm p-4 rounded-2xl bg-violet-900/15 border border-violet-500/25 text-left">
+                                <p className="text-xs font-semibold text-violet-300/80 mb-3">🎬 หรืออัปโหลดภาพที่มีอยู่แล้ว → ข้ามไป Phase 4 Video โดยตรง</p>
+                                {/* URL paste */}
+                                <div className="flex gap-2 mb-2">
+                                    <input
+                                        type="text"
+                                        placeholder="วาง URL รูปภาพ (https://...) สำหรับ Grok Video"
+                                        className="flex-1 bg-white/8 border border-violet-500/30 rounded-lg px-3 py-2 text-xs text-white placeholder-white/25 focus:outline-none focus:border-violet-400"
+                                        onKeyDown={e => { if (e.key === 'Enter') handleDirectPhotoUrl((e.target as HTMLInputElement).value); }}
+                                        onBlur={e => e.target.value && handleDirectPhotoUrl(e.target.value)}
+                                    />
+                                </div>
+                                {/* File upload */}
+                                <button
+                                    onClick={() => directPhotoRef.current?.click()}
+                                    className="w-full py-2 rounded-xl bg-white/8 hover:bg-violet-600/25 border border-white/12 hover:border-violet-400/50 text-white/50 hover:text-violet-200 text-xs transition-all"
+                                >📁 อัปโหลดไฟล์รูปภาพ (jpg/png)</button>
+                                <input type="file" accept="image/*" className="hidden" ref={directPhotoRef} onChange={handleDirectPhotoFile} />
+                                <p className="text-[10px] text-white/20 mt-2">⚠️ Grok 720p ต้องการ URL สาธารณะ — แนะนำใช้ช่อง URL แทนการอัปโหลดไฟล์</p>
+                            </div>
+
+                            <div className="mt-2 p-4 rounded-2xl bg-white/4 border border-white/8 text-left max-w-md text-xs text-white/30 space-y-1.5">
                                 <p className="font-semibold text-white/40 mb-2">💡 วิธีใช้</p>
                                 <p>• <span className="text-pink-400/70">Ref 1</span> = รูปภาพสินค้า/ชุด (ล็อกดีไซน์)</p>
                                 <p>• <span className="text-pink-400/70">Ref 2</span> = รูปหน้าตานางแบบ (ล็อกหน้า)</p>
@@ -643,8 +742,8 @@ export default function FashionPage() {
                         </div>
                     )}
 
-                    {/* Done — Image Result + Phase 4 Video */}
-                    {job.status === 'done' && selectedImageUrl && (
+                    {/* Done / Has Image — Image Result + Phase 4 Video */}
+                    {selectedImageUrl && (
                         <div className="flex flex-col gap-5 items-center">
 
                             {/* Image Preview */}
@@ -670,14 +769,14 @@ export default function FashionPage() {
 
                                 <div className="p-4 flex flex-col gap-3">
 
-                                    {/* Video Provider */}
+                                    {/* Video Provider — compact (also managed in API tab) */}
                                     <div className="flex flex-col gap-1.5">
                                         <label className="text-[10px] text-white/40 uppercase tracking-wider">Video Provider</label>
                                         <div className="flex gap-2">
                                             {(['kie', 'wavespeed'] as FashionVideoProvider[]).map(p => (
                                                 <button key={p} onClick={() => setVideoProvider(p)}
                                                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${videoProvider === p ? 'bg-violet-600/40 border-violet-500/60 text-violet-200' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>
-                                                    {p === 'kie' ? 'Kie.ai (Kling)' : 'WaveSpeed (Wan)'}
+                                                    {p === 'kie' ? 'Kie.ai [Grok]' : 'WaveSpeed [Grok]'}
                                                 </button>
                                             ))}
                                         </div>
@@ -735,11 +834,11 @@ export default function FashionPage() {
                                         </div>
                                     )}
 
-                                    {/* Video Result */}
-                                    {videoJob.status === 'done' && videoJob.resultUrl && (
+                                    {/* Video Result — uses persisted videoResultUrl */}
+                                    {(videoJob.status === 'done' || videoResultUrl) && (videoResultUrl || videoJob.resultUrl) && (
                                         <div className="flex flex-col gap-2">
                                             <video
-                                                src={videoJob.resultUrl}
+                                                src={videoResultUrl || videoJob.resultUrl || ''}
                                                 controls
                                                 autoPlay
                                                 loop
@@ -747,7 +846,7 @@ export default function FashionPage() {
                                                 className="w-full rounded-xl border border-violet-500/20 max-h-[360px]"
                                             />
                                             <div className="flex gap-2">
-                                                <button onClick={() => setVideoJob({ status: 'idle', resultUrl: null, error: null })} className="flex-1 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-white/70 text-xs transition-colors border border-white/10">🔄 สร้างใหม่</button>
+                                                <button onClick={() => { setVideoResultUrl(null); setVideoJob({ status: 'idle', resultUrl: null, error: null }); }} className="flex-1 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-white/70 text-xs transition-colors border border-white/10">🔄 สร้างใหม่</button>
                                                 <button onClick={handleDownloadVideo} className="flex-1 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white text-xs font-medium transition-all">💾 ดาวน์โหลดวิดีโอ</button>
                                             </div>
                                         </div>
