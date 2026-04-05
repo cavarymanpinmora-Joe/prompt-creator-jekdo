@@ -819,7 +819,14 @@ export const useFashionStore = create<FashionState>()(
                 }),
             setActiveFashionPersona: (name) => set({ activeFashionPersona: name }),
         }),
-        { name: 'fashion-store' }
+        { 
+            name: 'fashion-store',
+            partialize: (state) => ({
+                fashionPersonas: state.fashionPersonas,
+                activeFashionPersona: state.activeFashionPersona,
+                fashionImageProvider: state.fashionImageProvider,
+            }),
+        }
     )
 );
 

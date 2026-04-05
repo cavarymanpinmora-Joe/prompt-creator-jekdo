@@ -13,6 +13,7 @@ export interface FashionGenerationInput {
     refImages: FashionRefImage[]; // [ref1: product, ref2: model]
     provider: FashionImageProvider;
     apiKey: string;
+    imageSize?: ImageSizePreset;  // resolution preset
 }
 
 export interface FashionJobState {
@@ -55,6 +56,35 @@ export type Mood =
 
 export type Accessory = 'Minimal Jewelry' | 'Smartwatch' | 'Bag' | 'Auto match';
 
+// ── Image Size Presets ────────────────────────────────────────────────────
+
+export type ImageSizePreset = 'standard' | 'hd' | '1k';
+
+export interface ImageSizeOption {
+    id: ImageSizePreset;
+    label: string;
+    labelTh: string;
+    wavespeedSize: string;   // WxH format for WaveSpeed
+    kieSize: string;         // WxH format for Kie.ai
+}
+
+export const FASHION_IMAGE_SIZES: ImageSizeOption[] = [
+    {
+        id: 'hd',
+        label: '1K',
+        labelTh: '1K (720×1280)',
+        wavespeedSize: '720*1280',
+        kieSize: '1k',
+    },
+    {
+        id: '1k',
+        label: '2K',
+        labelTh: '2K (1024×1792)',
+        wavespeedSize: '1024*1792',
+        kieSize: '2k',
+    },
+];
+
 export interface FashionFormInput {
     productCategory: ProductCategory | '';
     bottomPairing: BottomPairing | '';
@@ -83,27 +113,27 @@ export const FASHION_POSES: PoseOption[] = [
     },
     {
         id: 'pose_a',
-        label: '🧍 POSE A — Icon Stand',
+        label: '🧍 POSE A — Icon Stand [ยืนมั่นใจ มือแตะหู]',
         promptEn: 'Standing straight facing camera, weight shifted to one leg, one hand raised touching ear. Confident eye contact with lens. Classic editorial stance.',
     },
     {
         id: 'pose_b',
-        label: '✋ POSE B — Modern Touch',
+        label: '✋ POSE B — Modern Touch [มือเท้าสะเอว]',
         promptEn: 'Slightly turned maximum 15 degrees from camera, one hand resting on hip, opposite hand relaxed at side. Showcases outfit silhouette and waist. Effortless confidence.',
     },
     {
         id: 'pose_c',
-        label: '🚶 POSE C — Natural Stride',
+        label: '🚶 POSE C — Natural Stride [เดินเข้าหากล้อง]',
         promptEn: 'Mid-stride walking naturally toward camera, relaxed arm swing, one foot forward, slight natural body movement. Fabric in motion. Candid commercial energy.',
     },
     {
         id: 'pose_d',
-        label: '💪 POSE D — Modern Arch',
+        label: '💪 POSE D — Modern Arch [โค้งตัว มือแตะหลังศีรษะ]',
         promptEn: 'Back slightly arched, one arm raised with hand touching back of head, elbow wide open to the side. Chest forward. Outfit fabric fully visible and open. High-fashion editorial.',
     },
     {
         id: 'pose_e',
-        label: '👖 POSE E — Pocket Hook',
+        label: '👖 POSE E — Pocket Hook [มือเกี่ยวกระเป๋ากางเกง]',
         promptEn: 'Facing camera directly, one finger hooked over waistband or pocket, slight elbow flare. Relaxed and cool. Draws attention to waistline and outfit detail.',
     },
 ];

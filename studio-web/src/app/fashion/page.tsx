@@ -6,12 +6,12 @@ import { buildFashionPrompt, generateFashionImage, callFashionVideo } from '@/li
 import {
     VIDEO_PROMPT_WALK, VIDEO_PROMPT_ZOOM,
     UGC_VIDEO_PROMPT_MIRROR, UGC_VIDEO_PROMPT_ZOOM,
-    FASHION_POSES,
+    FASHION_POSES, FASHION_IMAGE_SIZES,
 } from '@/lib/fashion-types';
 import type {
     FashionImageProvider, FashionJobState,
     ProductCategory, BottomPairing, ScenePreset, Mood, Accessory,
-    VideoMotionType, FashionVideoProvider, FashionVideoJobState, PoseId,
+    VideoMotionType, FashionVideoProvider, FashionVideoJobState, PoseId, ImageSizePreset,
 } from '@/lib/fashion-types';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -136,6 +136,7 @@ export default function FashionPage() {
     const [accessories, setAccessories] = useState<Accessory[]>([]);
     const [extraDetails, setExtraDetails] = useState('');
     const [pose, setPose] = useState<PoseId>('random');
+    const [imageSize, setImageSize] = useState<ImageSizePreset>('hd');
 
     // ── Persona manager state ─────────────────────────────────────────────
     const [newPersonaName, setNewPersonaName] = useState('');
@@ -150,6 +151,12 @@ export default function FashionPage() {
     const [videoJob, setVideoJob] = useState<FashionVideoJobState>({ status: 'idle', resultUrl: null, error: null });
     const [videoPromptOverride, setVideoPromptOverride] = useState(''); // custom prompt, empty = use preset
     const [showCustomPrompt, setShowCustomPrompt] = useState(false);
+
+    // ── Lightbox state ──────────────────────────────────────────────────────
+    const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+    // ── Prompt preview state ─────────────────────────────────────────────────
+    const [promptPreview, setPromptPreview] = useState<string | null>(null);
 
     // ── File upload ───────────────────────────────────────────────────────
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, setter: (url: string | null) => void) => {
@@ -222,6 +229,7 @@ export default function FashionPage() {
                 refImages,
                 provider: fashionImageProvider,
                 apiKey,
+                imageSize,
             });
 
             setJob({ status: 'done', resultUrl, error: null });
@@ -229,6 +237,24 @@ export default function FashionPage() {
         } catch (e: unknown) {
             setJob({ status: 'failed', resultUrl: null, error: (e as Error).message });
         }
+    };
+
+    // ── Build Prompt Only (no image generation) ─────────────────────
+    const handleBuildPromptOnly = () => {
+        if (!productCategory) return alert('กรุณาเลือกประเภทสินค้า');
+        const finalScene = scene === 'Custom...' ? customScene : scene;
+        const selectedPose = FASHION_POSES.find(p => p.id === pose);
+        const prompt = buildFashionPrompt({
+            productCategory,
+            bottomPairing: bottomPairing || undefined,
+            scene: finalScene || undefined,
+            mood: mood || undefined,
+            accessories,
+            extraDetails,
+            posePromptEn: selectedPose?.promptEn || '',
+            isUGC: activeFashionPersona.toLowerCase().includes('ugc'),
+        });
+        setPromptPreview(prompt);
     };
 
     const handleRegen = () => {
@@ -295,7 +321,7 @@ export default function FashionPage() {
                 videoPrompt: getVideoPrompt(),
                 provider: videoProvider,
                 apiKey,
-                duration: videoProvider === 'kie' ? 6 : 5,
+                duration: 6,
             });
             setVideoJob({ status: 'done', resultUrl: videoUrl, error: null });
             setVideoResultUrl(videoUrl);
@@ -373,18 +399,7 @@ export default function FashionPage() {
                     </div>
                 </div>
 
-                <div className="ml-auto flex items-center gap-2">
-                    <button
-                        onClick={handleGenerate}
-                        disabled={isGenerating || !productCategory || !productImageDataUrl || !modelImageDataUrl}
-                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition-all shadow-lg shadow-pink-900/30"
-                    >
-                        {isGenerating ? (
-                            <><span className="inline-block animate-spin mr-1.5">⏳</span>
-                                {job.status === 'building_prompt' ? 'กำลัง Build Prompt...' : 'กำลังสร้างภาพ... (nano-banana-2)'}</>
-                        ) : '✨ สร้างภาพแฟชั่น'}
-                    </button>
-                </div>
+                {/* Generate button moved to left panel below form */}
             </div>
 
             {/* ── Main Layout ── */}
@@ -490,7 +505,7 @@ export default function FashionPage() {
                                 >
                                     {productImageDataUrl ? (
                                         <div className="relative w-full h-full flex items-center justify-center group">
-                                            <img src={productImageDataUrl} alt="Product" className="max-h-[100px] object-contain rounded-lg" />
+                                            <img src={productImageDataUrl} alt="Product" className="max-h-[100px] object-contain rounded-lg cursor-zoom-in" onClick={e => { e.stopPropagation(); setLightboxUrl(productImageDataUrl); }} />
                                             {/* X button */}
                                             <button
                                                 onClick={e => { e.stopPropagation(); setProductImage(null); }}
@@ -516,7 +531,7 @@ export default function FashionPage() {
                                 >
                                     {modelImageDataUrl ? (
                                         <div className="relative w-full h-full flex items-center justify-center group">
-                                            <img src={modelImageDataUrl} alt="Model" className="max-h-[100px] object-contain rounded-lg" />
+                                            <img src={modelImageDataUrl} alt="Model" className="max-h-[100px] object-contain rounded-lg cursor-zoom-in" onClick={e => { e.stopPropagation(); setLightboxUrl(modelImageDataUrl); }} />
                                             {/* X button */}
                                             <button
                                                 onClick={e => { e.stopPropagation(); setModelImage(null); }}
@@ -664,6 +679,23 @@ export default function FashionPage() {
                             )}
                         </div>
 
+                        {/* Image Size Selector */}
+                        <div className="flex flex-col gap-2">
+                            <label className="text-xs text-white/55 font-medium">🖼️ ขนาดภาพ (Resolution)</label>
+                            <div className="flex gap-1.5">
+                                {FASHION_IMAGE_SIZES.map(s => (
+                                    <button
+                                        key={s.id}
+                                        onClick={() => setImageSize(s.id)}
+                                        className={`flex-1 px-3 py-1.5 rounded-xl text-xs border transition-all ${imageSize === s.id
+                                            ? 'bg-pink-600/40 border-pink-500/60 text-pink-100 font-semibold'
+                                            : 'bg-white/5 border-white/12 text-white/50 hover:border-pink-400/40 hover:text-white/80'
+                                            }`}
+                                    >{s.labelTh}</button>
+                                ))}
+                            </div>
+                        </div>
+
                         {/* Extra Details */}
                         <div className="flex flex-col gap-2">
                             <label className="text-xs text-white/55 font-medium">รายละเอียดเพิ่มเติม</label>
@@ -675,6 +707,46 @@ export default function FashionPage() {
                                 className="bg-white/5 border border-white/12 rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 resize-none focus:outline-none focus:border-pink-400 transition-colors"
                             />
                         </div>
+
+                        {/* ═══ Action Buttons ═══ */}
+                        <div className="flex gap-2 pt-2">
+                            <button
+                                onClick={handleGenerate}
+                                disabled={isGenerating || !productCategory || !productImageDataUrl || !modelImageDataUrl}
+                                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition-all shadow-lg shadow-pink-900/30"
+                            >
+                                {isGenerating ? (
+                                    <><span className="inline-block animate-spin mr-1.5">⏳</span>
+                                        {job.status === 'building_prompt' ? 'กำลัง Build Prompt...' : 'กำลังสร้างภาพ...'}</>
+                                ) : '✨ สร้างภาพแฟชั่น'}
+                            </button>
+                            <button
+                                onClick={handleBuildPromptOnly}
+                                disabled={!productCategory}
+                                className="px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/12 hover:border-pink-400/40 text-white/60 hover:text-pink-200 text-sm font-medium transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                                title="ดู Prompt ก่อนสร้างภาพ"
+                            >📝 Prompt</button>
+                        </div>
+
+                        {/* Prompt Preview */}
+                        {promptPreview && (
+                            <div className="mt-2 p-3 rounded-xl bg-black/40 border border-pink-500/20 max-h-[300px] overflow-y-auto">
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="text-[10px] text-pink-400/80 uppercase tracking-widest font-semibold">📝 Image Prompt Preview</span>
+                                    <div className="flex gap-1.5">
+                                        <button
+                                            onClick={() => { navigator.clipboard.writeText(promptPreview); }}
+                                            className="px-2 py-0.5 bg-white/10 hover:bg-white/20 text-white/60 hover:text-white rounded-md text-[10px] transition-colors"
+                                        >📋 Copy</button>
+                                        <button
+                                            onClick={() => setPromptPreview(null)}
+                                            className="px-2 py-0.5 bg-white/10 hover:bg-red-500/40 text-white/40 hover:text-white rounded-md text-[10px] transition-colors"
+                                        >✕</button>
+                                    </div>
+                                </div>
+                                <pre className="text-[11px] text-white/70 whitespace-pre-wrap leading-relaxed font-mono">{promptPreview}</pre>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -726,15 +798,15 @@ export default function FashionPage() {
 
                             {/* Image Preview */}
                             <div className="relative group rounded-2xl overflow-hidden shadow-2xl shadow-pink-900/20 max-w-xs w-full">
-                                <img src={selectedImageUrl} alt="Fashion Result" className="w-full object-contain rounded-2xl" />
+                                <img src={selectedImageUrl} alt="Fashion Result" className="w-full object-contain rounded-2xl cursor-zoom-in" onClick={() => setLightboxUrl(selectedImageUrl)} />
                                 {/* X — ยกเลิก/ล้างรูป */}
                                 <button
                                     onClick={handleRegen}
                                     className="absolute top-2 right-2 w-7 h-7 bg-black/60 hover:bg-red-500 text-white rounded-full text-sm font-bold flex items-center justify-center leading-none shadow-lg border border-white/20 hover:border-red-400 transition-all z-10"
                                     title="ล้างรูปนี้"
                                 >✕</button>
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl flex items-end justify-center pb-4">
-                                    <button onClick={handleDownload} className="px-4 py-2 bg-white/15 backdrop-blur-sm hover:bg-white/25 text-white rounded-xl text-sm font-medium border border-white/20">💾 ดาวน์โหลด</button>
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl flex items-end justify-center pb-4 pointer-events-none">
+                                    <button onClick={handleDownload} className="px-4 py-2 bg-white/15 backdrop-blur-sm hover:bg-white/25 text-white rounded-xl text-sm font-medium border border-white/20 pointer-events-auto">💾 ดาวน์โหลด</button>
                                 </div>
                             </div>
 
@@ -839,6 +911,25 @@ export default function FashionPage() {
                     )}
                 </div>
             </div>
+
+            {/* ═══ LIGHTBOX MODAL ═══ */}
+            {lightboxUrl && (
+                <div
+                    className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+                    onClick={() => setLightboxUrl(null)}
+                >
+                    <button
+                        onClick={() => setLightboxUrl(null)}
+                        className="absolute top-4 right-4 w-10 h-10 bg-white/10 hover:bg-red-500 text-white rounded-full text-lg font-bold flex items-center justify-center leading-none shadow-lg border border-white/20 hover:border-red-400 transition-all z-10"
+                    >✕</button>
+                    <img
+                        src={lightboxUrl}
+                        alt="Enlarged view"
+                        className="max-w-[90vw] max-h-[90vh] object-contain rounded-2xl shadow-2xl shadow-black/50"
+                        onClick={e => e.stopPropagation()}
+                    />
+                </div>
+            )}
         </div>
     );
 }

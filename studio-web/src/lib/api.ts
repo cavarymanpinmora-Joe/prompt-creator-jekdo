@@ -1,5 +1,6 @@
 import { useSettingsStore } from './store';
-import type { FashionGenerationInput, FashionRefImage, FashionVideoInput } from './fashion-types';
+import type { FashionGenerationInput, FashionRefImage, FashionVideoInput, ImageSizePreset } from './fashion-types';
+import { FASHION_IMAGE_SIZES } from './fashion-types';
 
 // ── Shared Script Rules (injected at runtime in both auto-script and manual generate) ──
 export const HARDCODED_SCRIPT_RULES = `
@@ -427,7 +428,7 @@ export function buildFashionPrompt(params: {
     } = params;
 
     const isUpperBody = productCategory.includes('\u0e40\u0e2a\u0e37\u0e49\u0e2d');
-    const isShorts    = productCategory.includes('\u0e02\u0e32\u0e2a\u0e31\u0e49\u0e19');
+    const isShorts = productCategory.includes('\u0e02\u0e32\u0e2a\u0e31\u0e49\u0e19');
     const framing = (isUpperBody || isShorts)
         ? 'Mid-shot framing (above knee) — full outfit visible from waist up, both legs visible'
         : 'Full-body shot head to toe — complete silhouette visible';
@@ -463,20 +464,23 @@ export function buildFashionPrompt(params: {
         : (accessories.includes('Auto match') ? 'minimal jewelry (thin earrings, dainty necklace, small ring)' : '');
 
     const lines: string[] = [
-        `[DIRECT COMMAND]`,
-        `The female model from Reference Image 2 is wearing the complete outfit from Reference Image 1.`,
-        `Treat Reference Image 2 as the person and Reference Image 1 as the clothing — combine them into one realistic fashion photo.`,
+        `[TASK — FASHION VIRTUAL TRY-ON]`,
+        `You have been given two labeled reference images above.`,
+        `- The image labeled "Reference Image 1 — PRODUCT / CLOTHING" shows the garment/outfit to wear.`,
+        `- The image labeled "Reference Image 2 — MODEL / PERSON" shows the person whose identity must be preserved.`,
         ``,
-        `[IDENTITY LOCK — Reference Image 2]`,
-        `Preserve the exact face, skin tone, hair color, hair style, eye shape, lip shape, and all facial features from Reference Image 2.`,
-        `If dental braces are visible in Reference Image 2, they MUST appear in the output — do not remove or hide them.`,
-        `Do NOT apply AI face smoothing, beautification, or over-retouching. Preserve natural authenticity. This is a real person's identity.`,
+        `Your task: Generate a single photorealistic fashion photo of the PERSON from Reference Image 2, dressed in the COMPLETE OUTFIT from Reference Image 1.`,
         ``,
-        `[PRODUCT LOCK — Reference Image 1]`,
-        `The outfit must be taken 100% exactly as shown in Reference Image 1.`,
-        `Preserve: exact color, exact pattern, exact fabric texture, exact cut, exact proportions, exact sleeve length, exact waistline.`,
-        `Do NOT redesign, reinterpret, recolor, or modify any part of the garment.`,
-        `Do NOT add clothing items, accessories, or styling elements that are NOT visible in Reference Image 1.`,
+        `[IDENTITY LOCK — use the PERSON from Reference Image 2]`,
+        `Preserve EXACTLY: face shape, skin tone, hair color, hair length, hair style, eye shape, nose shape, lip shape, and every unique facial feature.`,
+        `If dental braces are visible in Reference Image 2, they MUST appear in the output — do NOT remove or hide them.`,
+        `Do NOT apply AI face smoothing, AI beautification, or over-retouching. Keep the person looking real and authentic.`,
+        ``,
+        `[CLOTHING LOCK — use the OUTFIT from Reference Image 1]`,
+        `The outfit MUST match Reference Image 1 with 100% fidelity.`,
+        `Preserve: exact color(s), exact print/pattern, exact fabric texture, exact cut and silhouette, exact sleeve length, exact waistline, exact neckline.`,
+        `Do NOT redesign, reinterpret, recolor, or simplify any part of the garment.`,
+        `Do NOT add or remove any garment elements that are not visible in Reference Image 1.`,
         ``,
         `[FRAMING]`,
         `${framing}. 9:16 portrait format. 35mm–50mm lens look. Eye-level camera angle. Center-weighted composition.`,
@@ -951,7 +955,7 @@ async function callWavespeedImage(prompt: string, aspect: string, apiKey: string
 
     // Map aspect ratio → size string (1K resolution)
     const sizeMap: Record<string, string> = {
-        '1:1':  '1024*1024',
+        '1:1': '1024*1024',
         '9:16': '576*1024',
         '16:9': '1024*576',
     };
@@ -1129,13 +1133,14 @@ export async function refineSubtitles(originalScript: string, whisperSegments: a
  * Returns image URL or data URL.
  */
 export async function generateFashionImage(input: FashionGenerationInput): Promise<string> {
+    const size = input.imageSize || 'hd';
     switch (input.provider) {
         case 'google':
-            return callGoogleFashionImage(input.prompt, input.apiKey, input.refImages);
+            return callGoogleFashionImage(input.prompt, input.apiKey, input.refImages, size);
         case 'kie':
-            return callKieFashionImage(input.prompt, input.apiKey, input.refImages);
+            return callKieFashionImage(input.prompt, input.apiKey, input.refImages, size);
         case 'wavespeed':
-            return callWavespeedFashionImage(input.prompt, input.apiKey, input.refImages);
+            return callWavespeedFashionImage(input.prompt, input.apiKey, input.refImages, size);
         default:
             throw new Error('Unsupported fashion image provider');
     }
@@ -1147,13 +1152,24 @@ export async function generateFashionImage(input: FashionGenerationInput): Promi
 async function callGoogleFashionImage(
     prompt: string,
     apiKey: string,
-    refImages: FashionRefImage[]
+    refImages: FashionRefImage[],
+    imageSize: ImageSizePreset = 'hd',
 ): Promise<string> {
     if (!apiKey) throw new Error('กรุณาใส่ Gemini API Key ใน Settings');
 
-    const inlineDataParts = refImages.map(img => ({
-        inlineData: { data: img.base64, mimeType: img.mimeType }
-    }));
+    // Map our preset to Gemini imageSize values
+    const geminiSize = imageSize === '1k' ? '2K' : '1K';
+
+    // Interleave text labels before each image so Gemini can identify REF1 vs REF2
+    const labeledImageParts: object[] = [];
+    const refLabels = [
+        '[Reference Image 1 — PRODUCT / CLOTHING to wear]:',
+        '[Reference Image 2 — MODEL / PERSON identity to preserve]:',
+    ];
+    refImages.forEach((img, i) => {
+        labeledImageParts.push({ text: refLabels[i] ?? `[Reference Image ${i + 1}]:` });
+        labeledImageParts.push({ inlineData: { data: img.base64, mimeType: img.mimeType } });
+    });
 
     const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`,
@@ -1163,11 +1179,17 @@ async function callGoogleFashionImage(
             body: JSON.stringify({
                 contents: [{
                     parts: [
+                        ...labeledImageParts,
                         { text: prompt },
-                        ...inlineDataParts
                     ]
                 }],
-                generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
+                generationConfig: {
+                    responseModalities: ['IMAGE', 'TEXT'],
+                    imageConfig: {
+                        aspectRatio: '9:16',
+                        imageSize: geminiSize,
+                    },
+                },
             }),
         }
     );
@@ -1189,9 +1211,13 @@ async function callGoogleFashionImage(
 async function callKieFashionImage(
     prompt: string,
     apiKey: string,
-    refImages: FashionRefImage[]
+    refImages: FashionRefImage[],
+    imageSize: ImageSizePreset = 'hd',
 ): Promise<string> {
     if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key ใน Settings');
+
+    const sizeOption = FASHION_IMAGE_SIZES.find(s => s.id === imageSize);
+    const kieResolution = sizeOption?.kieSize || '1k';
 
     const referenceImageList = refImages.map(img => ({
         data: img.base64,
@@ -1206,6 +1232,8 @@ async function callKieFashionImage(
             input: {
                 prompt,
                 aspect_ratio: '9:16',
+                resolution: kieResolution,
+                output_format: 'png',
                 reference_image_list: referenceImageList,
             },
         }),
@@ -1255,9 +1283,13 @@ async function callKieFashionImage(
 async function callWavespeedFashionImage(
     prompt: string,
     apiKey: string,
-    refImages: FashionRefImage[]
+    refImages: FashionRefImage[],
+    imageSize: ImageSizePreset = 'hd',
 ): Promise<string> {
     if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ใน Settings');
+
+    const sizeOption = FASHION_IMAGE_SIZES.find(s => s.id === imageSize);
+    const wavespeedSize = sizeOption?.wavespeedSize || '720*1280';
 
     // Build reference_images array from base64 data URIs
     const referenceImages = refImages.map(img => ({
@@ -1273,7 +1305,7 @@ async function callWavespeedFashionImage(
         },
         body: JSON.stringify({
             prompt,
-            size: '576*1024',
+            size: wavespeedSize,
             seed: -1,
             reference_images: referenceImages,
         }),
@@ -1314,6 +1346,37 @@ async function callWavespeedFashionImage(
 // ── Fashion Image-to-Video ────────────────────────────────────────────────
 
 /**
+ * Helper: Upload a data URL image to Kie.ai File Upload API to get a public URL.
+ * Uses the dedicated base64 file upload endpoint — files are retained for 3 days.
+ */
+async function uploadDataUrlViaKie(dataUrl: string, apiKey: string): Promise<string> {
+    const res = await fetch('https://kieai.redpandaai.co/api/file-base64-upload', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+            base64Data: dataUrl,              // supports full data URL format
+            uploadPath: 'images/fashion-video', // storage path
+        }),
+    });
+
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`อัปโหลดรูปไม่สำเร็จ (${res.status}): ${err.substring(0, 200)}`);
+    }
+
+    const data = await res.json();
+    const downloadUrl = data.data?.downloadUrl || data.data?.url || data.downloadUrl;
+    if (!downloadUrl) {
+        throw new Error(`อัปโหลดสำเร็จแต่ไม่พบ URL — Response: ${JSON.stringify(data).substring(0, 300)}`);
+    }
+    return downloadUrl;
+}
+
+
+/**
  * Main dispatcher for image-to-video generation.
  * Kie.ai: Kling v1.6 (720p, 6s, 9:16)
  * WaveSpeed: Wan 2.1 i2v (720p)
@@ -1336,9 +1399,10 @@ async function callKieFashionVideo(input: FashionVideoInput): Promise<string> {
     const { imageUrl, videoPrompt, apiKey, duration = 6 } = input;
     if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key ใน Settings');
 
-    // Grok requires a public URL — only works if imageUrl is already https://
+    // If the image is a data URL (from Google Gemini), we need to upload it first
+    let publicImageUrl = imageUrl;
     if (!imageUrl.startsWith('http')) {
-        throw new Error('Grok 720p ต้องการ URL สาธารณะ (https://) — กรุณาใช้ Provider ที่ ได้พิกัด Kie.ai หรือ WaveSpeed เพื่อให้ได้ URL สาธารณะก่อน');
+        publicImageUrl = await uploadDataUrlViaKie(imageUrl, apiKey);
     }
 
     const res = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
@@ -1347,7 +1411,7 @@ async function callKieFashionVideo(input: FashionVideoInput): Promise<string> {
         body: JSON.stringify({
             model: 'grok-imagine/image-to-video',
             input: {
-                image_urls: [imageUrl],
+                image_urls: [publicImageUrl],
                 prompt: videoPrompt,
                 resolution: '720p',
                 duration: String(duration),
@@ -1402,13 +1466,16 @@ async function callWavespeedFashionVideo(input: FashionVideoInput): Promise<stri
     const { imageUrl, videoPrompt, apiKey, duration = 6 } = input;
     if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ใน Settings');
 
+    // WaveSpeed Grok video only allows duration 6 or 10
+    const validDuration = (duration === 6 || duration === 10) ? duration : 6;
+
     const submitRes = await fetch('https://api.wavespeed.ai/api/v3/x-ai/grok-imagine-video/image-to-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
         body: JSON.stringify({
             prompt: videoPrompt,
             image: imageUrl,
-            duration: duration === 5 ? 5 : 6,
+            duration: validDuration,
             resolution: '720p',
             aspect_ratio: '9:16',
             enable_safety_checker: false,
