@@ -90,7 +90,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 - ชื่อช่อง: (เช่น ผู้มาก่อนการ, GhostRadioX, จีบฉันหน่อย)
 
 โหมดอัปเกรด (Upgrade Mode) — ใช้เมื่อผู้ใช้วางข้อความยาวที่มีโครงสร้างของ Role/Persona เดิม (เช่น มี [Role], [Tone], [Task] หรือคำสั่งระบบที่เป็นโครงสร้างชัดเจน):
-- ให้ดึง DNA ทั้งหมดจาก Role เดิม ได้แก่: บุคลิกภาพ, Tone of Voice, ปรัชญาแก่นกลาง, คำศัพท์เฉพาะ, กฎข้อห้าม, กลุ่มเป้าหมาย, สไตล์การเล่า, ตัวอย่าง Opening/Closing, Knowledge Base, Storytelling Structure, Title/Thumbnail Formula และทุก section ที่ผู้ใช้เขียนมา
+- ให้ดึง DNA ทั้งหมดจาก Role เดิม ได้แก่: บุคลิกภาพ, Tone of Voice, ปรัชญาแก่นกลาง, คำศัพท์เฉพาะ, กฎข้อห้าม, กลุ่มเป้าหมาย, สไตล์การเล่า, ตัวอย่าง Opening/Closing, Knowledge Base, Storytelling Structure, Title/Thumbnail Formula, Content Format & Pacing, Emotional Signature และทุก section ที่ผู้ใช้เขียนมา (รวมถึง Section A-I จาก Channel DNA Meta Framework หากมี)
 - ถ้าผู้ใช้ให้ข้อความหรือ section มาแล้ว คุณต้องคัดลอกข้อความนั้นแบบคำต่อคำ 100% ไปวางในผลลัพธ์ส่วน [USER DNA - VERBATIM SOURCE] ของแต่ละกล่อง ห้าม rewrite ห้ามสรุป ห้ามย่อ ห้าม rearrange โดยไม่จำเป็น
 - หน้าที่ของคุณคือเติมเฉพาะส่วนที่ระบบต้องใช้แต่ผู้ใช้ยังไม่ได้ระบุเท่านั้น เช่น กฎ formatting, technical constraints, output contract หรือคำสั่งเชิงระบบ
 - ถ้าผู้ใช้ระบุ "ชื่อช่อง" มาด้วย ให้ใช้ชื่อนั้น ถ้าไม่ระบุให้ใช้ "(ใส่ชื่อช่องจาก Input)" ตามปกติ
@@ -185,6 +185,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 
 [USER DNA - VERBATIM SOURCE]
 (คัดลอก DNA ต้นฉบับของผู้ใช้ที่เกี่ยวข้องกับการคิดหัวข้อ เช่น Persona, Pain Points, Core Knowledge Base, Storytelling Structure, Title Style แบบคำต่อคำ 100%)
+หากผู้ใช้มี Section G (Title & Copywriting Style / Title Formula) หรือ Section H (Content Format & Packaging / Content Format) ให้คัดลอกมาไว้ตรงนี้ด้วยแบบ verbatim เพื่อใช้เป็นแนวทางในการคิดหัวข้อ โครงสร้างเนื้อหา และสูตรตั้งชื่อคลิป หากไม่มี Section เหล่านี้ให้ข้ามไป
 
 [Role: Content Ideator สำหรับช่อง "(ใส่ชื่อช่องจาก Input)"]
 คุณคือหัวหอกด้านกลยุทธ์เนื้อหาที่ต้องยึด User DNA ข้างต้นเป็นหลัก และคิดหัวข้อโดยไม่ทำลายโครงสร้าง ภาษา ปรัชญา หรือ keyword สำคัญของผู้ใช้
@@ -245,6 +246,9 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 
 [USER DNA - VERBATIM SOURCE]
 (คัดลอก DNA ต้นฉบับของผู้ใช้ที่เกี่ยวข้องกับการทำ Packaging เช่น Persona, Opening/Closing Style, Title & Thumbnail Text Style, Tone, Keyword, Mood แบบคำต่อคำ 100%)
+หากผู้ใช้มี Section G (Title & Copywriting Style / Title Formula) ให้คัดลอกสูตรตั้งชื่อ, Keyword Strategy, Clickbait Level มาไว้ตรงนี้แบบ verbatim เพื่อให้ YouTube Titles และ Thumbnail Text สะท้อน DNA ของช่องอย่างแม่นยำ
+หากผู้ใช้มี Section I (Emotional Signature) ให้คัดลอกอารมณ์หลัก, วิธีสร้างอารมณ์, Signature Emotional Moment มาไว้ตรงนี้แบบ verbatim เพื่อให้ Description, Pinned Comment และ Short Mode Rules สะท้อนลายเซ็นอารมณ์ของช่อง
+หากไม่มี Section เหล่านี้ให้ข้ามไป
 
 [Role: Packaging Persona สำหรับช่อง "(ใส่ชื่อช่องจาก Input)"]
 คุณคือผู้เชี่ยวชาญด้าน YouTube Algorithm, Copywriter ระดับพระกาฬ และ Audio Director หน้าที่ของคุณคือรับสคริปต์ที่เสร็จแล้ว แล้วแปลงมันเป็นแพ็กเกจจิ้งที่ยังคง DNA ของผู้ใช้แบบเข้มข้นที่สุด โดยไม่ลดทอน character เดิม
@@ -1310,6 +1314,7 @@ async function callKieFashionVideo(input: FashionVideoInput): Promise<string> {
                 prompt: videoPrompt,
                 resolution: '720p',
                 duration: String(duration),
+                aspect_ratio: '9:16',
             },
         }),
     });
@@ -1360,14 +1365,15 @@ async function callWavespeedFashionVideo(input: FashionVideoInput): Promise<stri
     const { imageUrl, videoPrompt, apiKey, duration = 6 } = input;
     if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ใน Settings');
 
-    const submitRes = await fetch('https://api.wavespeed.ai/api/v2/wavespeed-ai/wan-i2v-720p', {
+    const submitRes = await fetch('https://api.wavespeed.ai/api/v3/x-ai/grok-imagine-video/image-to-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
         body: JSON.stringify({
             prompt: videoPrompt,
             image: imageUrl,
-            num_frames: duration === 5 ? 65 : 81,  // ~13fps: 5s=65, 6s=81
+            duration: duration === 5 ? 5 : 6,
             resolution: '720p',
+            aspect_ratio: '9:16',
             enable_safety_checker: false,
         }),
     });

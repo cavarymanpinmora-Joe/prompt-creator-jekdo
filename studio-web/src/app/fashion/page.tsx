@@ -505,10 +505,6 @@ export default function FashionPage() {
                                     )}
                                 </div>
                                 <input type="file" accept="image/*" className="hidden" ref={productInputRef} onChange={e => handleFileChange(e, setProductImage)} />
-                                <div className="flex gap-1">
-                                    <input type="text" placeholder="หรือวาง URL..." className="flex-1 bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white placeholder-white/20 focus:outline-none focus:border-pink-400" onBlur={e => e.target.value && handlePasteUrl(e.target.value, setProductImage)} />
-                                    {productImageDataUrl && <button onClick={() => setProductImage(null)} className="px-2 py-1 bg-red-500/20 text-red-300 rounded-lg text-[10px]">ลบ</button>}
-                                </div>
                             </div>
 
                             {/* Ref 2 — Model */}
@@ -535,11 +531,17 @@ export default function FashionPage() {
                                     )}
                                 </div>
                                 <input type="file" accept="image/*" className="hidden" ref={modelInputRef} onChange={e => handleFileChange(e, setModelImage)} />
-                                <div className="flex gap-1">
-                                    <input type="text" placeholder="หรือวาง URL..." className="flex-1 bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white placeholder-white/20 focus:outline-none focus:border-pink-400" onBlur={e => e.target.value && handlePasteUrl(e.target.value, setModelImage)} />
-                                    {modelImageDataUrl && <button onClick={() => setModelImage(null)} className="px-2 py-1 bg-red-500/20 text-red-300 rounded-lg text-[10px]">ลบ</button>}
-                                </div>
                             </div>
+                        </div>
+
+                        {/* Direct-to-Video Upload */}
+                        <div className="mt-3 pt-3 border-t border-white/8">
+                            <p className="text-[10px] text-violet-400/70 uppercase tracking-widest font-semibold mb-2">🎬 หรืออัปโหลดภาพที่มีอยู่แล้ว → สร้าง Video โดยตรง</p>
+                            <button
+                                onClick={() => directPhotoRef.current?.click()}
+                                className="w-full py-2 rounded-xl bg-white/5 hover:bg-violet-600/20 border border-white/10 hover:border-violet-400/40 text-white/45 hover:text-violet-200 text-xs font-medium transition-all"
+                            >📁 อัปโหลดภาพ (jpg/png) เพื่อสร้างวิดีโอ</button>
+                            <input type="file" accept="image/*" className="hidden" ref={directPhotoRef} onChange={handleDirectPhotoFile} />
                         </div>
                     </div>
 
@@ -679,105 +681,12 @@ export default function FashionPage() {
                 {/* ═══ RIGHT PANEL — Result ═══ */}
                 <div className="flex-1 p-5 flex flex-col gap-4">
 
-                    {/* Idle / Empty State—Phase 4 shown directly in yellow box */}
+                    {/* Idle / Empty State */}
                     {job.status === 'idle' && !selectedImageUrl && (
-                        <div className="flex-1 flex flex-col gap-4 overflow-y-auto">
-                            {/* Header strip */}
-                            <div className="text-center pt-6 pb-1">
-                                <div className="text-4xl mb-2">👗</div>
-                                <p className="text-sm font-medium text-white/40">Creative Fashion Mode</p>
-                                <p className="text-xs text-white/20 mt-1">อัปโหลดรูปสินค้า + นางแบบ → สร้างภาพ → สร้างวิดีโอ</p>
-                            </div>
-
-                            {/* Phase 4 — in yellow box */}
-                            <div className="mx-4 border border-yellow-400/35 rounded-2xl overflow-hidden bg-yellow-400/3 shadow-lg shadow-yellow-400/5">
-                                <div className="px-4 py-3 bg-gradient-to-r from-yellow-900/30 to-amber-900/20 border-b border-yellow-400/15">
-                                    <p className="text-xs font-semibold text-yellow-300/90">🎬 Phase 4 — ข้ามไปสร้างวิดีโอโดยตรง</p>
-                                    <p className="text-[10px] text-white/30 mt-0.5">วาง URL หรืออัปโหลดภาพที่มีอยู่แล้ว → Grok 720p</p>
-                                </div>
-                                <div className="p-4 flex flex-col gap-3">
-                                    {/* URL */}
-                                    <div className="flex flex-col gap-1">
-                                        <label className="text-[10px] text-white/40 uppercase tracking-wider">🔗 URL รูปภาพ (https://) — แนะนำสำหรับ Grok</label>
-                                        <input type="text" placeholder="https://example.com/image.jpg"
-                                            className="bg-white/8 border border-yellow-400/25 rounded-xl px-3 py-2 text-xs text-white placeholder-white/25 focus:outline-none focus:border-yellow-400/60 transition-colors"
-                                            onKeyDown={e => { if (e.key === 'Enter') handleDirectPhotoUrl((e.target as HTMLInputElement).value); }}
-                                            onBlur={e => e.target.value && handleDirectPhotoUrl(e.target.value)} />
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <div className="flex-1 h-px bg-white/8" /><span className="text-[10px] text-white/25">หรือ</span><div className="flex-1 h-px bg-white/8" />
-                                    </div>
-                                    <button onClick={() => directPhotoRef.current?.click()}
-                                        className="w-full py-2 rounded-xl bg-white/6 hover:bg-yellow-400/12 border border-white/10 hover:border-yellow-400/35 text-white/40 hover:text-yellow-200 text-xs transition-all">
-                                        📁 อัปโหลดไฟล์ภาพ (jpg/png)
-                                    </button>
-                                    <input type="file" accept="image/*" className="hidden" ref={directPhotoRef} onChange={handleDirectPhotoFile} />
-
-                                    {/* Provider row */}
-                                    <div className="flex flex-col gap-1">
-                                        <label className="text-[10px] text-white/40 uppercase tracking-wider">Video Provider</label>
-                                        <div className="flex gap-2">
-                                            {(['kie', 'wavespeed'] as FashionVideoProvider[]).map(p => (
-                                                <button key={p} onClick={() => setVideoProvider(p)}
-                                                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${videoProvider === p ? 'bg-violet-600/40 border-violet-500/60 text-violet-200' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>
-                                                    {p === 'kie' ? 'Kie.ai [Grok]' : 'WaveSpeed [Grok]'}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    {/* Motion + Custom (3-button layout) */}
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-[10px] text-white/40 uppercase tracking-wider">รูปแบบการเคลื่อนไหว</label>
-                                        <div className="flex gap-2 flex-wrap">
-                                            {isUGC ? (<>
-                                                <button onClick={() => { setVideoMotion('ugc_mirror'); setShowCustomPrompt(false); }} className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${videoMotion === 'ugc_mirror' && !showCustomPrompt ? 'bg-violet-600/40 border-violet-500/60 text-violet-200 font-semibold' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>🪞 Mirror Focus</button>
-                                                <button onClick={() => { setVideoMotion('ugc_zoom'); setShowCustomPrompt(false); }} className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${videoMotion === 'ugc_zoom' && !showCustomPrompt ? 'bg-violet-600/40 border-violet-500/60 text-violet-200 font-semibold' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>🔍 Mirror Zoom</button>
-                                            </>) : (<>
-                                                <button onClick={() => { setVideoMotion('walk'); setShowCustomPrompt(false); }} className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${videoMotion === 'walk' && !showCustomPrompt ? 'bg-violet-600/40 border-violet-500/60 text-violet-200 font-semibold' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>🚶 Walk (มุมเดิน)</button>
-                                                <button onClick={() => { setVideoMotion('zoom'); setShowCustomPrompt(false); }} className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${videoMotion === 'zoom' && !showCustomPrompt ? 'bg-violet-600/40 border-violet-500/60 text-violet-200 font-semibold' : 'bg-white/5 border-white/12 text-white/45 hover:border-violet-400/40'}`}>🔍 Zoom/Detail</button>
-                                            </>)}
-                                            <button
-                                                onClick={() => { setShowCustomPrompt(true); if (!videoPromptOverride) setVideoPromptOverride(''); }}
-                                                className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${showCustomPrompt ? 'bg-amber-500/30 border-amber-500/60 text-amber-200' : 'bg-white/5 border-white/12 text-white/45 hover:border-amber-400/40 hover:text-amber-200/80'}`}
-                                            >✏️ Custom...</button>
-                                        </div>
-                                        {showCustomPrompt && (
-                                            <div className="flex flex-col gap-1 mt-1">
-                                                <textarea
-                                                    value={videoPromptOverride}
-                                                    onChange={e => setVideoPromptOverride(e.target.value)}
-                                                    placeholder="พิมพ์ Video Prompt ที่ต้องการ ส่งให้ Grok โดยตรง..."
-                                                    rows={4}
-                                                    className="bg-[#121215]/80 border border-amber-500/30 rounded-xl px-3 py-2 text-xs text-white placeholder-white/25 resize-none focus:outline-none focus:border-amber-400/60 transition-colors leading-relaxed shadow-inner"
-                                                />
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* Generate */}
-                                    <button onClick={handleGenerateVideo} disabled={videoJob.status === 'generating'}
-                                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 disabled:opacity-40 text-white text-sm font-semibold transition-all">
-                                        {videoJob.status === 'generating'
-                                            ? <><span className="inline-block animate-spin mr-1.5">⏳</span>กำลังสร้างวิดีโอ...</>
-                                            : '✨ สร้างวิดีโอ (จากภาพที่อัปโหลด)'}
-                                    </button>
-                                    {videoJob.status === 'failed' && (
-                                        <div className="p-3 rounded-xl bg-red-900/20 border border-red-500/30">
-                                            <p className="text-red-300 text-xs font-semibold mb-1">⚠️ Error</p>
-                                            <p className="text-red-400/80 text-[11px]">{videoJob.error}</p>
-                                            <button onClick={() => setVideoJob({ status: 'idle', resultUrl: null, error: null })} className="mt-2 text-[11px] px-3 py-1 bg-white/10 text-white rounded-lg">🔄 ลองใหม่</button>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* How-to footer */}
-                            <div className="mx-4 mb-4 p-3 rounded-xl bg-white/3 border border-white/6 text-xs text-white/25">
-                                <p className="font-medium text-white/35 mb-1">💡 วิธีสร้างภาพแฟชั่น</p>
-                                <p>• <span className="text-pink-400/60">Ref 1</span> = รูปสินค้า &nbsp;•&nbsp; <span className="text-pink-400/60">Ref 2</span> = หน้าตานางแบบ</p>
-                                <p className="mt-0.5">• กด <span className="text-emerald-400/60">✨ สร้างภาพแฟชั่น</span> ที่แถบด้านบน</p>
-                            </div>
+                        <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 py-10">
+                            <div className="text-5xl">👗</div>
+                            <p className="text-sm font-medium text-white/40">Creative Fashion Mode</p>
+                            <p className="text-xs text-white/20">อัปโหลดรูปสินค้า + นางแบบ → สร้างภาพ → สร้างวิดีโอ</p>
                         </div>
                     )}
 
@@ -818,6 +727,12 @@ export default function FashionPage() {
                             {/* Image Preview */}
                             <div className="relative group rounded-2xl overflow-hidden shadow-2xl shadow-pink-900/20 max-w-xs w-full">
                                 <img src={selectedImageUrl} alt="Fashion Result" className="w-full object-contain rounded-2xl" />
+                                {/* X — ยกเลิก/ล้างรูป */}
+                                <button
+                                    onClick={handleRegen}
+                                    className="absolute top-2 right-2 w-7 h-7 bg-black/60 hover:bg-red-500 text-white rounded-full text-sm font-bold flex items-center justify-center leading-none shadow-lg border border-white/20 hover:border-red-400 transition-all z-10"
+                                    title="ล้างรูปนี้"
+                                >✕</button>
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl flex items-end justify-center pb-4">
                                     <button onClick={handleDownload} className="px-4 py-2 bg-white/15 backdrop-blur-sm hover:bg-white/25 text-white rounded-xl text-sm font-medium border border-white/20">💾 ดาวน์โหลด</button>
                                 </div>
