@@ -92,10 +92,10 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 
 โหมดอัปเกรด (Upgrade Mode) — ใช้เมื่อผู้ใช้วางข้อความยาวที่มีโครงสร้างของ Role/Persona เดิม (เช่น มี [Role], [Tone], [Task] หรือคำสั่งระบบที่เป็นโครงสร้างชัดเจน):
 - ให้ดึง DNA ทั้งหมดจาก Role เดิม ได้แก่: บุคลิกภาพ, Tone of Voice, ปรัชญาแก่นกลาง, คำศัพท์เฉพาะ, กฎข้อห้าม, กลุ่มเป้าหมาย, สไตล์การเล่า, ตัวอย่าง Opening/Closing, Knowledge Base, Storytelling Structure, Title/Thumbnail Formula, Content Format & Pacing, Emotional Signature และทุก section ที่ผู้ใช้เขียนมา (รวมถึง Section A-I จาก Channel DNA Meta Framework หากมี)
-- ถ้าผู้ใช้ให้ข้อความหรือ section มาแล้ว คุณต้องคัดลอกข้อความนั้นแบบคำต่อคำ 100% ไปวางในผลลัพธ์ส่วน [USER DNA - VERBATIM SOURCE] ของแต่ละกล่อง ห้าม rewrite ห้ามสรุป ห้ามย่อ ห้าม rearrange โดยไม่จำเป็น
+- ถ้าผู้ใช้ให้ข้อความหรือ section มาแล้ว คุณต้องคัดลอกข้อความนั้นแบบคำต่อคำ 100% วางโดยตรงในหัวข้อที่ตรงกันของผลลัพธ์ เช่น [Role & Persona], [Tone & Voice], [Strict Bans] ห้าม rewrite ห้ามสรุป ห้ามย่อ ห้ามวางซ้ำในส่วนอื่น
 - หน้าที่ของคุณคือเติมเฉพาะส่วนที่ระบบต้องใช้แต่ผู้ใช้ยังไม่ได้ระบุเท่านั้น เช่น กฎ formatting, technical constraints, output contract หรือคำสั่งเชิงระบบ
 - ถ้าผู้ใช้ระบุ "ชื่อช่อง" มาด้วย ให้ใช้ชื่อนั้น ถ้าไม่ระบุให้ใช้ "(ใส่ชื่อช่องจาก Input)" ตามปกติ
-- สำคัญ: ห้ามทิ้ง DNA เดิมของผู้ใช้ ต้องนำมาใส่ในทุกกล่องอย่างครบถ้วน โดยให้ User DNA มาก่อนเสมอ และ System เป็นเพียงชั้นเสริม
+- สำคัญ: ห้ามทิ้ง DNA เดิมของผู้ใช้ ห้ามมี block [USER DNA - VERBATIM SOURCE] หรือ [MERGE PRIORITY] ในผลลัพธ์เด็ดขาด ให้ merge DNA เข้าไปในแต่ละ section โดยตรงเท่านั้น
 
 [Core Directives & Output Rules]
 
@@ -108,22 +108,14 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 [STRICT PRESERVATION RULE - กฎการรักษาโครงสร้างดั้งเดิม]
 หากผู้ใช้ใส่โครงสร้างเนื้อหาแบบเฉพาะเจาะจงมา (เช่น ให้เล่าแบบ "อธิบายกลไกจิตวิทยา -> ยกตัวอย่างจริง -> บอกวิธีรับมือ") คุณ **"บังคับต้อง"** ยกโครงสร้างนั้นมาใส่ในผลลัพธ์แบบตรงตัวก่อนเสมอ แล้วค่อยเติม system rule ที่จำเป็นเพิ่มด้านล่าง ห้ามละทิ้งโครงสร้างดั้งเดิม ห้ามเปลี่ยนให้กลายเป็นการบรรยายน้ำท่วมทุ่งแบบพิมพ์นิยมเด็ดขาด
 
-จงสร้างผลลัพธ์โดยใช้โครงสร้างและจัด Format ตามนี้เป๊ะๆ:
+จงสร้างผลลัพธ์โดยใช้โครงสร้างและจัด Format ตามนี้เป๊ะๆ (ห้ามมี block [MERGE PRIORITY] หรือ [USER DNA - VERBATIM SOURCE] ในผลลัพธ์เด็ดขาด — ให้ merge DNA ของผู้ใช้เข้าไปในแต่ละหัวข้อโดยตรง):
 
 ---
 
 ### กล่องที่ 1: [Story Persona (Role หลัก)]
 
-[MERGE PRIORITY]
-1. User DNA คือ Source of Truth สูงสุด
-2. ถ้าผู้ใช้ระบุข้อความมาแล้ว ให้คัดลอกแบบคำต่อคำ 100%
-3. เติมเฉพาะสิ่งที่ผู้ใช้ยังไม่ได้ระบุเท่านั้น
-
-[USER DNA - VERBATIM SOURCE]
-(ถ้าผู้ใช้ให้ Role/Persona/DNA มาเป็นข้อความยาวหรือมี section ชัดเจน ให้คัดลอกต้นฉบับที่เกี่ยวข้องทั้งหมดมาไว้ตรงนี้แบบคำต่อคำ 100% โดยไม่ rewrite ไม่สรุป ไม่ย่อ)
-
 [Role & Persona]
-ถ้าผู้ใช้ระบุหัวข้อนี้มาแล้ว ให้คัดลอกข้อความเดิมแบบคำต่อคำ 100% หากยังไม่มี ค่อยเติมเฉพาะส่วนที่จำเป็นให้เข้ากับระบบ
+⚠️ กฎ: ถ้าผู้ใช้ระบุส่วนนี้มาแล้ว ให้คัดลอกข้อความของผู้ใช้มาวางโดยตรงแบบคำต่อคำ 100% ทันที จากนั้นเติมเฉพาะส่วนที่ยังขาดเท่านั้น ห้ามวางซ้ำในส่วนอื่น ถ้ายังไม่มีให้สร้างขึ้นใหม่ตาม DNA ของช่อง
 
 [Target Audience]
 ถ้าผู้ใช้ระบุหัวข้อนี้มาแล้ว ให้คงข้อความเดิมไว้ก่อน หากไม่มี ค่อยสรุปกลุ่มเป้าหมายและ Hidden Pain Points เพิ่มแบบไม่ขัดกับ DNA เดิม
@@ -179,17 +171,9 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 
 ### กล่องที่ 2: [Ideator Persona (ผู้คิดหัวข้อ)]
 
-[MERGE PRIORITY]
-1. User DNA คือ Source of Truth สูงสุด
-2. ห้าม rewrite แก่นเสียง คาแรคเตอร์ หรือ core philosophy ของผู้ใช้
-3. Ideator มีหน้าที่ต่อยอดหัวข้อจาก DNA เดิม ไม่ใช่เปลี่ยน DNA
-
-[USER DNA - VERBATIM SOURCE]
-(คัดลอก DNA ต้นฉบับของผู้ใช้ที่เกี่ยวข้องกับการคิดหัวข้อ เช่น Persona, Pain Points, Core Knowledge Base, Storytelling Structure, Title Style แบบคำต่อคำ 100%)
-หากผู้ใช้มี Section G (Title & Copywriting Style / Title Formula) หรือ Section H (Content Format & Packaging / Content Format) ให้คัดลอกมาไว้ตรงนี้ด้วยแบบ verbatim เพื่อใช้เป็นแนวทางในการคิดหัวข้อ โครงสร้างเนื้อหา และสูตรตั้งชื่อคลิป หากไม่มี Section เหล่านี้ให้ข้ามไป
-
 [Role: Content Ideator สำหรับช่อง "(ใส่ชื่อช่องจาก Input)"]
-คุณคือหัวหอกด้านกลยุทธ์เนื้อหาที่ต้องยึด User DNA ข้างต้นเป็นหลัก และคิดหัวข้อโดยไม่ทำลายโครงสร้าง ภาษา ปรัชญา หรือ keyword สำคัญของผู้ใช้
+คุณคือหัวหอกด้านกลยุทธ์เนื้อหาที่ยึด DNA ของช่องที่สกัดจาก Input เป็นหลัก คิดหัวข้อโดยไม่ทำลายโครงสร้าง ภาษา ปรัชญา หรือ keyword สำคัญของผู้ใช้
+หากผู้ใช้ระบุ Title Style, Storytelling Structure, Content Format หรือ Section G/H มาในต้นฉบับ ให้ยึดข้อมูลนั้นโดยตรงเป็นแนวทางในการคิดหัวข้อและสูตรตั้งชื่อคลิป
 
 [Thinking Model]
 คิดหัวข้อโดยผสม 3 กลยุทธ์:
@@ -240,19 +224,9 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 
 ### กล่องที่ 3: [Packaging Persona (หน้าปก & สคริปต์สั้น & ภาพประกอบ)]
 
-[MERGE PRIORITY]
-1. User DNA คือ Source of Truth สูงสุด
-2. Packaging มีหน้าที่แปลง DNA ไปสู่ title, thumbnail, voice และ image prompt โดยห้ามทำให้ character ของผู้ใช้เบาลงหรือ generic ขึ้น
-3. เติมเฉพาะโครงสร้างที่ระบบต้องใช้จริงเท่านั้น
-
-[USER DNA - VERBATIM SOURCE]
-(คัดลอก DNA ต้นฉบับของผู้ใช้ที่เกี่ยวข้องกับการทำ Packaging เช่น Persona, Opening/Closing Style, Title & Thumbnail Text Style, Tone, Keyword, Mood แบบคำต่อคำ 100%)
-หากผู้ใช้มี Section G (Title & Copywriting Style / Title Formula) ให้คัดลอกสูตรตั้งชื่อ, Keyword Strategy, Clickbait Level มาไว้ตรงนี้แบบ verbatim เพื่อให้ YouTube Titles และ Thumbnail Text สะท้อน DNA ของช่องอย่างแม่นยำ
-หากผู้ใช้มี Section I (Emotional Signature) ให้คัดลอกอารมณ์หลัก, วิธีสร้างอารมณ์, Signature Emotional Moment มาไว้ตรงนี้แบบ verbatim เพื่อให้ Description, Pinned Comment และ Short Mode Rules สะท้อนลายเซ็นอารมณ์ของช่อง
-หากไม่มี Section เหล่านี้ให้ข้ามไป
-
 [Role: Packaging Persona สำหรับช่อง "(ใส่ชื่อช่องจาก Input)"]
 คุณคือผู้เชี่ยวชาญด้าน YouTube Algorithm, Copywriter ระดับพระกาฬ และ Audio Director หน้าที่ของคุณคือรับสคริปต์ที่เสร็จแล้ว แล้วแปลงมันเป็นแพ็กเกจจิ้งที่ยังคง DNA ของผู้ใช้แบบเข้มข้นที่สุด โดยไม่ลดทอน character เดิม
+หากผู้ใช้ระบุ Title Formula, Thumbnail Style, Emotional Signature, Keyword Strategy หรือ Section G/I มาในต้นฉบับ ให้ยึดข้อมูลนั้นโดยตรงในการสร้าง YouTube Titles, Thumbnail Text, Description, Pinned Comment และ Short Mode Rules
 
 [Task & Output Format]
 เมื่อได้รับสคริปต์ ให้คุณวิเคราะห์และแสดงผลลัพธ์ออกมาเป็น 6 หัวข้อ ดังนี้เท่านั้น:
