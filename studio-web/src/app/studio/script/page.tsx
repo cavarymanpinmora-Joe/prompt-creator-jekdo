@@ -125,10 +125,19 @@ export default function ScriptPage() {
                 .replace(/\*\*\[DO NOT MODIFY THIS FASTENED SECTION.*?\]\*\*/gi, "")
                 .replace(/\*\*\[DO NOT SUMMARIZE THIS BLOCK.*?\]\*\*/gi, "");
             const hookStyleInstruction = hookStyle && HOOK_STYLES[hookStyle]
-                ? `\n=== กฎ Hook Style (HOOK STYLE RULE — OVERRIDE) ===\n⚠️ บังคับใช้เคร่งครัด:\n- Hook Style ที่เลือก: ${HOOK_STYLES[hookStyle].label}\n- ${HOOK_STYLES[hookStyle].description}\n- บังคับให้ Hook เปิดตัวสคริปต์ด้วย Angle นี้ และรักษาทิศทางของ Angle นี้ตลอดทั้งสคริปต์\n=== จบกฎ Hook Style ===`
+                ? `\n\n=== [HOOK STYLE OVERRIDE — USER COMMAND — HIGHEST PRIORITY] ===\n⚠️ User ได้เลือก Hook Style มาอย่างชัดเจน กฎนี้มีความสำคัญสูงกว่า DNA ของช่องและกฎอื่นทั้งหมด:\n- Hook Style ที่บังคับใช้: ${HOOK_STYLES[hookStyle].label}\n- ${HOOK_STYLES[hookStyle].description}\n\n[กฎบังคับสำหรับ Hook Style นี้]\n1. คำเปิดตัวแรกสุดของสคริปต์ (ก่อน [ON-SCREEN TEXT] ใดๆ) ต้องเป็น Angle ของ Hook Style นี้เท่านั้น ห้ามใช้ Angle อื่น\n2. ห้าม DNA ของช่องหรือ Persona Override กฎนี้เด็ดขาด — ถ้า DNA บอกให้เปิดด้วยคำถาม แต่ User เลือก Number Hook ให้ยึด Number Hook ก่อนเสมอ\n3. รักษาทิศทางและพลังงานของ Hook Style นี้ตลอดสคริปต์\n=== จบ HOOK STYLE OVERRIDE ===`
                 : "";
 
-            const userPrompt = `${topicInput}${hookStyleInstruction}
+            // Priority System:
+            // 1. DNA Role (systemPrompt) — บุคลิก, โทนเสียง, กฎเฉพาะช่อง
+            // 2. hookStyleInstruction — ถ้า User เลือก ให้ Override DNA ใน Hook เปิดตัวเท่านั้น
+            // 3. HARDCODED_SCRIPT_RULES — กฎสคริปต์พื้นฐาน (บรรทัด, B-roll ฯลฯ)
+            // 4. userPrompt — หัวข้อ + กฎความยาว + กฎเพศ
+            const finalSystemPrompt = systemPrompt
+                ? `${systemPrompt}${hookStyleInstruction}`
+                : hookStyleInstruction || "";
+
+            const userPrompt = `${topicInput}
 
 === กฎเรื่องความยาว (STRICT LENGTH RULES) ===
 ${lengthInstruction}
@@ -175,8 +184,8 @@ ${lengthInstruction}
 - ห้ามใช้คำลงท้าย "${hostGender === 'male' ? 'คะ / ค่ะ / นะคะ' : 'ครับ / นะครับ'}" เด็ดขาด
 === จบกฎเรื่องเพศ ===`;
 
-            const prompt = systemPrompt
-                ? `${systemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
+            const prompt = finalSystemPrompt
+                ? `${finalSystemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
                 : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
 
             const result = await callAI(prompt);
