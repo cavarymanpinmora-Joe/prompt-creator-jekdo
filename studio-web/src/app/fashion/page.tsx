@@ -128,6 +128,14 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
     const directPhotoRef = useRef<HTMLInputElement>(null);
     const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
     const videoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    // Collapse upload zone when image is ready
+    const [showUploadZone, setShowUploadZone] = useState(true);
+
+    // Auto-collapse when image arrives, auto-expand when cleared
+    useEffect(() => {
+        if (slot.selectedImageUrl) setShowUploadZone(false);
+        else setShowUploadZone(true);
+    }, [!!slot.selectedImageUrl]);
 
     const upd = (partial: Partial<SlotState>) => onUpdate(slot.id, partial);
 
@@ -236,81 +244,93 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
     return (
         <div className="flex flex-col bg-white/[0.03] border border-white/10 rounded-2xl overflow-hidden min-w-0">
             {/* Slot Header */}
-            <div className="px-4 py-2.5 bg-black/30 border-b border-white/8 flex items-center gap-2">
+            <div className="px-3 py-2 bg-black/30 border-b border-white/8 flex items-center gap-2">
                 <span className="w-6 h-6 rounded-full bg-pink-600/30 border border-pink-500/40 text-pink-200 text-xs font-bold flex items-center justify-center flex-shrink-0">{slot.id}</span>
                 <span className="text-xs text-white/50 font-medium">Slot {slot.id}</span>
-                {isImageGenerating && <span className="ml-auto text-[10px] text-pink-300 animate-pulse">⏳ สร้างภาพ...</span>}
-                {isVideoGenerating && <span className="ml-auto text-[10px] text-violet-300 animate-pulse">🎬 {slot.videoJob.progress}%</span>}
-                {slot.imageJob.status === 'done' && !isVideoGenerating && slot.videoJob.status !== 'done' && <span className="ml-auto text-[10px] text-emerald-400">✓ ภาพพร้อม</span>}
-                {slot.videoJob.status === 'done' && <span className="ml-auto text-[10px] text-violet-300">✓ วิดีโอพร้อม</span>}
+
+                {/* Status badge */}
+                <div className="flex-1 flex justify-center">
+                    {isImageGenerating && <span className="text-[10px] text-pink-300 animate-pulse">⏳ กำลังสร้างภาพ...</span>}
+                    {isVideoGenerating && <span className="text-[10px] text-violet-300 animate-pulse">🎬 {slot.videoJob.progress}%</span>}
+                    {slot.imageJob.status === 'done' && !isVideoGenerating && slot.videoJob.status !== 'done' && <span className="text-[10px] text-emerald-400">✓ ภาพพร้อม</span>}
+                    {slot.videoJob.status === 'done' && <span className="text-[10px] text-violet-300">✓ วิดีโอพร้อม</span>}
+                </div>
+
+                {/* Collapse toggle button — show only if has refs uploaded */}
+                {(slot.productImageDataUrl || slot.modelImageDataUrl || slot.selectedImageUrl) && (
+                    <button
+                        onClick={() => setShowUploadZone(v => !v)}
+                        title={showUploadZone ? 'ซ่อนรูปต้นฉบับ' : 'แสดงรูปต้นฉบับ'}
+                        className="ml-auto flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 hover:border-pink-400/30 text-white/35 hover:text-pink-300 text-[10px] transition-all"
+                    >
+                        <span>{slot.productImageDataUrl ? '👗' : '○'}{slot.modelImageDataUrl ? '🧑' : '○'}</span>
+                        <span>{showUploadZone ? '▲' : '▼'}</span>
+                    </button>
+                )}
             </div>
 
             <div className="flex flex-col gap-3 p-3 flex-1">
 
-                {/* ── Upload Row ── */}
-                <div className="grid grid-cols-2 gap-2">
-                    {/* Ref 1 — Product */}
-                    <div className="flex flex-col gap-1">
-                        <label className="text-[9px] text-white/35 uppercase tracking-wider">สินค้า (Ref1)</label>
-                        <div
-                            onClick={() => productInputRef.current?.click()}
-                            className={`border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all aspect-[3/2] ${slot.productImageDataUrl ? 'border-pink-500/50 bg-pink-900/10' : 'border-white/15 bg-white/4 hover:border-pink-400/40'}`}
-                        >
-                            {slot.productImageDataUrl ? (
-                                <div className="relative w-full h-full flex items-center justify-center">
-                                    <img src={slot.productImageDataUrl} alt="Product" className="max-h-full max-w-full object-contain rounded-lg p-1" />
-                                    <button
-                                        onClick={e => { e.stopPropagation(); upd({ productImageDataUrl: null }); }}
-                                        className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 hover:bg-red-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center shadow border border-[#1a1a24]"
-                                    >×</button>
+                {/* ── Upload Zone (Collapsible) ── */}
+                {showUploadZone && (
+                    <div className="flex flex-col gap-2.5">
+                        <div className="grid grid-cols-2 gap-2">
+                            {/* Ref 1 — Product */}
+                            <div className="flex flex-col gap-1">
+                                <label className="text-[9px] text-white/35 uppercase tracking-wider">สินค้า (Ref1)</label>
+                                <div
+                                    onClick={() => productInputRef.current?.click()}
+                                    className={`border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all aspect-[3/2] ${slot.productImageDataUrl ? 'border-pink-500/50 bg-pink-900/10' : 'border-white/15 bg-white/4 hover:border-pink-400/40'}`}
+                                >
+                                    {slot.productImageDataUrl ? (
+                                        <div className="relative w-full h-full flex items-center justify-center">
+                                            <img src={slot.productImageDataUrl} alt="Product" className="max-h-full max-w-full object-contain rounded-lg p-1" />
+                                            <button onClick={e => { e.stopPropagation(); upd({ productImageDataUrl: null }); }} className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 hover:bg-red-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center shadow border border-[#1a1a24]">×</button>
+                                        </div>
+                                    ) : (
+                                        <div className="text-center p-2"><div className="text-xl">👗</div><p className="text-[9px] text-white/30 mt-0.5">อัปโหลด</p></div>
+                                    )}
                                 </div>
-                            ) : (
-                                <div className="text-center p-2"><div className="text-xl">👗</div><p className="text-[9px] text-white/30 mt-0.5">อัปโหลด</p></div>
-                            )}
-                        </div>
-                        <input type="file" accept="image/*" className="hidden" ref={productInputRef} onChange={e => handleFileChange(e, 'productImageDataUrl')} />
-                    </div>
+                                <input type="file" accept="image/*" className="hidden" ref={productInputRef} onChange={e => handleFileChange(e, 'productImageDataUrl')} />
+                            </div>
 
-                    {/* Ref 2 — Model */}
-                    <div className="flex flex-col gap-1">
-                        <label className="text-[9px] text-white/35 uppercase tracking-wider">นางแบบ (Ref2)</label>
-                        <div
-                            onClick={() => modelInputRef.current?.click()}
-                            className={`border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all aspect-[3/2] ${slot.modelImageDataUrl ? 'border-pink-500/50 bg-pink-900/10' : 'border-white/15 bg-white/4 hover:border-pink-400/40'}`}
-                        >
-                            {slot.modelImageDataUrl ? (
-                                <div className="relative w-full h-full flex items-center justify-center">
-                                    <img src={slot.modelImageDataUrl} alt="Model" className="max-h-full max-w-full object-contain rounded-lg p-1" />
-                                    <button
-                                        onClick={e => { e.stopPropagation(); upd({ modelImageDataUrl: null }); }}
-                                        className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 hover:bg-red-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center shadow border border-[#1a1a24]"
-                                    >×</button>
+                            {/* Ref 2 — Model */}
+                            <div className="flex flex-col gap-1">
+                                <label className="text-[9px] text-white/35 uppercase tracking-wider">นางแบบ (Ref2)</label>
+                                <div
+                                    onClick={() => modelInputRef.current?.click()}
+                                    className={`border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all aspect-[3/2] ${slot.modelImageDataUrl ? 'border-pink-500/50 bg-pink-900/10' : 'border-white/15 bg-white/4 hover:border-pink-400/40'}`}
+                                >
+                                    {slot.modelImageDataUrl ? (
+                                        <div className="relative w-full h-full flex items-center justify-center">
+                                            <img src={slot.modelImageDataUrl} alt="Model" className="max-h-full max-w-full object-contain rounded-lg p-1" />
+                                            <button onClick={e => { e.stopPropagation(); upd({ modelImageDataUrl: null }); }} className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 hover:bg-red-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center shadow border border-[#1a1a24]">×</button>
+                                        </div>
+                                    ) : (
+                                        <div className="text-center p-2"><div className="text-xl">🧑</div><p className="text-[9px] text-white/30 mt-0.5">อัปโหลด</p></div>
+                                    )}
                                 </div>
-                            ) : (
-                                <div className="text-center p-2"><div className="text-xl">🧑</div><p className="text-[9px] text-white/30 mt-0.5">อัปโหลด</p></div>
-                            )}
+                                <input type="file" accept="image/*" className="hidden" ref={modelInputRef} onChange={e => handleFileChange(e, 'modelImageDataUrl')} />
+                            </div>
                         </div>
-                        <input type="file" accept="image/*" className="hidden" ref={modelInputRef} onChange={e => handleFileChange(e, 'modelImageDataUrl')} />
-                    </div>
-                </div>
 
-                {/* Direct upload to video */}
-                <button
-                    onClick={() => directPhotoRef.current?.click()}
-                    className="w-full py-1.5 rounded-xl bg-white/4 hover:bg-violet-600/15 border border-white/8 hover:border-violet-400/30 text-white/35 hover:text-violet-300 text-[10px] transition-all"
-                >📁 อัปโหลดภาพสำเร็จ → สร้าง Video โดยตรง</button>
-                <input type="file" accept="image/*" className="hidden" ref={directPhotoRef} onChange={handleDirectPhotoFile} />
+                        {/* Direct upload to video */}
+                        <button onClick={() => directPhotoRef.current?.click()} className="w-full py-1.5 rounded-xl bg-white/4 hover:bg-violet-600/15 border border-white/8 hover:border-violet-400/30 text-white/35 hover:text-violet-300 text-[10px] transition-all"
+                        >📁 อัปโหลดภาพสำเร็จ → สร้าง Video โดยตรง</button>
+                        <input type="file" accept="image/*" className="hidden" ref={directPhotoRef} onChange={handleDirectPhotoFile} />
 
-                {/* ── Generate Image Button ── */}
-                <button
-                    onClick={handleGenerate}
-                    disabled={isImageGenerating || !productCategory || !slot.productImageDataUrl || !slot.modelImageDataUrl}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 disabled:opacity-35 disabled:cursor-not-allowed text-white font-semibold text-sm transition-all shadow-lg shadow-pink-900/20"
-                >
-                    {isImageGenerating
-                        ? <><span className="inline-block animate-spin mr-1.5">⏳</span>กำลังสร้างภาพ...</>
-                        : '✨ สร้างภาพแฟชั่น'}
-                </button>
+                        {/* ── Generate Image Button (inside collapse) ── */}
+                        <button
+                            onClick={handleGenerate}
+                            disabled={isImageGenerating || !productCategory || !slot.productImageDataUrl || !slot.modelImageDataUrl}
+                            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 disabled:opacity-35 disabled:cursor-not-allowed text-white font-semibold text-sm transition-all shadow-lg shadow-pink-900/20"
+                        >
+                            {isImageGenerating
+                                ? <><span className="inline-block animate-spin mr-1.5">⏳</span>กำลังสร้างภาพ...</>
+                                : '✨ สร้างภาพแฟชั่น'}
+                        </button>
+                     </div>
+                )}
 
                 {/* Image Failed */}
                 {slot.imageJob.status === 'failed' && (
@@ -324,23 +344,14 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
                 {/* ── Image Result ── */}
                 {slot.selectedImageUrl && (
                     <div className="flex flex-col gap-2">
-                        <div className="relative rounded-xl overflow-hidden group">
-                            <img
-                                src={slot.selectedImageUrl}
-                                alt={`Slot ${slot.id} result`}
-                                className="w-full object-contain rounded-xl cursor-zoom-in"
-                                onClick={() => setLightboxUrl(slot.selectedImageUrl)}
-                            />
-                            <button
-                                onClick={() => upd({ selectedImageUrl: null, imageJob: { status: 'idle', resultUrl: null, error: null }, videoJob: { status: 'idle', resultUrl: null, error: null, progress: 0, elapsedSeconds: 0 } })}
-                                className="absolute top-2 right-2 w-6 h-6 bg-black/60 hover:bg-red-500 text-white rounded-full text-xs font-bold flex items-center justify-center border border-white/20 transition-all z-10"
-                                title="ล้างรูป"
-                            >✕</button>
-                        </div>
-                        <div className="flex gap-2">
-                            <button onClick={() => upd({ selectedImageUrl: null, imageJob: { status: 'idle', resultUrl: null, error: null }, videoJob: { status: 'idle', resultUrl: null, error: null, progress: 0, elapsedSeconds: 0 } })} className="flex-1 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-white/60 text-xs border border-white/10 transition-colors">🔄 สร้างใหม่</button>
-                            <button onClick={handleDownloadImage} className="flex-1 py-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white text-xs font-medium transition-all">💾 ดาวน์โหลด</button>
-                        </div>
+                        {/* Image preview */}
+                        <img
+                            src={slot.selectedImageUrl}
+                            alt={`Slot ${slot.id} result`}
+                            className="w-full object-contain rounded-xl cursor-zoom-in"
+                            onClick={() => setLightboxUrl(slot.selectedImageUrl)}
+                        />
+                        <button onClick={handleDownloadImage} className="w-full py-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white text-xs font-medium transition-all">💾 ดาวน์โหลดภาพ</button>
 
                         {/* ── Phase 4: Image → Video ── */}
                         <div className="border border-white/10 rounded-xl overflow-hidden bg-white/2">
@@ -540,10 +551,18 @@ export default function FashionPage() {
                 <div className="ml-auto flex gap-2 items-center">
                     {slots.map(s => (
                         <div key={s.id} className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] border ${s.videoJob.status === 'done' ? 'bg-violet-900/25 border-violet-500/30 text-violet-300' : s.imageJob.status === 'done' ? 'bg-emerald-900/20 border-emerald-500/25 text-emerald-400' : s.imageJob.status === 'generating' ? 'bg-pink-900/20 border-pink-500/30 text-pink-300' : s.videoJob.status === 'generating' ? 'bg-violet-900/25 border-violet-500/30 text-violet-300' : 'bg-white/3 border-white/8 text-white/25'}`}>
-                            <span>{s.videoJob.status === 'generating' ? `🎬 ${s.videoJob.progress}%` : s.imageJob.status === 'generating' ? '⏳' : s.videoJob.status === 'done' ? '✓vid' : s.imageJob.status === 'done' ? '✓img' : '○'}</span>
-                            <span>S{s.id}</span>
+                            <span>{s.videoJob.status === 'generating' ? `🎬 ${s.videoJob.progress}%` : s.imageJob.status === 'generating' ? '⏳' : s.videoJob.status === 'done' ? '✓vid' : s.imageJob.status === 'done' ? '✓img' : '○'}{s.id}</span>
                         </div>
                     ))}
+
+                    {/* Clear All button */}
+                    <button
+                        onClick={() => setSlots([makeSlot(1), makeSlot(2), makeSlot(3), makeSlot(4)])}
+                        className="ml-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/25 border border-red-500/20 hover:border-red-400/50 text-red-400/70 hover:text-red-300 text-[10px] font-medium transition-all"
+                        title="เคลียร์ทุก Slot"
+                    >
+                        🗑️ Clear
+                    </button>
                 </div>
             </div>
 
