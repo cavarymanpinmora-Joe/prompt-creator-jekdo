@@ -3,12 +3,11 @@
 import { useStudioStore } from "@/lib/store";
 import {
     Lightbulb, Scroll, Mic, Image, Clapperboard,
-    Settings, ChevronRight, Activity
+    ChevronRight, Activity
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import SettingsModal from "@/components/SettingsModal";
+
 
 const steps = [
     { id: 1, label: "หาไอเดีย", icon: Lightbulb, href: "/studio", color: "#fbbf24" },
@@ -20,7 +19,6 @@ const steps = [
 ];
 
 export default function StudioLayout({ children }: { children: React.ReactNode }) {
-    const [showSettings, setShowSettings] = useState(false);
     const pathname = usePathname();
     const { currentStep } = useStudioStore();
 
@@ -30,19 +28,11 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
         <div className="min-h-screen flex flex-col relative z-10">
             {/* ── Header ── */}
             <header className="flex items-center justify-between px-6 py-3 border-b border-white/10 bg-black/30 backdrop-blur-md sticky top-0 z-50">
-                <Link href="/" className="flex items-center gap-2">
+            <Link href="/" className="flex items-center gap-2">
                     <span className="text-xl font-bold bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
                         🎬 VAS Studio
                     </span>
                 </Link>
-
-                <button
-                    onClick={() => setShowSettings(true)}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-sm text-slate-300"
-                >
-                    <Settings size={16} />
-                    ตั้งค่า
-                </button>
             </header>
 
             {/* ── Stepper ── */}
@@ -84,8 +74,7 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
                 {children}
             </main>
 
-            {/* ── Settings Modal ── */}
-            {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+
         </div>
     );
 }

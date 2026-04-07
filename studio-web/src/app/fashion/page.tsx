@@ -344,13 +344,20 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
                 {/* ── Image Result ── */}
                 {slot.selectedImageUrl && (
                     <div className="flex flex-col gap-2">
-                        {/* Image preview */}
-                        <img
-                            src={slot.selectedImageUrl}
-                            alt={`Slot ${slot.id} result`}
-                            className="w-full object-contain rounded-xl cursor-zoom-in"
-                            onClick={() => setLightboxUrl(slot.selectedImageUrl)}
-                        />
+                        {/* Image preview with ✕ clear button */}
+                        <div className="relative rounded-xl overflow-hidden group">
+                            <img
+                                src={slot.selectedImageUrl}
+                                alt={`Slot ${slot.id} result`}
+                                className="w-full object-contain rounded-xl cursor-zoom-in"
+                                onClick={() => setLightboxUrl(slot.selectedImageUrl)}
+                            />
+                            <button
+                                onClick={() => upd({ selectedImageUrl: null, imageJob: { status: 'idle', resultUrl: null, error: null }, videoJob: { status: 'idle', resultUrl: null, error: null, progress: 0, elapsedSeconds: 0 } })}
+                                className="absolute top-2 right-2 w-7 h-7 bg-black/60 hover:bg-red-500 text-white rounded-full text-sm font-bold flex items-center justify-center border border-white/20 hover:border-red-400 transition-all z-10 opacity-0 group-hover:opacity-100"
+                                title="ล้างรูปนี้"
+                            >✕</button>
+                        </div>
                         <button onClick={handleDownloadImage} className="w-full py-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white text-xs font-medium transition-all">💾 ดาวน์โหลดภาพ</button>
 
                         {/* ── Phase 4: Image → Video ── */}

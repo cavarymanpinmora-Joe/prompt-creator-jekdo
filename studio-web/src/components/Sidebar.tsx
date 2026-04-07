@@ -2,13 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Settings, NotebookPen, LogOut } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { useSettingsStore } from '@/lib/store';
+import SettingsModal from './SettingsModal';
+import NotePanel from './NotePanel';
 
 const NAV_GROUPS = [
     {
         label: 'TOOLS',
         items: [
-            { href: '/studio', icon: '🎬', label: 'AI Studio' },
             { href: '/assistant', icon: '🏭', label: 'System Factory' },
             { href: '/story', icon: '🎙️', label: 'Story Engine' },
         ],
@@ -16,6 +20,7 @@ const NAV_GROUPS = [
     {
         label: 'CREATIVE',
         items: [
+            { href: '/studio', icon: '🎙️', label: 'Podcast' },
             { href: '/fashion', icon: '👗', label: 'Fashion' },
         ],
     },
@@ -24,6 +29,52 @@ const NAV_GROUPS = [
 export default function Sidebar() {
     const pathname = usePathname();
     const [collapsed, setCollapsed] = useState(false);
+    const [showSettings, setShowSettings] = useState(false);
+    const [showNotes, setShowNotes] = useState(false);
+    const [openWithForm, setOpenWithForm] = useState(false);
+    const supabase = createClient();
+
+    const handleLogout = async () => {
+        await supabase.auth.signOut();
+        window.location.href = '/login';
+    };
+
+    // Auto-load settings from cloud on first mount
+    useEffect(() => {
+        (async () => {
+            try {
+                const res = await fetch('/api/user/settings');
+                if (!res.ok) return;
+                const cloud = await res.json();
+                if (cloud && Object.keys(cloud).length > 0) {
+                    const local = useSettingsStore.getState();
+                    // If local has no API keys set, apply cloud settings
+                    if (!local.geminiApiKey && !local.kieApiKey && !local.openaiApiKey) {
+                        useSettingsStore.getState().setSettings(cloud);
+                    }
+                }
+            } catch { /* offline, skip */ }
+        })();
+    }, []);
+
+    // N = toggle panel | Alt+N = เปิดพร้อม form เพิ่ม note
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const tag = (e.target as HTMLElement).tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+            if (e.altKey && (e.key === 'n' || e.key === 'N')) {
+                e.preventDefault();
+                setOpenWithForm(true);
+                setShowNotes(true);
+            } else if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'n' || e.key === 'N')) {
+                setOpenWithForm(false);
+                setShowNotes(prev => !prev);
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
 
     if (pathname === '/') return null;
 
@@ -82,8 +133,44 @@ export default function Sidebar() {
                     ))}
                 </nav>
 
-                {/* Collapse toggle */}
-                <div className="border-t border-white/8 p-2 shrink-0">
+                {/* Bottom actions: Notes + Settings + Collapse */}
+                <div className="border-t border-white/8 p-2 shrink-0 space-y-1">
+                    {/* Notes button */}
+                    <button
+                        onClick={() => { setOpenWithForm(false); setShowNotes(true); }}
+                        title={collapsed ? 'Notes (Alt+N)' : undefined}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/45 hover:text-white hover:bg-white/6 transition-colors text-sm font-medium group"
+                    >
+                        <NotebookPen size={16} className="shrink-0" />
+                        {!collapsed && (
+                            <>
+                                <span>Notes</span>
+                                <kbd className="ml-auto text-[9px] px-1.5 py-0.5 bg-white/6 rounded text-white/20 font-mono group-hover:bg-white/10 transition-colors">Alt+N</kbd>
+                            </>
+                        )}
+                    </button>
+
+                    {/* Settings button */}
+                    <button
+                        onClick={() => setShowSettings(true)}
+                        title={collapsed ? 'ตั้งค่า' : undefined}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/45 hover:text-white hover:bg-white/6 transition-colors text-sm font-medium"
+                    >
+                        <Settings size={16} className="shrink-0" />
+                        {!collapsed && <span>ตั้งค่า</span>}
+                    </button>
+
+                    {/* Logout button */}
+                    <button
+                        onClick={handleLogout}
+                        title={collapsed ? 'ออกจากระบบ' : undefined}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400/60 hover:text-red-400 hover:bg-red-400/10 transition-colors text-sm font-medium"
+                    >
+                        <LogOut size={16} className="shrink-0" />
+                        {!collapsed && <span>ออกจากระบบ</span>}
+                    </button>
+
+                    {/* Collapse toggle */}
                     <button
                         onClick={() => setCollapsed(!collapsed)}
                         className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-white/30 hover:text-white/70 hover:bg-white/6 transition-colors text-sm"
@@ -92,7 +179,13 @@ export default function Sidebar() {
                         {!collapsed && <span className="text-xs">Collapse</span>}
                     </button>
                 </div>
+
+                {/* Modals */}
+                {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
             </aside>
+
+            {/* Note Panel */}
+            {showNotes && <NotePanel onClose={() => { setShowNotes(false); setOpenWithForm(false); }} openWithForm={openWithForm} />}
 
             {/* Spacer — pushes main content right */}
             <div className={`shrink-0 transition-all duration-300 ${collapsed ? 'w-[60px]' : 'w-[220px]'}`} />

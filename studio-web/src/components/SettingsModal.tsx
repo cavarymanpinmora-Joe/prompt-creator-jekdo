@@ -355,7 +355,42 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                     </button>
 
                     <button
-                        onClick={onClose}
+                        onClick={async () => {
+                            // Sync to cloud
+                            try {
+                                const state = useSettingsStore.getState();
+                                const toSync = {
+                                    aiProvider: state.aiProvider,
+                                    geminiApiKey: state.geminiApiKey,
+                                    geminiModel: state.geminiModel,
+                                    openaiApiKey: state.openaiApiKey,
+                                    openaiModel: state.openaiModel,
+                                    ttsProvider: state.ttsProvider,
+                                    kieApiKey: state.kieApiKey,
+                                    elevenLabsApiKey: state.elevenLabsApiKey,
+                                    geminiTtsModel: state.geminiTtsModel,
+                                    imageProvider: state.imageProvider,
+                                    fluxBaseUrl: state.fluxBaseUrl,
+                                    fluxModel: state.fluxModel,
+                                    kieImageModel: state.kieImageModel,
+                                    googleImageModel: state.googleImageModel,
+                                    wavespeedApiKey: state.wavespeedApiKey,
+                                    wavespeedImageModel: state.wavespeedImageModel,
+                                    groqApiKey: state.groqApiKey,
+                                    cloudRenderApi: state.cloudRenderApi,
+                                    hostGender: state.hostGender,
+                                    ttsCustomRules: state.ttsCustomRules,
+                                };
+                                await fetch('/api/user/settings', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(toSync),
+                                });
+                            } catch (e) {
+                                console.warn('Cloud sync failed (offline?):', e);
+                            }
+                            onClose();
+                        }}
                         className="flex items-center gap-2 px-8 py-3 text-sm font-bold text-white bg-indigo-500 hover:bg-indigo-400 rounded-xl shadow-[0_0_15px_rgba(99,102,241,0.3)] transition-all"
                     >
                         <Save size={16} /> บันทึกการตั้งค่า
