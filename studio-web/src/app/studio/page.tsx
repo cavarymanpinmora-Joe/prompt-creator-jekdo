@@ -23,6 +23,231 @@ const LENGTH_OPTIONS = [
     { value: "20-25", label: "20-25 นาที" },
 ];
 
+function extractJsonBlock(text: string): string | null {
+    const objectStart = text.indexOf("{");
+    const arrayStart = text.indexOf("[");
+    const start = objectStart === -1
+        ? arrayStart
+        : arrayStart === -1
+            ? objectStart
+            : Math.min(objectStart, arrayStart);
+    if (start === -1) return null;
+
+    let depth = 0;
+    let arrayDepth = 0;
+    let inString = false;
+    let escaped = false;
+
+    for (let i = start; i < text.length; i++) {
+        const char = text[i];
+
+        if (inString) {
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (char === "\\") {
+                escaped = true;
+                continue;
+            }
+            if (char === '"') {
+                inString = false;
+            }
+            continue;
+        }
+
+        if (char === '"') {
+            inString = true;
+            continue;
+        }
+
+        if (char === "{") depth += 1;
+        if (char === "[") arrayDepth += 1;
+        if (char === "}") {
+            depth -= 1;
+        }
+        if (char === "]") {
+            arrayDepth -= 1;
+        }
+        if (depth === 0 && arrayDepth === 0 && i > start) {
+                return text.slice(start, i + 1);
+        }
+    }
+
+    return null;
+}
+
+function closeJsonLikeBlock(text: string): string {
+    let depth = 0;
+    let arrayDepth = 0;
+    let inString = false;
+    let escaped = false;
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+
+        if (inString) {
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (char === "\\") {
+                escaped = true;
+                continue;
+            }
+            if (char === '"') {
+                inString = false;
+            }
+            continue;
+        }
+
+        if (char === '"') {
+            inString = true;
+            continue;
+        }
+
+        if (char === "{") depth += 1;
+        if (char === "}") depth = Math.max(0, depth - 1);
+        if (char === "[") arrayDepth += 1;
+        if (char === "]") arrayDepth = Math.max(0, arrayDepth - 1);
+    }
+
+    return `${text}${"]".repeat(arrayDepth)}${"}".repeat(depth)}`;
+}
+
+function parseIdeasFromText(raw: string): { ideas: IdeaCard[]; seriesThinking: string } {
+    const cleaned = raw
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```\s*$/i, "")
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/\r/g, "")
+        .trim();
+
+    const lines = cleaned.split("\n").map((line) => line.trim()).filter(Boolean);
+    const blocks: string[][] = [];
+    let current: string[] = [];
+
+    for (const line of lines) {
+        if (/^(?:idea\s*)?\d+[.)\-:]\s+/i.test(line) && current.length) {
+            blocks.push(current);
+            current = [line];
+            continue;
+        }
+
+        if (/^(?:หัวข้อ|title)\s*[:：-]/i.test(line) && current.length) {
+            blocks.push(current);
+            current = [line];
+            continue;
+        }
+
+        current.push(line);
+    }
+
+    if (current.length) {
+        blocks.push(current);
+    }
+
+    const ideas = blocks.map((block) => {
+        const idea: IdeaCard = { title: "" };
+        const freeform: string[] = [];
+
+        for (const line of block) {
+            const normalizedLine = line.replace(/^(?:idea\s*)?\d+[.)\-:]\s*/i, "").trim();
+            if (!normalizedLine) continue;
+
+            if (/^(?:หัวข้อ|title)\s*[:：-]/i.test(normalizedLine)) {
+                idea.title = normalizedLine.replace(/^(?:หัวข้อ|title)\s*[:：-]\s*/i, "").trim();
+                continue;
+            }
+            if (/^(?:problem|pain|ปัญหา)\s*[:：-]/i.test(normalizedLine)) {
+                idea.problem = normalizedLine.replace(/^(?:problem|pain|ปัญหา)\s*[:：-]\s*/i, "").trim();
+                continue;
+            }
+            if (/^(?:hookAngle|hook|มุมฮุก|ฮุก)\s*[:：-]/i.test(normalizedLine)) {
+                idea.hookAngle = normalizedLine.replace(/^(?:hookAngle|hook|มุมฮุก|ฮุก)\s*[:：-]\s*/i, "").trim();
+                continue;
+            }
+            if (/^(?:scriptDirection|direction|ทิศทางบท|แนวทาง)\s*[:：-]/i.test(normalizedLine)) {
+                idea.scriptDirection = normalizedLine.replace(/^(?:scriptDirection|direction|ทิศทางบท|แนวทาง)\s*[:：-]\s*/i, "").trim();
+                continue;
+            }
+            if (/^(?:targetEmotion|emotion|อารมณ์เป้าหมาย|อารมณ์)\s*[:：-]/i.test(normalizedLine)) {
+                idea.targetEmotion = normalizedLine.replace(/^(?:targetEmotion|emotion|อารมณ์เป้าหมาย|อารมณ์)\s*[:：-]\s*/i, "").trim();
+                continue;
+            }
+
+            freeform.push(normalizedLine);
+        }
+
+        if (!idea.title && freeform.length) {
+            idea.title = freeform.shift() || "";
+        }
+        if (!idea.problem && freeform.length) {
+            idea.problem = freeform.shift();
+        }
+        if (!idea.hookAngle && freeform.length) {
+            idea.hookAngle = freeform.shift();
+        }
+        if (!idea.scriptDirection && freeform.length) {
+            idea.scriptDirection = freeform.join(" ");
+        }
+
+        return idea;
+    }).filter((idea) => idea.title);
+
+    const seriesMatch = cleaned.match(/(?:seriesThinking|ซีรีส์|ทำเป็นซีรีส์)\s*[:：-]\s*([\s\S]+)/i);
+
+    if (!ideas.length) {
+        throw new Error("AI ตอบกลับไม่อยู่ในรูปแบบรายการหัวข้อที่ระบบอ่านได้");
+    }
+
+    return {
+        ideas: ideas.slice(0, 5),
+        seriesThinking: seriesMatch?.[1]?.trim() || "",
+    };
+}
+
+function parseIdeasResponse(raw: string): { ideas: IdeaCard[]; seriesThinking: string } {
+    const cleaned = raw
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```\s*$/i, "")
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/[\u2018\u2019]/g, "'")
+        .trim();
+
+    const candidates = [
+        extractJsonBlock(cleaned),
+        closeJsonLikeBlock(extractJsonBlock(cleaned) || cleaned),
+        closeJsonLikeBlock(cleaned),
+    ].filter((candidate, index, list): candidate is string => Boolean(candidate) && list.indexOf(candidate) === index);
+
+    for (const candidate of candidates) {
+        try {
+            const normalized = candidate
+                .replace(/,\s*([}\]])/g, "$1")
+                .replace(/[\u0000-\u001F]+/g, " ");
+            const parsed = JSON.parse(normalized);
+            const ideas = Array.isArray(parsed?.ideas)
+                ? parsed.ideas
+                : Array.isArray(parsed)
+                    ? parsed
+                    : [];
+
+            if (ideas.length) {
+                return {
+                    ideas,
+                    seriesThinking: typeof parsed?.seriesThinking === "string" ? parsed.seriesThinking : "",
+                };
+            }
+        } catch {
+            continue;
+        }
+    }
+
+    return parseIdeasFromText(cleaned);
+}
+
 // ─── Studio Persona Form Modal ───────────────────────────────────────────────
 
 interface StudioPersonaFormProps {
@@ -171,6 +396,7 @@ export default function IdeatorPage() {
     const [autoToneStyle, setAutoToneStyle] = useState("");
     const [isGeneratingAuto, setIsGeneratingAuto] = useState(false);
     const [isGeneratingScript, setIsGeneratingScript] = useState(false);
+    const [pendingIdeaSelection, setPendingIdeaSelection] = useState<IdeaCard | null>(null);
 
     // Initial sync from cloud
     useEffect(() => {
@@ -255,18 +481,17 @@ ${lengthInstruction}
 [OUTPUT FORMAT]
 ตอบเป็น JSON Object ดิบๆ เท่านั้น ห้ามมี Markdown ห้ามอธิบาย:
 {"ideas":[{"title":"...","problem":"...","hookAngle":"...","scriptDirection":"...","targetEmotion":"..."}],"seriesThinking":"..."}
+เริ่มต้นคำตอบด้วย { และปิดท้ายด้วย } เท่านั้น ห้ามมีข้อความเกริ่นนำหรือข้อความต่อท้าย
 ทุกอย่างเป็นภาษาไทย สร้าง 5 ideas เสมอ และใส่ seriesThinking เป็นข้อความสั้นๆ ว่าหัวข้อใดเหมาะทำเป็นซีรีส์และเหตุผล
 โดยวิเคราะห์เนื้อหาให้ตอบสนองตาม System ที่ตั้งไว้`;
 
             const raw = await callAI(prompt);
-            const match = raw.match(/\{[\s\S]*\}/);
-            const parsed = JSON.parse(match ? match[0] : raw);
-            const ideas = parsed.ideas || (Array.isArray(parsed) ? parsed : []);
-            const series = parsed.seriesThinking || "";
+            const { ideas, seriesThinking: series } = parseIdeasResponse(raw);
             setGeneratedIdeas(ideas);
             setSeriesThinking(series);
         } catch (e: unknown) {
-            setError(`เกิดข้อผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
+            const message = e instanceof Error ? e.message : String(e);
+            setError(`เกิดข้อผิดพลาด: ${message.includes("JSON") ? "AI ตอบกลับรูปแบบ JSON ไม่สมบูรณ์ กรุณาลองกดคิดหัวข้ออีกครั้ง" : message}`);
         } finally {
             setLoading(false);
         }
@@ -387,177 +612,235 @@ ${lengthInstruction}
         }
     }
 
+    function handleIdeaCardClick(idea: IdeaCard) {
+        setPendingIdeaSelection(idea);
+    }
+
+    function handleConfirmIdeaSelection() {
+        if (!pendingIdeaSelection) return;
+        const idea = pendingIdeaSelection;
+        setPendingIdeaSelection(null);
+        void selectIdea(idea);
+    }
+
     return (
-        <div className="step-panel space-y-6 pt-4">
-            {/* Persona Selector Row */}
-            <div className="glass-card p-4 flex gap-3 items-center flex-wrap">
-                <div className="flex-1 min-w-[200px] relative">
-                    <label className="block text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1 ml-1">เลือกบทบาทพอดแคสต์ / คอนเทนต์</label>
-                    <select
-                        value={activeStudioPersona}
-                        onChange={(e) => setActiveStudioPersona(e.target.value)}
-                        className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500/50 transition-all appearance-none"
-                    >
-                        <option value="" className="bg-slate-900 italic text-white/50">-- เลือกบทบาท (Persona) --</option>
-                        {personaNames.map((n) => (
-                            <option key={n} value={n} className="bg-slate-900 text-white">{n}</option>
-                        ))}
-                    </select>
-                </div>
-                <div className="flex gap-2 items-end pt-5">
-                    <button
-                        onClick={() => { setEditTarget(null); setShowForm(true); }}
-                        className="px-4 py-2.5 rounded-2xl bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/30 transition-all flex items-center justify-center gap-2 shrink-0"
-                        title="เพิ่มบทบาทใหม่ (Manual)"
-                    >
-                        <UserPlus size={18} />
-                        <span className="text-sm font-medium">เพิ่มเอง</span>
-                    </button>
-                    <button
-                        onClick={() => setShowAutoForm(true)}
-                        className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/30 text-amber-300 hover:from-amber-500/30 hover:to-orange-500/30 transition-all flex items-center justify-center gap-2 shrink-0"
-                        title="ให้ AI ช่วยสร้างบทบาท 3 กล่องอัตโนมัติ"
-                    >
-                        <Wand2 size={18} />
-                        <span className="text-sm font-medium">✨ AI สร้างให้</span>
-                    </button>
-                    <button
-                        onClick={() => { if (activeStudioPersona) { setEditTarget(activeStudioPersona); setShowForm(true); } }}
-                        disabled={!activeStudioPersona}
-                        className="px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-white/60 hover:text-white transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
-                        title="แก้ไขบทบาท"
-                    >
-                        <Edit3 size={18} />
-                        <span className="text-sm font-medium">แก้ไข</span>
-                    </button>
-                    <button
-                        onClick={() => {
-                            if (activeStudioPersona && confirm(`ลบบทบาท "${activeStudioPersona}" ใช่หรือไม่?`)) {
-                                deleteStudioPersona(activeStudioPersona);
-                            }
-                        }}
-                        disabled={!activeStudioPersona}
-                        className="px-4 py-2.5 rounded-2xl bg-red-600/10 border border-red-500/20 text-red-400/70 hover:bg-red-600/20 hover:text-red-400 transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
-                        title="ลบบทบาท"
-                    >
-                        <Trash2 size={18} />
-                        <span className="text-sm font-medium">ลบ</span>
-                    </button>
-                </div>
-            </div>
+        <div className="step-panel pt-4">
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(300px,1.5fr)_minmax(0,3.5fr)]">
+                <div className="space-y-4 xl:sticky xl:top-24">
+                    <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Role</div>
+                        <div className="mt-3">
+                            <select
+                                value={activeStudioPersona}
+                                onChange={(e) => setActiveStudioPersona(e.target.value)}
+                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-500/50"
+                            >
+                                <option value="" className="bg-slate-900 italic text-white/50">-- เลือกบทบาท (Persona) --</option>
+                                {personaNames.map((n) => (
+                                    <option key={n} value={n} className="bg-slate-900 text-white">{n}</option>
+                                ))}
+                            </select>
+                        </div>
 
-            {(isSyncingPersonas || personaSyncError) && (
-                <div className={`glass-card px-4 py-3 text-xs border ${personaSyncError ? 'border-red-500/30 text-red-300 bg-red-500/10' : 'border-sky-500/20 text-sky-200 bg-sky-500/10'}`}>
-                    {personaSyncError || 'กำลังโหลดบทบาทจาก Cloud...'}
-                </div>
-            )}
-
-            <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-6 items-start">
-                <div className="glass-card p-5 space-y-4">
-                    <div>
-                        <label className="block text-sm text-slate-400 mb-2">สิ่งที่ต้องการให้ AI คิดหัวข้อ</label>
-                        <textarea
-                            rows={3}
-                            value={ideaInput}
-                            onChange={(e) => setIdeaInput(e.target.value)}
-                            placeholder="เช่น: ขอหัวข้อเกี่ยวกับการพัฒนาตัวเอง, ขอ Idea คลิปเกี่ยวกับ AI..."
-                            className="w-full min-h-[88px] bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-yellow-500/40 resize-none"
-                        />
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                            <button
+                                onClick={() => { setEditTarget(null); setShowForm(true); }}
+                                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-purple-500/30 bg-purple-600/20 px-3.5 py-2.5 text-xs font-medium text-purple-200 transition hover:bg-purple-600/30"
+                                title="เพิ่มบทบาทใหม่ (Manual)"
+                            >
+                                <UserPlus size={16} />
+                                เพิ่มเอง
+                            </button>
+                            <button
+                                onClick={() => setShowAutoForm(true)}
+                                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/20 to-orange-500/20 px-3.5 py-2.5 text-xs font-medium text-amber-200 transition hover:from-amber-500/30 hover:to-orange-500/30"
+                                title="ให้ AI ช่วยสร้างบทบาท 3 กล่องอัตโนมัติ"
+                            >
+                                <Wand2 size={16} />
+                                AI สร้างให้
+                            </button>
+                            <button
+                                onClick={() => { if (activeStudioPersona) { setEditTarget(activeStudioPersona); setShowForm(true); } }}
+                                disabled={!activeStudioPersona}
+                                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs font-medium text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
+                                title="แก้ไขบทบาท"
+                            >
+                                <Edit3 size={16} />
+                                แก้ไข
+                            </button>
+                            <button
+                                onClick={() => {
+                                    if (activeStudioPersona && confirm(`ลบบทบาท "${activeStudioPersona}" ใช่หรือไม่?`)) {
+                                        deleteStudioPersona(activeStudioPersona);
+                                    }
+                                }}
+                                disabled={!activeStudioPersona}
+                                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-500/25 bg-red-600/10 px-3.5 py-2.5 text-xs font-medium text-red-300 transition hover:bg-red-600/20 disabled:opacity-30 disabled:cursor-not-allowed"
+                                title="ลบบทบาท"
+                            >
+                                <Trash2 size={16} />
+                                ลบ
+                            </button>
+                        </div>
                     </div>
 
-                    <div>
-                        <label className="block text-sm text-slate-400 mb-2">ความยาวเป้าหมาย</label>
-                        <select
-                            value={length}
-                            onChange={(e) => setLength(e.target.value)}
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-yellow-500/40"
-                        >
-                            {LENGTH_OPTIONS.map((o) => (
-                                <option key={o.value} value={o.value} className="bg-slate-900">{o.label}</option>
-                            ))}
-                        </select>
-                    </div>
+                    {(isSyncingPersonas || personaSyncError) && (
+                        <div className={`rounded-2xl px-4 py-3 text-sm border ${personaSyncError ? 'border-red-500/30 text-red-300 bg-red-500/10' : 'border-sky-500/20 text-sky-200 bg-sky-500/10'}`}>
+                            {personaSyncError || 'กำลังโหลดบทบาทจาก Cloud...'}
+                        </div>
+                    )}
 
-                    <div>
-                        <label className="block text-sm text-slate-400 mb-1">Hook Style <span className="text-xs text-slate-500">(Angle สำหรับ Script)</span></label>
-                        <select
-                            value={hookStyle}
-                            onChange={(e) => setHookStyle(e.target.value)}
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-yellow-500/40"
-                        >
-                            <option value="">— ไม่ระบุ (ให้ AI เลือกเอง) —</option>
-                            {Object.entries(HOOK_STYLES).map(([key, val]) => (
-                                <option key={key} value={key} className="bg-slate-900">{val.label}  –  {val.structure}</option>
-                            ))}
-                        </select>
-                    </div>
+                    <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+                        <div>
+                            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Idea Builder</div>
+                            <h2 className="mt-2 text-xl font-bold text-white">กรอกโจทย์ให้ AI คิดหัวข้อ</h2>                            
+                        </div>
 
-                    {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
+                        <div className="mt-5 space-y-4">
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-slate-200">สิ่งที่ต้องการให้ AI คิดหัวข้อ</label>
+                                <textarea
+                                    rows={4}
+                                    value={ideaInput}
+                                    onChange={(e) => setIdeaInput(e.target.value)}
+                                    placeholder="เช่น: ขอ Idea คลิปเกี่ยวกับ..."
+                                    className="w-full min-h-[112px] rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-yellow-500/40 resize-none"
+                                />
+                            </div>
 
-                    <button
-                        onClick={handleGenerate}
-                        disabled={loading}
-                        className="mt-4 w-full py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-yellow-500/80 to-orange-500/80 hover:from-yellow-400/80 hover:to-orange-400/80 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                    >
-                        {loading ? <><Loader2 size={16} className="animate-spin" /> กำลังคิด...</> : <><Lightbulb size={16} /> คิดหัวข้อ</>}
-                    </button>
-                </div>
+                            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-200">ความยาวเป้าหมาย</label>
+                                    <select
+                                        value={length}
+                                        onChange={(e) => setLength(e.target.value)}
+                                        className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-yellow-500/40"
+                                    >
+                                        {LENGTH_OPTIONS.map((o) => (
+                                            <option key={o.value} value={o.value} className="bg-slate-900">{o.label}</option>
+                                        ))}
+                                    </select>
+                                </div>
 
-                {generatedIdeas.length > 0 ? (
-                    <div className="space-y-3">
-                        <h3 className="text-sm font-semibold text-slate-300">✨ เลือกหัวข้อที่ชอบ</h3>
-                        {generatedIdeas.map((idea, i) => (
-                            <div key={i} className="glass-card p-4 hover:border-purple-500/40 transition-all cursor-pointer group" onClick={() => selectIdea(idea)}>
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-400 text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
-                                            <h4 className="font-semibold text-white group-hover:text-purple-300 transition-colors">{idea.title}</h4>
-                                        </div>
-                                        {idea.problem && (
-                                            <div className="mb-1.5 flex items-start gap-1.5">
-                                                <span className="text-[10px] text-red-400/70 font-bold uppercase shrink-0 mt-0.5">Pain</span>
-                                                <p className="text-xs text-slate-400">{idea.problem}</p>
-                                            </div>
-                                        )}
-                                        {idea.hookAngle && (
-                                            <div className="mb-1.5 flex items-start gap-1.5">
-                                                <span className="text-[10px] text-yellow-400/70 font-bold uppercase shrink-0 mt-0.5">Hook</span>
-                                                <p className="text-xs text-slate-300 italic">&ldquo;{idea.hookAngle}&rdquo;</p>
-                                            </div>
-                                        )}
-                                        {idea.scriptDirection && (
-                                            <div className="mb-1.5 flex items-start gap-1.5">
-                                                <span className="text-[10px] text-blue-400/70 font-bold uppercase shrink-0 mt-0.5">Dir</span>
-                                                <p className="text-xs text-slate-400">{idea.scriptDirection}</p>
-                                            </div>
-                                        )}
-                                        {idea.targetEmotion && (
-                                            <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/20 text-violet-300 text-[10px]">
-                                                🎯 {idea.targetEmotion}
-                                            </span>
-                                        )}
-                                        {!idea.problem && idea.description && <p className="text-sm text-slate-400 mb-1">{idea.description}</p>}
-                                        {!idea.hookAngle && idea.hook && <p className="text-xs text-slate-500 italic">&ldquo;{idea.hook}&rdquo;</p>}
-                                    </div>
-                                    <button className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-1">
-                                        เลือก <ArrowRight size={12} />
-                                    </button>
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-200">Hook Style <span className="text-xs text-slate-500">(Angle สำหรับ Script)</span></label>
+                                    <select
+                                        value={hookStyle}
+                                        onChange={(e) => setHookStyle(e.target.value)}
+                                        className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-yellow-500/40"
+                                    >
+                                        <option value="">— ไม่ระบุ (ให้ AI เลือกเอง) —</option>
+                                        {Object.entries(HOOK_STYLES).map(([key, val]) => (
+                                            <option key={key} value={key} className="bg-slate-900">{val.label}  –  {val.structure}</option>
+                                        ))}
+                                    </select>
                                 </div>
                             </div>
-                        ))}
-                        {seriesThinking && (
-                            <div className="glass-card p-4 border-amber-500/20 bg-amber-500/5">
-                                <h4 className="text-xs font-bold text-amber-400 mb-2">📺 Series Thinking</h4>
-                                <p className="text-xs text-slate-400 whitespace-pre-wrap">{seriesThinking}</p>
+
+                            {hookStyle && (
+                                <div className="rounded-2xl border border-yellow-500/20 bg-yellow-500/10 px-4 py-3 text-xs text-yellow-100/80">
+                                    Hook ที่เลือก: <span className="font-semibold text-yellow-200">{HOOK_STYLES[hookStyle]?.label}</span>
+                                </div>
+                            )}
+
+                            {error && <p className="text-sm text-red-400">{error}</p>}
+
+                            <button
+                                onClick={handleGenerate}
+                                disabled={loading}
+                                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-yellow-500 to-orange-500 px-4 py-3 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(245,158,11,0.28)] transition hover:from-yellow-400 hover:to-orange-400 disabled:opacity-50"
+                            >
+                                {loading ? <><Loader2 size={16} className="animate-spin" /> กำลังคิด...</> : <><Lightbulb size={16} /> คิดหัวข้อ</>}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="space-y-4">
+                    {generatedIdeas.length > 0 ? (
+                        <>
+                            {generatedIdeas.map((idea, i) => (
+                                <button
+                                    key={i}
+                                    type="button"
+                                    onClick={() => handleIdeaCardClick(idea)}
+                                    className={`w-full rounded-[24px] border p-5 text-left transition ${selectedIdea?.title === idea.title ? 'border-purple-500/50 bg-purple-500/10 shadow-[0_16px_40px_rgba(139,92,246,0.18)]' : 'border-white/10 bg-white/[0.04] hover:border-purple-500/30 hover:bg-white/[0.06]'}`}
+                                >
+                                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-3">
+                                                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/20 text-sm font-bold text-purple-200">{i + 1}</span>
+                                                <h4 className="text-base font-semibold text-white">{idea.title}</h4>
+                                            </div>
+
+                                            <div className="mt-4 grid gap-3 md:grid-cols-2">
+                                                {idea.problem && (
+                                                    <div className="rounded-2xl border border-red-500/15 bg-red-500/5 px-4 py-3">
+                                                        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-red-300">Pain</div>
+                                                        <p className="mt-2 text-sm leading-6 text-slate-300">{idea.problem}</p>
+                                                    </div>
+                                                )}
+                                                {idea.hookAngle && (
+                                                    <div className="rounded-2xl border border-yellow-500/15 bg-yellow-500/5 px-4 py-3">
+                                                        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-yellow-300">Hook</div>
+                                                        <p className="mt-2 text-sm italic leading-6 text-slate-200">&ldquo;{idea.hookAngle}&rdquo;</p>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {(idea.scriptDirection || idea.targetEmotion || idea.description || idea.hook) && (
+                                                <div className="mt-4 space-y-3">
+                                                    {idea.scriptDirection && (
+                                                        <div className="text-sm text-slate-300"><span className="font-semibold text-sky-300">ทิศทางบท:</span> {idea.scriptDirection}</div>
+                                                    )}
+                                                    {idea.targetEmotion && (
+                                                        <span className="inline-flex rounded-full border border-violet-500/20 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-200">🎯 {idea.targetEmotion}</span>
+                                                    )}
+                                                    {!idea.problem && idea.description && <p className="text-sm leading-6 text-slate-400">{idea.description}</p>}
+                                                    {!idea.hookAngle && idea.hook && <p className="text-sm italic text-slate-500">&ldquo;{idea.hook}&rdquo;</p>}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div className="inline-flex items-center gap-1 self-start rounded-2xl border border-purple-500/30 bg-purple-600/20 px-3 py-1.5 text-[11px] font-medium text-purple-200">
+                                            เลือก
+                                            <ChevronRight size={12} />
+                                        </div>
+                                    </div>
+                                </button>
+                            ))}
+
+                            {seriesThinking && (
+                                <div className="rounded-[24px] border border-amber-500/20 bg-amber-500/5 p-5">
+                                    <h4 className="text-sm font-bold text-amber-300">📺 Series Thinking</h4>
+                                    <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{seriesThinking}</p>
+                                </div>
+                            )}
+                        </>
+                    ) : (
+                        <div className="rounded-[24px] border border-dashed border-white/12 bg-white/[0.03] p-8 text-center shadow-[0_16px_50px_rgba(0,0,0,0.12)]">
+                            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-500/10 text-yellow-300">
+                                <Lightbulb size={24} />
                             </div>
-                        )}
-                    </div>
-                ) : (
-                    <div className="glass-card p-6 text-sm text-white/40 border border-white/10">
-                        ยังไม่มีหัวข้อที่สร้างไว้ เลือกบทบาทแล้วกด `คิดหัวข้อ` เพื่อให้ AI สร้างไอเดียครับ
-                    </div>
-                )}
+                            <h3 className="mt-4 text-xl font-bold text-white">พร้อมสร้างหัวข้อใหม่</h3>
+                            <p className="mt-2 text-sm leading-6 text-slate-400">เลือก Persona, ใส่ brief ให้ชัด แล้วกดปุ่ม `คิดหัวข้อ` ทางซ้าย ระบบจะแสดงไอเดียที่พร้อมนำไปเขียนบททันที</p>
+                            <div className="mt-6 grid gap-3 text-left sm:grid-cols-3">
+                                <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-300">
+                                    <div className="font-semibold text-white">1. เลือก Persona</div>
+                                    <div className="mt-1 text-xs leading-5 text-slate-500">กำหนด DNA และโทนของเนื้อหา</div>
+                                </div>
+                                <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-300">
+                                    <div className="font-semibold text-white">2. ใส่ Brief</div>
+                                    <div className="mt-1 text-xs leading-5 text-slate-500">บอกหัวข้อ กลุ่มเป้าหมาย หรือปัญหาที่อยากเล่า</div>
+                                </div>
+                                <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-300">
+                                    <div className="font-semibold text-white">3. ให้ AI คิด</div>
+                                    <div className="mt-1 text-xs leading-5 text-slate-500">เลือกรายการที่ชอบแล้วส่งต่อไป Step 2</div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {showForm && (
@@ -577,6 +860,35 @@ ${lengthInstruction}
                     }}
                     existingNames={personaNames}
                 />
+            )}
+
+            {pendingIdeaSelection && (
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+                    <div className="w-full max-w-lg rounded-[28px] border border-white/10 bg-[#0a0a16] p-6 shadow-2xl shadow-purple-500/10">
+                        <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Confirm Selection</div>
+                        <h3 className="mt-3 text-xl font-bold text-white">ยืนยันการเลือกหัวข้อนี้?</h3>
+                        <p className="mt-3 text-sm leading-6 text-slate-400">
+                            หากยืนยัน ระบบจะเริ่มสร้างสคริปต์จากหัวข้อนี้ทันที
+                        </p>
+                        <div className="mt-4 rounded-2xl border border-purple-500/20 bg-purple-500/10 px-4 py-3 text-sm text-purple-100">
+                            {pendingIdeaSelection.title}
+                        </div>
+                        <div className="mt-6 flex gap-3">
+                            <button
+                                onClick={() => setPendingIdeaSelection(null)}
+                                className="flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
+                            >
+                                ยกเลิก
+                            </button>
+                            <button
+                                onClick={handleConfirmIdeaSelection}
+                                className="flex-[1.4] rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:from-purple-500 hover:to-indigo-500"
+                            >
+                                ยืนยันและสร้างบท
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {/* Auto Generate Persona Modal */}

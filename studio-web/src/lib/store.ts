@@ -105,20 +105,10 @@ async function syncStudioPersonasToCloud(personas: StudioPersonaMap): Promise<st
 
 // --- Legacy Constants ---
 export const ELEVENLABS_V3_VOICES = [
-    // 
-    { id: 'UgBBYS2sOqTuMpoF3BR0', name: 'Mark', gender: 'ชาย', desc: 'สบาย, เป็นธรรมชาติ', category: ' แนะนำ' },
-    { id: 'NOpBlnGInO9m6vDvFkFC', name: 'Peter', gender: 'ชาย', desc: 'มั่นใจ, น่าเชื่อถือ, เล่าเรื่อง', category: ' แนะนำ' },
-    { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', gender: 'ชาย', desc: 'สดใส, โซเชียลมีเดีย', category: ' แนะนำ' },
-    // 
-    { id: 'tnSpp4vdxKPjI9w0GnoV', name: 'Hope', gender: 'หญิง', desc: 'ร่าเริง, สดใส', category: ' Popular' },
-    { id: 'MnUw1cSnpiLoLhpd3Hqp', name: 'Heather Rey', gender: 'หญิง', desc: 'รีบๆ, เป็นมิตร', category: ' Popular' },
-    { id: 'kPzsL2i3teMYv0FxEYQ6', name: 'Brittney', gender: 'หญิง', desc: 'โซเชียล, สนุก, วัยรุ่น', category: ' Popular' },
-    { id: 'IjnA9kwZJHJ20Fp7Vmy6', name: 'Matthew', gender: 'ชาย', desc: 'สบาย, เป็นมิตร, เนียน', category: ' Popular' },
-    { id: 'KoQQbl9zjAdLgKZjm8Ol', name: 'Pro Narrator', gender: 'ชาย', desc: 'เล่าเรื่องน่าเชื่อ', category: ' Popular' },
-    { id: 'hpp4J3VqNfWAUOO0d1Us', name: 'Bella', gender: 'หญิง', desc: 'มืออาชีพ, สดใส, อบอุ่น', category: ' Popular' },
-    { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', gender: 'ชาย', desc: 'ดุดัน, หนักแน่น', category: ' Popular' },
-    { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian', gender: 'ชาย', desc: 'ทุ้ม, อบอุ่น, ปลอบโยน', category: ' Popular' },
-    { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', gender: 'หญิง', desc: 'สนุก, สดใส, อบอุ่น', category: ' Popular' },
+    // ⭐ เสียงแนะนำ
+    { id: 'UgBBYS2sOqTuMpoF3BR0', name: 'Mark', gender: 'ชาย', desc: 'สบาย, เป็นธรรมชาติ', category: '⭐ แนะนำ' },
+    { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', gender: 'ชาย', desc: 'สดใส, โซเชียลมีเดีย', category: '⭐ แนะนำ' },
+    // 🔥 Popular (Kie / ElevenLabs)
     { id: 'kPzsL2i3teMYv0FxEYQ6', name: 'Brittney', gender: 'หญิง', desc: 'โซเชียล, สนุก, วัยรุ่น', category: '🔥 Popular' },
     { id: 'IjnA9kwZJHJ20Fp7Vmy6', name: 'Matthew', gender: 'ชาย', desc: 'สบาย, เป็นมิตร, เนียน', category: '🔥 Popular' },
     { id: 'KoQQbl9zjAdLgKZjm8Ol', name: 'Pro Narrator', gender: 'ชาย', desc: 'เล่าเรื่องน่าเชื่อ', category: '🔥 Popular' },
@@ -455,7 +445,7 @@ const DEFAULT_ASSISTANT_PERSONAS: AssistantPersonaMap = {
 
 4. [Voice & TTS Guide] — วิเคราะห์อารมณ์ของสคริปต์ และแนะนำการตั้งค่าเสียง โดยบังคับให้เลือกจากรายชื่อเสียงที่มีอยู่จริงเท่านั้น ห้ามแต่งชื่อเสียงขึ้นมาเองเด็ดขาด:
 - ElevenLabs: Mark (สบาย/เป็นธรรมชาติ), Peter (มั่นใจ/เล่าเรื่อง), Hope (ร่าเริง/สดใส), Cassidy (ชัดเจน/มั่นใจ)
-- Gemini TTS: Charon (ทุ้ม/มีพลัง), Fenrir (ดุดัน/จริงจัง), Aoede (นุ่มนวล/เป็นธรรมชาติ), Kore (สดใส/น่าฟัง)
+- Gemini TTS: Kore (หญิง/หนักแน่น/มั่นใจ), Charon (ทุ้ม/มีพลัง), Fenrir (ดุดัน/จริงจัง), Alnilam (หนักแน่น/จริงจัง), Aoede (นุ่มนวล/เป็นธรรมชาติ)
 - Tone เสียง ต้องเขียนเป็นภาษาอังกฤษ prompt เท่านั้น (เช่น Calm, Serious, Mysterious, Confident)
 
 5. [Native AI Image Prompt (Template Creator)] — ออกแบบ "แม่แบบ Template สำหรับสร้างภาพหน้าปก Thumbnail" ที่สอดคล้องกับ DNA ของช่องนี้

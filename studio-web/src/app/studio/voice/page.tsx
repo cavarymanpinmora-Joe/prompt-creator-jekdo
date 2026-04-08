@@ -8,9 +8,10 @@ import { generateTTS, generateVoiceToneRecommendation } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 const GEMINI_VOICES = [
-    { id: "Kore", label: "Kore (ชาย - เป็นทางการ)" },
+    { id: "Kore", label: "Kore (หญิง - หนักแน่น, มั่นใจ)" },
     { id: "Charon", label: "Charon (ชาย - ทรงพลัง)" },
     { id: "Fenrir", label: "Fenrir (ชาย - หนักแน่น)" },
+    { id: "Alnilam", label: "Alnilam (ชาย - หนักแน่น, จริงจัง)" },
     { id: "Aoede", label: "Aoede (หญิง - นุ่มนวล)" },
     { id: "Leda", label: "Leda (หญิง - สดใส)" },
     { id: "Puck", label: "Puck (หญิง - กระฉับกระเฉง)" },
@@ -175,39 +176,37 @@ export default function VoicePage() {
 
 
     return (
-        <div className="step-panel space-y-6 pt-4">
-
-            {/* Short Mode Banner */}
+        <div className="step-panel pt-4">
             {shortMode && (
-                <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-pink-600/20 to-violet-600/20 border border-pink-500/30">
-                    <div className="flex items-center gap-2 text-sm text-pink-200 font-medium">
+                <div className="mb-4 flex items-center justify-between rounded-2xl border border-pink-500/30 bg-gradient-to-r from-pink-600/20 to-violet-600/20 px-4 py-3">
+                    <div className="flex items-center gap-2 text-sm font-medium text-pink-200">
                         🎬 <span>Short Mode เปิดอยู่</span>
                         <span className="text-[10px] text-pink-400/70">(V2: VOICE → TTS | SUB → subtitle | BROLL → ภาพ | TEXT → trigger)</span>
                     </div>
                     <button onClick={() => setShortMode(false)}
-                        className="px-3 py-1 rounded-lg text-xs font-medium bg-white/10 border border-white/20 text-slate-300 hover:bg-white/20 transition-all">
+                        className="rounded-lg border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-slate-300 transition-all hover:bg-white/20">
                         ปิด Short Mode
                     </button>
                 </div>
             )}
 
-            {/* TTS Generation Box (Moved to top) */}
-            <div className="glass-card p-6">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
-                    <h2 className="text-lg font-semibold flex items-center gap-2">
-                        <Mic className="text-purple-400" size={20} />
-                        กล่อง 3: AI สร้างเสียง (TTS)
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(300px,1.5fr)_minmax(0,3.5fr)]">
+                <div className="space-y-4 xl:sticky xl:top-24">
+            <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+                <div className="flex flex-col gap-3">
+                    <div>
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">TTS Control</div>
+                        <h2 className="mt-2 flex items-center gap-2 text-xl font-bold text-white">
+                            <Mic className="text-purple-400" size={20} />
+                            ตั้งค่าก่อนสร้างเสียง
+                        </h2>                        
+                    </div>
+                    <div className="inline-flex items-center gap-2 self-start rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-slate-300">
                         {shortMode && (
-                            <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-600/30 border border-pink-500/40 text-pink-300">🎬 Short Mode (9:16)</span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-600/30 border border-pink-500/40 text-pink-300">🎬 Short Mode</span>
                         )}
-                    </h2>
-                    {parsedChunks.length > 0 && (
-                        <div className="text-sm px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-slate-300 flex items-center gap-2 shadow-inner">
-                            <span>รวมทั้งหมด: <strong className="text-white text-base">{totalChars.toLocaleString()}</strong> ตัวอักษร</span>
-                            <span className="text-white/30">|</span>
-                            <span>{parsedChunks.length} ฉาก</span>
-                        </div>
-                    )}
+                        <span>รวม {totalChars.toLocaleString()} ตัวอักษร</span>
+                    </div>
                 </div>
 
                 <div className="mb-6 flex gap-4 flex-wrap">
@@ -333,29 +332,20 @@ export default function VoicePage() {
                         <><Volume2 size={20} /> สร้างเสียงทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
                     )}
                 </button>
-
-                {/* Audio completion summary */}
-                {parsedChunks.length > 0 && (() => {
-                    const doneCount = parsedChunks.filter(c => c.audioUrl).length;
-                    const color = doneCount === parsedChunks.length ? 'text-green-400 bg-green-500/10 border-green-500/20' : 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20';
-                    return (
-                        <div className={`mt - 4 px - 4 py - 3 rounded - xl border text - sm flex items - center gap - 2 ${color} `}>
-                            <Volume2 size={16} />
-                            เสียงพร้อมแล้ว: <strong>{doneCount}/{parsedChunks.length} ฉาก</strong>
-                            {doneCount === parsedChunks.length && ' ✅ พร้อม Export!'}
-                        </div>
-                    );
-                })()}
             </div>
 
             {/* Tone Generator Panel (Moved below TTS) */}
             {ttsProvider === 'gemini' && (
-                <div className="glass-card p-6 border-l-4 border-l-blue-500">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
-                        <h2 className="text-md font-semibold flex items-center gap-2 text-blue-100">
+                <div className="rounded-[24px] border border-blue-500/20 bg-blue-500/[0.06] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+                    <div className="mb-4 flex flex-col gap-3">
+                        <div>
+                            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-300">Voice Tone</div>
+                            <h2 className="mt-2 flex items-center gap-2 text-xl font-bold text-blue-100">
                             <MessageSquareQuote size={18} className="text-blue-400" />
                             โทนเสียง (Voice Tone Prompt)
-                        </h2>
+                            </h2>
+                            <p className="mt-2 text-sm leading-6 text-slate-300">ให้ AI แนะนำเสียงและโทนพากย์ที่เหมาะกับช่อง แล้วปรับแก้ข้อความแนะนำได้อิสระ</p>
+                        </div>
 
                         <button
                             onClick={handleGenerateTone}
@@ -378,11 +368,25 @@ export default function VoicePage() {
                 </div>
             )}
 
+            <div className="studio-nav-row">
+                <button onClick={() => { setStep(2); router.push("/studio/script"); }} className="flex-1 py-2.5 rounded-xl text-sm font-medium text-slate-400 border border-white/10 hover:bg-white/5 transition-all flex items-center justify-center gap-2">
+                    <ArrowLeft size={14} /> กลับ
+                </button>
+                <button onClick={() => { setStep(4); router.push("/studio/visuals"); }} className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center justify-center gap-2">
+                    ถัดไป: สร้างภาพ <ArrowRight size={14} />
+                </button>
+            </div>
+                </div>
+
+                <div className="space-y-4">
             {/* Per-scene chunks */}
             {parsedChunks.length === 0 ? (
-                <div className="glass-card p-8 text-center text-slate-500">
-                    ← กรุณากลับไปสร้างบทที่ กล่อง 2 ก่อน
-
+                <div className="rounded-[24px] border border-dashed border-white/12 bg-white/[0.03] p-8 text-center shadow-[0_16px_50px_rgba(0,0,0,0.12)]">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/10 text-purple-300">
+                        <Volume2 size={24} />
+                    </div>
+                    <h3 className="mt-4 text-xl font-bold text-white">ยังไม่มีฉากสำหรับสร้างเสียง</h3>
+                    <p className="mt-2 text-sm leading-6 text-slate-400">กรุณากลับไปสร้างบทที่ Step 2 ก่อน แล้วรายการเสียงทั้งหมดจะมาแสดงทางฝั่งนี้</p>
                 </div>
             ) : (
                 <div className="space-y-4">
@@ -510,15 +514,7 @@ export default function VoicePage() {
                     ))}
                 </div>
             )}
-
-            {/* Navigation */}
-            <div className="flex gap-3">
-                <button onClick={() => { setStep(2); router.push("/studio/script"); }} className="flex-1 py-2.5 rounded-xl text-sm font-medium text-slate-400 border border-white/10 hover:bg-white/5 transition-all flex items-center justify-center gap-2">
-                    <ArrowLeft size={14} /> กลับ
-                </button>
-                <button onClick={() => { setStep(4); router.push("/studio/visuals"); }} className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center justify-center gap-2">
-                    ถัดไป: สร้างภาพ <ArrowRight size={14} />
-                </button>
+                </div>
             </div>
             <LoadingOverlay show={generatingAll} title="🎙️ กำลังสร้างเสียง..." subtitle="กำลังแปลงข้อความเป็นเสียงพูดทีละฉาก" progress={generatingProgress} />
         </div>

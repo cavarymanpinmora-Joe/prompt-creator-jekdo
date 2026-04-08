@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Scroll, Loader2, ArrowLeft, ArrowRight, PenLine } from "lucide-react";
+import { Scroll, Loader2, ArrowLeft, ArrowRight } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, SceneChunk, VisualCue } from "@/lib/store";
 import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
@@ -217,81 +217,63 @@ ${lengthInstruction}
     }
 
     return (
-        <div className="step-panel space-y-6 pt-4">
-            <div className="glass-card p-6">
-                <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                    <Scroll className="text-violet-400" size={20} />
-                    กล่อง 2: AI สร้างบท (Script Engine)
-                </h2>
-
-                <div className="space-y-4">
-                    {/* Persona selector */}
-                    <div>
-                        <label className="block text-sm text-slate-400 mb-2">
-                            บทบาทที่เลือก (Studio Persona)
-                            <span className="ml-2 text-xs text-slate-500">— จัดการบทบาทได้ในไอคอนด้านบนของ Step 1</span>
-                        </label>
-                        <select
-                            value={activeStudioPersona}
-                            onChange={(e) => setActiveStudioPersona(e.target.value)}
-                            className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-400"
-                        >
-                            <option value="">— ใช้ Default Script Writer —</option>
-                            {personaNames.map((name) => (
-                                <option key={name} value={name} className="bg-gray-900">{name}</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm text-slate-400 mb-2">หัวข้อที่เลือก</label>
-                        <textarea
-                            rows={2}
-                            value={topicInput}
-                            onChange={(e) => setTopicInput(e.target.value)}
-                            placeholder="หัวข้อจะถูกใส่อัตโนมัติจาก Step 1 หรือพิมพ์เองได้เลย..."
-                        />
-                    </div>
-
-                    {hookStyle && (
-                        <div className="bg-violet-500/10 border border-violet-500/20 rounded-xl px-4 py-2.5">
-                            <p className="text-xs text-violet-400/70">
-                                <span className="text-violet-300 font-medium">Hook Style:</span> {HOOK_STYLES[hookStyle]?.label}
-                                <span className="ml-2 text-slate-500">— {HOOK_STYLES[hookStyle]?.description}</span>
-                            </p>
+        <div className="step-panel min-h-[calc(100vh-132px)] pt-4">
+            <div className="grid min-h-[calc(100vh-148px)] items-start gap-6 xl:grid-cols-[minmax(300px,1.5fr)_minmax(0,3.5fr)] xl:items-stretch">
+                <div className="space-y-4 xl:sticky xl:top-24">
+                    <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+                        <div>
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Script Setup</div>
+                            <h2 className="mt-2 text-xl font-bold text-white">ตั้งค่าก่อนให้ AI เขียนบท</h2>                            
                         </div>
-                    )}
-                </div>
 
-                {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
+                        <div className="mt-5 space-y-4">
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-slate-200">บทบาทที่เลือก</label>
+                                <p className="mb-3 text-xs text-slate-500">จัดการ Persona เพิ่มเติมได้จาก Step 1</p>
+                                <select
+                                    value={activeStudioPersona}
+                                    onChange={(e) => setActiveStudioPersona(e.target.value)}
+                                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-violet-400"
+                                >
+                                    <option value="">— ใช้ Default Script Writer —</option>
+                                    {personaNames.map((name) => (
+                                        <option key={name} value={name} className="bg-gray-900">{name}</option>
+                                    ))}
+                                </select>
+                            </div>
 
-                <button
-                    onClick={handleGenerate}
-                    disabled={loading}
-                    className="mt-4 w-full py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-600/80 to-indigo-600/80 hover:from-violet-500/80 hover:to-indigo-500/80 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                    {loading ? <><Loader2 size={16} className="animate-spin" /> กำลังสร้างบท...</> : <><Scroll size={16} /> สร้างบท</>}
-                </button>
-            </div>
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-slate-200">หัวข้อที่เลือก</label>
+                                <textarea
+                                    rows={4}
+                                    value={topicInput}
+                                    onChange={(e) => setTopicInput(e.target.value)}
+                                    placeholder="หัวข้อจะถูกใส่อัตโนมัติจาก Step 1 หรือพิมพ์เองได้เลย..."
+                                    className="w-full min-h-[112px] rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-violet-400 resize-none"
+                                />
+                            </div>
 
-            {/* Script Output */}
-            {scriptText && (
-                <div className="glass-card p-6">
-                    <div className="flex items-center justify-between mb-3">
-                        <h3 className="font-semibold flex items-center gap-2">
-                            <PenLine size={16} className="text-violet-400" /> Script Output
-                        </h3>
-                        <span className="text-xs text-slate-500">{scriptText.length.toLocaleString()} ตัวอักษร</span>
+                            <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-300">
+                                <div className="text-xs text-slate-500">Hook Style</div>
+                                <div className="mt-1 font-semibold text-white">{hookStyle ? HOOK_STYLES[hookStyle]?.label : "ยังไม่ได้เลือก"}</div>
+                                {hookStyle && (
+                                    <p className="mt-2 text-xs leading-5 text-slate-400">{HOOK_STYLES[hookStyle]?.description}</p>
+                                )}
+                            </div>
+
+                            {error && <p className="text-sm text-red-400">{error}</p>}
+
+                            <button
+                                onClick={handleGenerate}
+                                disabled={loading}
+                                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:from-violet-500 hover:to-indigo-500 disabled:opacity-50"
+                            >
+                                {loading ? <><Loader2 size={16} className="animate-spin" /> กำลังสร้างบท...</> : <><Scroll size={16} /> สร้างบท</>}
+                            </button>
+                        </div>
                     </div>
-                    <textarea
-                        rows={14}
-                        value={scriptText}
-                        onChange={(e) => setScriptText(e.target.value)}
-                        className="font-mono text-xs"
-                    />
 
-                    {/* Navigation */}
-                    <div className="flex gap-3 mt-4">
+                    <div className="studio-nav-row">
                         <button
                             onClick={() => { setStep(1); router.push("/studio"); }}
                             className="flex-1 py-2.5 rounded-xl text-sm font-medium text-slate-400 border border-white/10 hover:bg-white/5 transition-all flex items-center justify-center gap-2"
@@ -300,13 +282,37 @@ ${lengthInstruction}
                         </button>
                         <button
                             onClick={goNext}
-                            className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center justify-center gap-2"
+                            disabled={!scriptText}
+                            className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:hover:from-purple-600 disabled:hover:to-indigo-600"
                         >
                             ถัดไป: สร้างเสียง <ArrowRight size={14} />
                         </button>
                     </div>
                 </div>
-            )}
+
+                <div className="space-y-4 xl:flex xl:h-full xl:flex-col">
+                    {scriptText ? (
+                        <>
+                            <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[0_16px_50px_rgba(0,0,0,0.16)] xl:flex xl:h-full xl:flex-col">
+                            <textarea
+                                rows={18}
+                                value={scriptText}
+                                onChange={(e) => setScriptText(e.target.value)}
+                                className="custom-scrollbar min-h-[440px] w-full rounded-[20px] border border-white/5 bg-[#0a0a14] px-5 py-4 font-mono text-[12px] leading-6 text-white/90 shadow-inner shadow-black/30 focus:outline-none focus:border-violet-400/70 xl:min-h-0 xl:flex-1"
+                            />
+                            </div>
+                        </>
+                    ) : (
+                        <div className="rounded-[24px] border border-dashed border-white/12 bg-white/[0.03] p-8 text-center shadow-[0_16px_50px_rgba(0,0,0,0.12)]">
+                            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-300">
+                                <Scroll size={24} />
+                            </div>
+                            <h3 className="mt-4 text-xl font-bold text-white">ยังไม่มีสคริปต์ที่สร้างไว้</h3>
+                            <p className="mt-2 text-sm leading-6 text-slate-400">กรอกหัวข้อทางซ้ายแล้วกด `สร้างบท` เพื่อให้ AI สร้างสคริปต์ จากนั้นผลลัพธ์จะมาแสดงในฝั่งนี้ทั้งหมด</p>
+                        </div>
+                    )}
+                </div>
+            </div>
 
             <LoadingOverlay show={loading} title="📝 กำลังสร้างสคริปต์..." subtitle="AI กำลังเขียนบทตาม Persona ของคุณ อาจใช้เวลา 30-60 วินาที" />
         </div>

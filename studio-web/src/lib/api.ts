@@ -1046,9 +1046,10 @@ export async function generateVoiceToneRecommendation(script: string, personaPro
 คุณคือผู้เชี่ยวชาญด้าน Voice Acting Director หน้าที่ของคุณคือการวิเคราะห์สคริปต์คลิป YouTube และ DNA ของช่อง เพื่อเขียน "คำสั่งบอกอารมณ์และน้ำเสียง (Voice Tone Prompt)" สั้นๆ ให้กับ AI นักพากย์เสียง
 
 พร้อมทั้งเลือก "เสียงพากย์ (Voice ID)" ที่เหมาะสมที่สุดจากรายการนี้:
-- Kore (ชาย - เป็นทางการ)
+- Kore (หญิง - หนักแน่น, มั่นใจ)
 - Charon (ชาย - ทรงพลัง)
 - Fenrir (ชาย - หนักแน่น)
+- Alnilam (ชาย - หนักแน่น, จริงจัง)
 - Aoede (หญิง - นุ่มนวล)
 - Leda (หญิง - สดใส)
 - Puck (หญิง - กระฉับกระเฉง)

@@ -185,194 +185,200 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
         reader.readAsDataURL(file);
     };
 
+    const activeSceneCount = parsedChunks.filter((_, idx) => activeChunks[idx] !== false).length;
+    const totalVisualTargets = parsedChunks.reduce((count, chunk) => count + (chunk.visualCues && chunk.visualCues.length > 0 ? chunk.visualCues.length : 1), 0);
+    const enabledVisualTargets = parsedChunks.reduce((count, chunk, chunkIdx) => {
+        if (chunk.visualCues && chunk.visualCues.length > 0) {
+            return count + chunk.visualCues.filter((_, cueIdx) => activeCues[`${chunkIdx}-${cueIdx}`] !== false).length;
+        }
+        return count + (activeCues[`${chunkIdx}-default`] !== false ? 1 : 0);
+    }, 0);
+
     return (
-        <div className="step-panel space-y-6 pt-4">
-            {/* Settings bar */}
-            <div className="glass-card p-4 flex gap-4 flex-wrap">
-                <div className="flex-1 min-w-[180px]">
-                    <label className="block text-xs text-slate-400 mb-1">สัดส่วนภาพ (Aspect Ratio) {shortMode && <span className="text-pink-400 font-medium">🎬 Short Mode</span>}</label>
-                    <select value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={shortMode}>
-                        <option value="1:1">Square (1:1)</option>
-                        <option value="9:16">Vertical (9:16) - Shorts</option>
-                        <option value="16:9">Horizontal (16:9) - YouTube (Flux/Kie)</option>
-                    </select>
-                </div>
-                <div className="flex-1 min-w-[200px]">
-                    <label className="block text-xs text-slate-400 mb-1">เลือกค่าย (Provider)</label>
-                    <select
-                        value={imageProvider}
-                        onChange={(e) => setSettings({ imageProvider: e.target.value as 'flux' | 'kie' | 'google' | 'wavespeed' })}
-                        className="w-full mb-3 bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
-                    >
-                        <option value="google">🔷 Google AI</option>
-                        <option value="kie">🟣 Kie.ai</option>
-                        <option value="flux">⚡ Flux / Phoenix</option>
-                        <option value="wavespeed">🌊 WaveSpeed</option>
-                    </select>
-
-                    <label className="block text-xs text-slate-400 mb-1">ผู้ช่วยถ่ายภาพ (AI Model)</label>
-                    {imageProvider === 'flux' && (
-                        <select
-                            value={fluxModel}
-                            onChange={(e) => setSettings({ fluxModel: e.target.value })}
-                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
-                        >
-                            <option value="flux">FLUX (เร็ว & เนียน)</option>
-                            <option value="phoenix">Phoenix (Cinematic)</option>
-                        </select>
-                    )}
-                    {imageProvider === 'flux' && (
-                        <div className="mt-3">
-                            <label className="block text-[10px] text-slate-500 mb-1">Flux Base URL (สำหรับ Phoenix)</label>
-                            <input
-                                type="text"
-                                value={fluxBaseUrl}
-                                onChange={(e) => setSettings({ fluxBaseUrl: e.target.value })}
-                                placeholder="https://your-flux-api.com"
-                                className="w-full bg-[#0d1117] border border-slate-700/50 rounded-lg px-3 py-1.5 text-xs text-amber-200/80 placeholder:text-slate-600 focus:border-amber-500/50 outline-none transition-colors"
-                            />
+        <div className="step-panel pt-4">
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(300px,1.5fr)_minmax(0,3.5fr)]">
+                <div className="space-y-4 xl:sticky xl:top-24">
+                    <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+                        <div>
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Image Settings</div>
+                            <h2 className="mt-2 text-xl font-bold text-white">ตั้งค่าการสร้างภาพ</h2>                            
                         </div>
-                    )}
-                    {imageProvider === 'kie' && (
-                        <select
-                            value={kieImageModel}
-                            onChange={(e) => setSettings({ kieImageModel: e.target.value })}
-                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
-                        >
-                            <option value="nano-banana-2">nano-banana-2</option>
-                            <option value="gpt-image-1.5">GPT-Image-1.5</option>
-                        </select>
-                    )}
-                    {imageProvider === 'google' && (
-                        <select
-                            value={googleImageModel}
-                            onChange={(e) => setSettings({ googleImageModel: e.target.value })}
-                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
-                        >
-                            <option value="gemini-3.1-flash-image-preview">nano-banana-2</option>
-                        </select>
-                    )}
-                    {imageProvider === 'wavespeed' && (
-                        <select
-                            value={wavespeedImageModel}
-                            onChange={(e) => setSettings({ wavespeedImageModel: e.target.value })}
-                            className="w-full bg-[#111827] border border-slate-700/50 rounded-lg px-3 py-2 text-sm text-white"
-                        >
-                            <option value="wavespeed-ai/z-image/turbo">Z-Image Turbo (เร็ว)</option>
-                            <option value="wavespeed-ai/flux-2-klein-9b/text-to-image">FLUX.2 Klein 9B (คุณภาพสูง)</option>
-                            <option value="google/nano-banana-2/text-to-image">Google Nano Banana 2</option>
-                        </select>
-                    )}
-                </div>
-            </div>
+                        <div className="mt-5 space-y-4">
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-slate-200">สัดส่วนภาพ {shortMode && <span className="text-pink-400 font-medium">🎬 Short Mode</span>}</label>
+                                <select value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={shortMode} className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-400">
+                                    <option value="1:1">Square (1:1)</option>
+                                    <option value="9:16">Vertical (9:16) - Shorts</option>
+                                    <option value="16:9">Horizontal (16:9) - YouTube (Flux/Kie)</option>
+                                </select>
+                            </div>
 
-            {/* Visual Flow Mode Selector */}
-            <div className="glass-card p-4" style={{ background: "linear-gradient(135deg, rgba(16,185,129,0.07), rgba(5,150,105,0.04))", borderColor: "rgba(16,185,129,0.25)" }}>
-                <div className="flex items-center gap-2 mb-3">
-                    <span className="text-emerald-400">🎬</span>
-                    <label className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Visual Flow Mode</label>
-                </div>
-                <div className="flex gap-3">
-                    {/* DNA Cover Loop */}
-                    <button
-                        id="flow-mode-dna"
-                        type="button"
-                        onClick={() => setVisualFlowMode('dna_cover_loop')}
-                        className={`flex-1 relative py-3 px-4 rounded-xl border-2 text-left transition-all duration-200 ${
-                            visualFlowMode !== 'story_flow'
-                                ? 'border-emerald-500/70 bg-emerald-500/10 shadow-lg shadow-emerald-500/10'
-                                : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/20'
-                        }`}
-                    >
-                        {visualFlowMode !== 'story_flow' && (
-                            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/60" />
-                        )}
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="text-base">🧬</span>
-                            <span className="text-sm font-semibold text-white">DNA Cover Loop</span>
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-slate-200">เลือกค่าย (Provider)</label>
+                                <select
+                                    value={imageProvider}
+                                    onChange={(e) => setSettings({ imageProvider: e.target.value as 'flux' | 'kie' | 'google' | 'wavespeed' })}
+                                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-400"
+                                >
+                                    <option value="google">🔷 Google AI</option>
+                                    <option value="kie">🟣 Kie.ai</option>
+                                    <option value="flux">⚡ Flux / Phoenix</option>
+                                    <option value="wavespeed">🌊 WaveSpeed</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-slate-200">ผู้ช่วยถ่ายภาพ (AI Model)</label>
+                                {imageProvider === 'flux' && (
+                                    <select
+                                        value={fluxModel}
+                                        onChange={(e) => setSettings({ fluxModel: e.target.value })}
+                                        className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white"
+                                    >
+                                        <option value="flux">FLUX (เร็ว & เนียน)</option>
+                                        <option value="phoenix">Phoenix (Cinematic)</option>
+                                    </select>
+                                )}
+                                {imageProvider === 'flux' && (
+                                    <div className="mt-3">
+                                        <label className="mb-2 block text-xs text-slate-500">Flux Base URL (สำหรับ Phoenix)</label>
+                                        <input
+                                            type="text"
+                                            value={fluxBaseUrl}
+                                            onChange={(e) => setSettings({ fluxBaseUrl: e.target.value })}
+                                            placeholder="https://your-flux-api.com"
+                                            className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-xs text-amber-200/80 placeholder:text-slate-600 focus:border-amber-500/50 outline-none transition-colors"
+                                        />
+                                    </div>
+                                )}
+                                {imageProvider === 'kie' && (
+                                    <select
+                                        value={kieImageModel}
+                                        onChange={(e) => setSettings({ kieImageModel: e.target.value })}
+                                        className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white"
+                                    >
+                                        <option value="nano-banana-2">nano-banana-2</option>
+                                        <option value="gpt-image-1.5">GPT-Image-1.5</option>
+                                    </select>
+                                )}
+                                {imageProvider === 'google' && (
+                                    <select
+                                        value={googleImageModel}
+                                        onChange={(e) => setSettings({ googleImageModel: e.target.value })}
+                                        className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white"
+                                    >
+                                        <option value="gemini-3.1-flash-image-preview">nano-banana-2</option>
+                                    </select>
+                                )}
+                                {imageProvider === 'wavespeed' && (
+                                    <select
+                                        value={wavespeedImageModel}
+                                        onChange={(e) => setSettings({ wavespeedImageModel: e.target.value })}
+                                        className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white"
+                                    >
+                                        <option value="wavespeed-ai/z-image/turbo">Z-Image Turbo (เร็ว)</option>
+                                        <option value="wavespeed-ai/flux-2-klein-9b/text-to-image">FLUX.2 Klein 9B (คุณภาพสูง)</option>
+                                        <option value="google/nano-banana-2/text-to-image">Google Nano Banana 2</option>
+                                    </select>
+                                )}
+                            </div>
+
+                            <button
+                                onClick={generateAll}
+                                disabled={generatingAll || !!generatingIdx || parsedChunks.length === 0}
+                                className="w-full py-3.5 rounded-2xl font-semibold text-amber-300 bg-amber-600/20 border border-amber-500/30 hover:bg-amber-600/30 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                            >
+                                {generatingAll ? (
+                                    <><Loader2 size={16} className="animate-spin" /> กำลังสร้างทั้งหมด...{generatingProgress ? ` (${generatingProgress.current}/${generatingProgress.total})` : ''}</>
+                                ) : (
+                                    <><Wand2 size={16} /> สร้างภาพทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
+                                )}
+                            </button>
+
+                            {error && <p className="text-sm text-red-400">{error}</p>}
                         </div>
-                        <p className="text-[10px] text-slate-400 leading-relaxed">
-                            วนกลับ DNA Cover หลังทุก B-Roll<br />(พฤติกรรมเดิม — Default)
-                        </p>
-                    </button>
-
-                    {/* Story Flow */}
-                    <button
-                        id="flow-mode-story"
-                        type="button"
-                        onClick={() => setVisualFlowMode('story_flow')}
-                        className={`flex-1 relative py-3 px-4 rounded-xl border-2 text-left transition-all duration-200 ${
-                            visualFlowMode === 'story_flow'
-                                ? 'border-violet-500/70 bg-violet-500/10 shadow-lg shadow-violet-500/10'
-                                : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/20'
-                        }`}
-                    >
-                        {visualFlowMode === 'story_flow' && (
-                            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-violet-400 shadow-sm shadow-violet-400/60" />
-                        )}
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="text-base">🌊</span>
-                            <span className="text-sm font-semibold text-white">Story Flow</span>
-                        </div>
-                        <p className="text-[10px] text-slate-400 leading-relaxed">
-                            ค้าง B-Roll จนกว่า Trigger ถัดไป<br />ไม่วนกลับ DNA Cover
-                        </p>
-                    </button>
-                </div>
-                {visualFlowMode === 'story_flow' && (
-                    <p className="mt-2.5 text-[10px] text-violet-400/80 flex items-center gap-1.5">
-                        <span>⚡</span> Story Flow เปิดอยู่ — B-Roll จะค้างต่อเนื่องและไม่ย้อนกลับ DNA Cover ระหว่าง Scene
-                    </p>
-                )}
-            </div>
-
-            {/* DNA Cover Upload */}
-            <div className="glass-card p-4" style={{ background: "linear-gradient(135deg, rgba(139,92,246,0.1), rgba(79,70,229,0.05))", borderColor: "rgba(139,92,246,0.3)" }}>
-                <h3 className="font-semibold text-purple-300 mb-3 flex items-center gap-2">
-                    <span>🧬</span> อัพโหลด DNA Cover Image (พื้นหลัง Layer 0)
-                </h3>
-                <div className="flex items-center gap-4">
-                    <div className="w-40 h-24 rounded-lg overflow-hidden bg-black/30 border border-white/10 flex-shrink-0 flex items-center justify-center relative group">
-                        {dnaCoverUrl
-                            ? (
-                                <>
-                                    <img src={dnaCoverUrl} alt="DNA Cover" className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setEnlargedImage(dnaCoverUrl)} />
-                                    <button onClick={(e) => { e.stopPropagation(); setDnaCover(null, null); }} className="absolute top-1 right-1 bg-red-500/80 hover:bg-red-500 text-white rounded-md p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-md backdrop-blur-sm">
-                                        <X size={14} />
-                                    </button>
-                                </>
-                            )
-                            : <ImageIcon size={24} className="text-white/20" />}
                     </div>
-                    <div className="flex flex-col gap-2">
-                        <button onClick={() => dnaInputRef.current?.click()} className="px-4 py-2 rounded-lg text-sm font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-2">
-                            <Upload size={14} /> อัพโหลดภาพปก DNA
+
+                    <div className="rounded-[24px] border border-emerald-500/20 bg-emerald-500/[0.05] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+                        <div className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300">Visual Flow</div>
+                        <h3 className="mt-2 text-lg font-bold text-white">เลือกโหมดการไหลของภาพ</h3>
+                        <div className="mt-4 grid gap-3">
+                            <button
+                                id="flow-mode-dna"
+                                type="button"
+                                onClick={() => setVisualFlowMode('dna_cover_loop')}
+                                className={`rounded-2xl border px-4 py-3 text-left transition-all ${visualFlowMode !== 'story_flow' ? 'border-emerald-500/70 bg-emerald-500/10' : 'border-white/10 bg-black/20 hover:bg-white/[0.04]'}`}
+                            >
+                                <div className="text-sm font-semibold text-white">🧬 DNA Cover Loop</div>
+                                <p className="mt-1 text-xs leading-5 text-slate-400">วนกลับ DNA Cover หลังทุก B-Roll</p>
+                            </button>
+                            <button
+                                id="flow-mode-story"
+                                type="button"
+                                onClick={() => setVisualFlowMode('story_flow')}
+                                className={`rounded-2xl border px-4 py-3 text-left transition-all ${visualFlowMode === 'story_flow' ? 'border-violet-500/70 bg-violet-500/10' : 'border-white/10 bg-black/20 hover:bg-white/[0.04]'}`}
+                            >
+                                <div className="text-sm font-semibold text-white">🌊 Story Flow</div>
+                                <p className="mt-1 text-xs leading-5 text-slate-400">ค้าง B-Roll จนกว่า Trigger ถัดไป</p>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="studio-nav-row">
+                        <button onClick={() => { setStep(3); router.push("/studio/voice"); }} className="flex-1 py-2.5 rounded-xl text-sm font-medium text-slate-400 border border-white/10 hover:bg-white/5 transition-all flex items-center justify-center gap-2">
+                            <ArrowLeft size={14} /> กลับ
+                        </button>
+                        <button onClick={() => { setStep(5); router.push("/studio/export"); }} className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-amber-500/80 to-orange-500/80 hover:from-amber-400/80 hover:to-orange-400/80 transition-all flex items-center justify-center gap-2">
+                            ถัดไป: ส่งออก <ArrowRight size={14} />
                         </button>
                     </div>
                 </div>
-                <input ref={dnaInputRef} type="file" accept="image/*" className="hidden" onChange={handleDnaUpload} />
-            </div>
 
-            {/* Generate All */}
-            <button
-                onClick={generateAll}
-                disabled={generatingAll || !!generatingIdx || parsedChunks.length === 0}
-                className="w-full py-3 rounded-xl font-semibold text-amber-300 bg-amber-600/20 border border-amber-500/30 hover:bg-amber-600/30 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-                {generatingAll ? (
-                    <><Loader2 size={16} className="animate-spin" /> กำลังสร้างทั้งหมด...{generatingProgress ? ` (${generatingProgress.current}/${generatingProgress.total})` : ''}</>
-                ) : (
-                    <><Wand2 size={16} /> สร้างภาพทั้งหมด{parsedChunks.length > 0 ? ` (${parsedChunks.length} ฉาก)` : ''}</>
-                )}
-            </button>
-            {error && <p className="text-red-400 text-sm">{error}</p>}
-
-
+                <div className="space-y-4">
             {/* Per-scene cards - New Horizontal Design */}
             {parsedChunks.length === 0 ? (
-                <div className="glass-card p-8 text-center text-slate-500">← กรุณากลับไปสร้างบทที่ กล่อง 2 ก่อน</div>
+                <div className="rounded-[24px] border border-dashed border-white/12 bg-white/[0.03] p-8 text-center shadow-[0_16px_50px_rgba(0,0,0,0.12)]">← กรุณากลับไปสร้างบทที่ กล่อง 2 ก่อน</div>
             ) : (
                 <div className="space-y-4">
+                    <div className="overflow-hidden rounded-xl border border-fuchsia-500/20 bg-fuchsia-500/[0.05] backdrop-blur-sm">
+                        <div className="flex items-center justify-between border-b border-fuchsia-500/20 bg-fuchsia-950/20 px-5 py-3.5">
+                            <span className="flex items-center gap-2 text-sm font-semibold text-fuchsia-100">
+                                <span className="text-fuchsia-300">🧬</span> DNA Cover
+                            </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-4 py-3 px-5 transition-all hover:bg-white/[0.02]">
+                            <div className="flex items-center gap-4 w-5/12 min-w-[280px]">
+                                <div className="relative flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-fuchsia-500/30 bg-black/60 group">
+                                    {dnaCoverUrl ? (
+                                        <>
+                                            <img src={dnaCoverUrl} alt="DNA Cover" className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setEnlargedImage(dnaCoverUrl)} />
+                                            <button onClick={(e) => { e.stopPropagation(); setDnaCover(null, null); }} className="absolute top-1 right-1 bg-red-500/80 hover:bg-red-500 text-white rounded-md p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-md backdrop-blur-sm">
+                                                <X size={14} />
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <ImageIcon size={24} className="text-fuchsia-200/30" />
+                                    )}
+                                </div>
+                                <span className="line-clamp-2 text-sm font-medium text-fuchsia-200/90">ภาพบรรยากาศหลัก (DNA Cover Fallback)</span>
+                            </div>
+
+                            <div className="w-2/12 min-w-[100px]">
+                                <span className={`text-[10px] ${dnaCoverUrl ? 'text-green-400' : 'text-slate-500'}`}>
+                                    {dnaCoverUrl ? '✅ อัปโหลดแล้ว' : 'ยังไม่ได้อัปโหลด'}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-1 justify-end min-w-[280px]">
+                                <label className="px-3 py-1.5 rounded-md text-[10px] font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                                    <Upload size={12} /> อัพโหลดภาพ
+                                    <input ref={dnaInputRef} type="file" className="hidden" accept="image/*" onChange={handleDnaUpload} />
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
                     {parsedChunks.map((chunk, i) => (
                         <div key={i} className="bg-[#12121a]/60 border border-white/5 rounded-xl overflow-hidden backdrop-blur-sm">
                             <div className="px-5 py-3.5 bg-black/40 border-b border-white/5 flex items-center justify-between">
@@ -540,15 +546,7 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                     ))}
                 </div>
             )}
-
-            {/* Navigation */}
-            <div className="flex gap-3">
-                <button onClick={() => { setStep(3); router.push("/studio/voice"); }} className="flex-1 py-2.5 rounded-xl text-sm font-medium text-slate-400 border border-white/10 hover:bg-white/5 transition-all flex items-center justify-center gap-2">
-                    <ArrowLeft size={14} /> กลับ
-                </button>
-                <button onClick={() => { setStep(5); router.push("/studio/export"); }} className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-amber-500/80 to-orange-500/80 hover:from-amber-400/80 hover:to-orange-400/80 transition-all flex items-center justify-center gap-2">
-                    ถัดไป: ส่งออก <ArrowRight size={14} />
-                </button>
+                </div>
             </div>
 
             {/* Image Modal Lightbox */}
