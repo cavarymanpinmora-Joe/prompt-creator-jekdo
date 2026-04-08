@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { usePersonaStore, useStoryEngineStore, useSettingsStore, StoryPersonaData, PackagingPersona } from '@/lib/store';
-import { callAI } from '@/lib/api';
+import { usePersonaStore, useStoryEngineStore, StoryPersonaData, PackagingPersona } from '@/lib/store';
+import { callAI, getActiveTextAIConfig } from '@/lib/api';
 
 const LENGTH_MAP: Record<string, { min: number; max: number; label: string }> = {
     '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
@@ -203,9 +203,8 @@ export default function StoryPage() {
     async function handleGenerateStory() {
         if (!persona) return alert('กรุณาเลือกบทบาทก่อน');
         if (!topicInput.trim()) return alert('กรุณาพิมพ์หัวข้อ/เนื้อหาที่ต้องการ');
-        const { geminiApiKey, openaiApiKey, aiProvider } = useSettingsStore.getState();
-        const apiKey = aiProvider === 'openai' ? openaiApiKey : geminiApiKey;
-        if (!apiKey) return alert('กรุณาตั้งค่า API Key ใน Settings');
+        const { apiKey, label } = getActiveTextAIConfig();
+        if (!apiKey) return alert(`กรุณาตั้งค่า ${label} ใน Settings`);
 
         setIsGeneratingStory(true);
         try {
@@ -224,9 +223,8 @@ export default function StoryPage() {
         if (!storyResult) return alert('กรุณาสร้างบทก่อน');
         const pkgPersona = packagingPersonas[activePackagingIndex];
         if (!pkgPersona) return alert('กรุณาเลือก Packaging Persona');
-        const { geminiApiKey, openaiApiKey, aiProvider } = useSettingsStore.getState();
-        const apiKey = aiProvider === 'openai' ? openaiApiKey : geminiApiKey;
-        if (!apiKey) return alert('กรุณาตั้งค่า API Key ใน Settings');
+        const { apiKey, label } = getActiveTextAIConfig();
+        if (!apiKey) return alert(`กรุณาตั้งค่า ${label} ใน Settings`);
 
         setIsGeneratingPkg(true);
         try {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Scroll, Loader2, ArrowLeft, ArrowRight, PenLine } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, SceneChunk, VisualCue } from "@/lib/store";
-import { callAI, HARDCODED_SCRIPT_RULES } from "@/lib/api";
+import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 // Parse script into scene chunks by [ON-SCREEN TEXT] markers
@@ -89,7 +89,7 @@ const HOOK_STYLES: Record<string, { label: string; description: string; structur
 export default function ScriptPage() {
     const router = useRouter();
     const { topicInput, setTopicInput, scriptText, setScriptText, parsedChunks, setParsedChunks, setStep, length, hookStyle } = useStudioStore();
-    const { geminiApiKey, hostGender } = useSettingsStore();
+    const { hostGender } = useSettingsStore();
     const { studioPersonas, activeStudioPersona, setActiveStudioPersona } = usePersonaStore();
 
     const [loading, setLoading] = useState(false);
@@ -100,7 +100,8 @@ export default function ScriptPage() {
 
     async function handleGenerate() {
         if (!topicInput.trim()) return setError("กรุณาระบุหัวข้อ");
-        if (!geminiApiKey) return setError("กรุณาใส่ Gemini API Key");
+        const { apiKey, label } = getActiveTextAIConfig();
+        if (!apiKey) return setError(`กรุณาใส่ ${label}`);
         setError(""); setLoading(true);
         try {
             // Map minutes to character ranges (from main.js legacy)

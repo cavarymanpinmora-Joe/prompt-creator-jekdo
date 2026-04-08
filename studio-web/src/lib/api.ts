@@ -56,14 +56,55 @@ export const HARDCODED_SCRIPT_RULES = `
 
 // ── Text AI ────────────────────────────────────────────────────────────────
 
-export async function callAI(prompt: string): Promise<string> {
-    const { aiProvider, geminiApiKey, geminiModel, openaiApiKey, openaiModel } =
-        useSettingsStore.getState();
+export function getActiveTextAIConfig() {
+    const {
+        aiProvider,
+        geminiApiKey,
+        geminiModel,
+        openaiApiKey,
+        openaiModel,
+        wavespeedLlmApiKey,
+        wavespeedLlmModel,
+    } = useSettingsStore.getState();
 
     if (aiProvider === 'openai') {
-        return callOpenAI(prompt, openaiApiKey, openaiModel);
+        return {
+            provider: aiProvider,
+            apiKey: openaiApiKey,
+            model: openaiModel,
+            label: 'OpenAI API Key',
+        };
     }
-    return callGemini(prompt, geminiApiKey, geminiModel);
+
+    if (aiProvider === 'wavespeed') {
+        return {
+            provider: aiProvider,
+            apiKey: wavespeedLlmApiKey,
+            model: wavespeedLlmModel,
+            label: 'WaveSpeed LLM API Key',
+        };
+    }
+
+    return {
+        provider: aiProvider,
+        apiKey: geminiApiKey,
+        model: geminiModel,
+        label: 'Gemini API Key',
+    };
+}
+
+export async function callAI(prompt: string): Promise<string> {
+    const { provider, apiKey, model } = getActiveTextAIConfig();
+
+    if (provider === 'openai') {
+        return callOpenAI(prompt, apiKey, model);
+    }
+
+    if (provider === 'wavespeed') {
+        return callWaveSpeedLlm(prompt, apiKey, model);
+    }
+
+    return callGemini(prompt, apiKey, model);
 }
 
 // ── Auto Persona Generation ───────────────────────────────────────────────
@@ -245,10 +286,10 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 แต่ละ Angle มีหลักการดังนี้:
 - A (สายขยี้/Pain): โจมตี Pain Point โดยตรง ทำให้คนรู้สึกเจ็บปวดหรือกลัวทันทีที่อ่าน ใช้คำที่แสบสันและดิบ
 - B (สายความลับ/Curiosity Gap): ทำให้รู้สึกว่า "มีสิ่งที่ถูกซ่อน" หรือ "คนอื่นรู้แต่ฉันไม่รู้" สร้าง Curiosity Loop ที่ปิดได้ด้วยการกดดูเท่านั้น
-- C (สายตัวเลข/Number Hook): นำด้วยตัวเลขที่ไม่กลมและไม่คาดหวัง เช่น 9, 7, 11 — เพราะตัวเลขทำให้สมองรู้สึกว่าเนื้อหาเป็นระบบและคุ้มค่า
+- C (สายตัวเลข/Number Hook): นำด้วยตัวเลขที่ไม่กลมและไม่คาดหวัง เช่น 9, 21, 47%, ไม่ใช่ 10, 5, 50%
 - D (สายท้าทาย/Contrarian): โต้แย้งความเชื่อที่คนดู "มั่นใจแน่นอน" 100% ทำให้รู้สึกถูกท้าทายและต้องพิสูจน์ให้ได้
 - E (สายผลลัพธ์/Outcome Promise): สัญญา Transformation ที่จับต้องได้ ระบุ "ได้อะไร" และ "เร็วแค่ไหน" ให้ชัดเจนที่สุด
-- F (สาย FOMO): ทำให้รู้สึกว่าสิ่งนี้ "กำลังเกิดขึ้นอยู่แล้วตอนนี้" และการรู้ช้าคือต้นทุนที่แพงมาก
+- F (สาย FOMO): ทำให้รู้สึกว่า "สิ่งนี้กำลังเกิดขึ้นอยู่แล้วตอนนี้" และการรู้ช้าคือต้นทุนที่แพงมาก
 
 กฎ Output: บังคับระบุ label นำหน้าทุกตัวเลือก เช่น "A (สายขยี้):" และทุกชื่อต้องสะท้อน DNA ของช่องนี้อย่างเข้มข้น ห้ามทำแค่ 1 ชื่อต่อ Angle — ต้องครบ 6 Angle
 
@@ -530,10 +571,30 @@ async function callOpenAI(prompt: string, apiKey: string, model: string): Promis
     return data.choices?.[0]?.message?.content ?? '';
 }
 
+async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): Promise<string> {
+    if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed LLM API Key ในหน้า Settings');
+    const res = await fetch('https://llm.wavespeed.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+    });
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`WaveSpeed LLM Error ${res.status}: ${err.substring(0, 200)}`);
+    }
+    const data = await res.json();
+    return data.choices?.[0]?.message?.content ?? '';
+}
+
 // ── Image AI Parsing ──────────────────────────────────────────────────────
 
 export async function callAIWithImages(prompt: string, images: { base64: string; mimeType: string }[]): Promise<string> {
     const s = useSettingsStore.getState();
+
+    if (s.aiProvider === 'wavespeed') {
+        throw new Error('WaveSpeed LLM ยังไม่รองรับ flow วิเคราะห์ภาพในรอบนี้ กรุณาเปลี่ยน Text AI เป็น Gemini หรือ OpenAI');
+    }
+
     const apiKey = s.aiProvider === 'openai' ? s.openaiApiKey : s.geminiApiKey;
     const model = s.aiProvider === 'openai' ? s.openaiModel : s.geminiModel;
 

@@ -26,6 +26,8 @@ const NAV_GROUPS = [
     },
 ];
 
+const INACTIVITY_LOGOUT_MS = 60 * 60 * 1000;
+
 export default function Sidebar() {
     const pathname = usePathname();
     const [collapsed, setCollapsed] = useState(false);
@@ -49,7 +51,7 @@ export default function Sidebar() {
                 if (cloud && Object.keys(cloud).length > 0) {
                     const local = useSettingsStore.getState();
                     // If local has no API keys set, apply cloud settings
-                    if (!local.geminiApiKey && !local.kieApiKey && !local.openaiApiKey) {
+                    if (!local.geminiApiKey && !local.kieApiKey && !local.openaiApiKey && !local.wavespeedLlmApiKey) {
                         useSettingsStore.getState().setSettings(cloud);
                     }
                 }
@@ -75,6 +77,34 @@ export default function Sidebar() {
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, []);
+
+    useEffect(() => {
+        if (pathname.startsWith('/login')) return;
+
+        let timeoutId: number | null = null;
+        let signingOut = false;
+
+        const resetTimer = () => {
+            if (signingOut) return;
+            if (timeoutId) window.clearTimeout(timeoutId);
+
+            timeoutId = window.setTimeout(async () => {
+                if (signingOut) return;
+                signingOut = true;
+                await supabase.auth.signOut();
+                window.location.href = '/login';
+            }, INACTIVITY_LOGOUT_MS);
+        };
+
+        const events: Array<keyof WindowEventMap> = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
+        events.forEach((eventName) => window.addEventListener(eventName, resetTimer));
+        resetTimer();
+
+        return () => {
+            if (timeoutId) window.clearTimeout(timeoutId);
+            events.forEach((eventName) => window.removeEventListener(eventName, resetTimer));
+        };
+    }, [pathname]);
 
     if (pathname === '/') return null;
 

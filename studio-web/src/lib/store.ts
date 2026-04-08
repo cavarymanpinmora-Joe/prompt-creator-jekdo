@@ -78,15 +78,47 @@ export interface StudioPersonaData {
 }
 export type StudioPersonaMap = Record<string, StudioPersonaData>;
 
+function getFirstStudioPersonaName(personas: StudioPersonaMap): string {
+    return Object.keys(personas)[0] || '';
+}
+
+async function syncStudioPersonasToCloud(personas: StudioPersonaMap): Promise<string | null> {
+    try {
+        const res = await fetch('/api/user/personas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(personas)
+        });
+
+        if (res.ok) return null;
+
+        try {
+            const data = await res.json();
+            return data?.error || `HTTP ${res.status}`;
+        } catch {
+            return `HTTP ${res.status}`;
+        }
+    } catch (error: unknown) {
+        return error instanceof Error ? error.message : String(error);
+    }
+}
+
 // --- Legacy Constants ---
 export const ELEVENLABS_V3_VOICES = [
-    // ⭐ เสียงแนะนำ
-    { id: 'UgBBYS2sOqTuMpoF3BR0', name: 'Mark', gender: 'ชาย', desc: 'สบาย, เป็นธรรมชาติ', category: '⭐ แนะนำ' },
-    { id: 'NOpBlnGInO9m6vDvFkFC', name: 'Peter', gender: 'ชาย', desc: 'มั่นใจ, น่าเชื่อถือ, เล่าเรื่อง', category: '⭐ แนะนำ' },
-    { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', gender: 'ชาย', desc: 'สดใส, โซเชียลมีเดีย', category: '⭐ แนะนำ' },
-    // 🔥 Popular (Kie.ai)
-    { id: 'tnSpp4vdxKPjI9w0GnoV', name: 'Hope', gender: 'หญิง', desc: 'ร่าเริง, สดใส', category: '🔥 Popular' },
-    { id: 'MnUw1cSnpiLoLhpd3Hqp', name: 'Heather Rey', gender: 'หญิง', desc: 'รีบๆ, เป็นมิตร', category: '🔥 Popular' },
+    // 
+    { id: 'UgBBYS2sOqTuMpoF3BR0', name: 'Mark', gender: 'ชาย', desc: 'สบาย, เป็นธรรมชาติ', category: ' แนะนำ' },
+    { id: 'NOpBlnGInO9m6vDvFkFC', name: 'Peter', gender: 'ชาย', desc: 'มั่นใจ, น่าเชื่อถือ, เล่าเรื่อง', category: ' แนะนำ' },
+    { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', gender: 'ชาย', desc: 'สดใส, โซเชียลมีเดีย', category: ' แนะนำ' },
+    // 
+    { id: 'tnSpp4vdxKPjI9w0GnoV', name: 'Hope', gender: 'หญิง', desc: 'ร่าเริง, สดใส', category: ' Popular' },
+    { id: 'MnUw1cSnpiLoLhpd3Hqp', name: 'Heather Rey', gender: 'หญิง', desc: 'รีบๆ, เป็นมิตร', category: ' Popular' },
+    { id: 'kPzsL2i3teMYv0FxEYQ6', name: 'Brittney', gender: 'หญิง', desc: 'โซเชียล, สนุก, วัยรุ่น', category: ' Popular' },
+    { id: 'IjnA9kwZJHJ20Fp7Vmy6', name: 'Matthew', gender: 'ชาย', desc: 'สบาย, เป็นมิตร, เนียน', category: ' Popular' },
+    { id: 'KoQQbl9zjAdLgKZjm8Ol', name: 'Pro Narrator', gender: 'ชาย', desc: 'เล่าเรื่องน่าเชื่อ', category: ' Popular' },
+    { id: 'hpp4J3VqNfWAUOO0d1Us', name: 'Bella', gender: 'หญิง', desc: 'มืออาชีพ, สดใส, อบอุ่น', category: ' Popular' },
+    { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', gender: 'ชาย', desc: 'ดุดัน, หนักแน่น', category: ' Popular' },
+    { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian', gender: 'ชาย', desc: 'ทุ้ม, อบอุ่น, ปลอบโยน', category: ' Popular' },
+    { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', gender: 'หญิง', desc: 'สนุก, สดใส, อบอุ่น', category: ' Popular' },
     { id: 'kPzsL2i3teMYv0FxEYQ6', name: 'Brittney', gender: 'หญิง', desc: 'โซเชียล, สนุก, วัยรุ่น', category: '🔥 Popular' },
     { id: 'IjnA9kwZJHJ20Fp7Vmy6', name: 'Matthew', gender: 'ชาย', desc: 'สบาย, เป็นมิตร, เนียน', category: '🔥 Popular' },
     { id: 'KoQQbl9zjAdLgKZjm8Ol', name: 'Pro Narrator', gender: 'ชาย', desc: 'เล่าเรื่องน่าเชื่อ', category: '🔥 Popular' },
@@ -107,11 +139,13 @@ export const TTS_TONE_PRESETS = {
 
 interface SettingsState {
     // AI Provider
-    aiProvider: 'gemini' | 'openai';
+    aiProvider: 'gemini' | 'openai' | 'wavespeed';
     geminiApiKey: string;
     geminiModel: string;
     openaiApiKey: string;
     openaiModel: string;
+    wavespeedLlmApiKey: string;
+    wavespeedLlmModel: string;
     // TTS
     ttsProvider: 'gemini' | 'kie' | 'elevenlabs';
     kieApiKey: string;
@@ -145,6 +179,8 @@ export const useSettingsStore = create<SettingsState>()(
             geminiModel: 'gemini-3-flash-preview',
             openaiApiKey: '',
             openaiModel: 'gpt-4o-mini',
+            wavespeedLlmApiKey: '',
+            wavespeedLlmModel: 'anthropic/claude-sonnet-4.6',
             ttsProvider: 'gemini',
             kieApiKey: '',
             elevenLabsApiKey: '',
@@ -169,11 +205,20 @@ export const useSettingsStore = create<SettingsState>()(
             name: 'studio-settings',
             merge: (persistedState: any, currentState) => {
                 const merged = { ...currentState, ...persistedState };
+                const validAiProviders = ['gemini', 'openai', 'wavespeed'];
+                if (!validAiProviders.includes(merged.aiProvider)) {
+                    merged.aiProvider = 'gemini';
+                }
                 // Auto-fix obsolete/404 model IDs from older localStorage
                 const obsoleteTextModels = ['gemini-2.5-flash-preview-04-17', 'gemini-3.1-flash-preview', 'gemini-3-flash'];
                 if (obsoleteTextModels.includes(merged.geminiModel)) {
                     merged.geminiModel = 'gemini-3-flash-preview';
                 }
+
+                if (!merged.wavespeedLlmModel) {
+                    merged.wavespeedLlmModel = 'anthropic/claude-sonnet-4.6';
+                }
+
                 const obsoleteTtsModels = ['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts-exp'];
                 if (obsoleteTtsModels.includes(merged.geminiTtsModel)) {
                     merged.geminiTtsModel = 'gemini-2.5-flash-preview-tts';
@@ -219,10 +264,16 @@ interface PersonaState {
     // Studio personas (Content Creator 3-box)
     studioPersonas: StudioPersonaMap;
     activeStudioPersona: string;
+    isSyncingPersonas: boolean;
+    personaSyncError: string;
     setStudioPersonas: (p: StudioPersonaMap) => void;
     setActiveStudioPersona: (name: string) => void;
     upsertStudioPersona: (name: string, data: StudioPersonaData) => void;
     deleteStudioPersona: (name: string) => void;
+    clearPersonaSyncError: () => void;
+    
+    // Sync actions
+    fetchPersonasFromCloud: () => Promise<void>;
 }
 
 const DEFAULT_ASSISTANT_PERSONAS: AssistantPersonaMap = {
@@ -472,18 +523,114 @@ export const usePersonaStore = create<PersonaState>()(
             // ── Studio (Content Creator) ──────────────────
             studioPersonas: {},
             activeStudioPersona: '',
-            setStudioPersonas: (p) => set({ studioPersonas: p }),
+            isSyncingPersonas: false,
+            personaSyncError: '',
+            setStudioPersonas: (p) => set((s) => ({
+                studioPersonas: p,
+                activeStudioPersona: p[s.activeStudioPersona] ? s.activeStudioPersona : getFirstStudioPersonaName(p),
+            })),
             setActiveStudioPersona: (name) => set({ activeStudioPersona: name }),
+            clearPersonaSyncError: () => set({ personaSyncError: '' }),
             upsertStudioPersona: (name, data) =>
-                set((s) => ({ studioPersonas: { ...s.studioPersonas, [name]: data } })),
+                set((s) => {
+                    const newPersonas = { ...s.studioPersonas, [name]: data };
+                    void syncStudioPersonasToCloud(newPersonas).then((error: string | null) => {
+                        if (error) {
+                            console.error('Failed to sync studio personas to cloud', error);
+                            set({ personaSyncError: `บันทึกบทบาทขึ้น Cloud ไม่สำเร็จ: ${error}` });
+                            return;
+                        }
+
+                        set({ personaSyncError: '' });
+                    });
+
+                    return {
+                        studioPersonas: newPersonas,
+                        activeStudioPersona: name,
+                        personaSyncError: '',
+                    };
+                }),
             deleteStudioPersona: (name) =>
                 set((s) => {
                     const p = { ...s.studioPersonas };
                     delete p[name];
-                    return { studioPersonas: p };
+                    const nextActiveStudioPersona = s.activeStudioPersona === name
+                        ? getFirstStudioPersonaName(p)
+                        : s.activeStudioPersona;
+
+                    void syncStudioPersonasToCloud(p).then((error: string | null) => {
+                        if (error) {
+                            console.error('Failed to sync studio personas to cloud', error);
+                            set({ personaSyncError: `ลบบทบาทบน Cloud ไม่สำเร็จ: ${error}` });
+                            return;
+                        }
+
+                        set({ personaSyncError: '' });
+                    });
+
+                    return {
+                        studioPersonas: p,
+                        activeStudioPersona: nextActiveStudioPersona,
+                        personaSyncError: '',
+                    };
                 }),
+            
+            // ── Cloud Sync ───────────────────────────────
+            fetchPersonasFromCloud: async () => {
+                set({ isSyncingPersonas: true, personaSyncError: '' });
+                try {
+                    const res = await fetch('/api/user/personas');
+                    if (!res.ok) {
+                        let message = `HTTP ${res.status}`;
+
+                        try {
+                            const errorBody = await res.json();
+                            message = errorBody?.error || message;
+                        } catch {
+                            // ignore JSON parse issues for non-JSON error responses
+                        }
+
+                        set({ personaSyncError: `โหลดบทบาทจาก Cloud ไม่สำเร็จ: ${message}` });
+                        return;
+                    }
+
+                    const data = await res.json();
+                    if (Object.keys(data).length > 0) {
+                        set((s) => ({
+                            studioPersonas: data,
+                            activeStudioPersona: data[s.activeStudioPersona]
+                                ? s.activeStudioPersona
+                                : getFirstStudioPersonaName(data),
+                            personaSyncError: '',
+                        }));
+                    }
+                } catch (e) {
+                    console.error("Failed to sync personas from cloud", e);
+                    set({
+                        personaSyncError: `โหลดบทบาทจาก Cloud ไม่สำเร็จ: ${e instanceof Error ? e.message : String(e)}`,
+                    });
+                } finally {
+                    set({ isSyncingPersonas: false });
+                }
+            },
         }),
-        { name: 'studio-personas' }
+        {
+            name: 'studio-personas',
+            merge: (persistedState: any, currentState) => {
+                const merged = { ...currentState, ...persistedState };
+                const studioPersonas = merged.studioPersonas && typeof merged.studioPersonas === 'object'
+                    ? merged.studioPersonas
+                    : {};
+
+                merged.studioPersonas = studioPersonas;
+                merged.activeStudioPersona = studioPersonas[merged.activeStudioPersona]
+                    ? merged.activeStudioPersona
+                    : getFirstStudioPersonaName(studioPersonas);
+                merged.personaSyncError = '';
+
+                return merged;
+            }
+        }
     )
 );
 

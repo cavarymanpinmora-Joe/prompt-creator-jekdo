@@ -8,6 +8,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
     const s = useSettingsStore();
     const [showGeminiKey, setShowGeminiKey] = useState(false);
     const [showOpenaiKey, setShowOpenaiKey] = useState(false);
+    const [showWavespeedLlmKey, setShowWavespeedLlmKey] = useState(false);
     const [showKieKey, setShowKieKey] = useState(false);
     const [showElevenLabsKey, setShowElevenLabsKey] = useState(false);
     const [showWavespeedKey, setShowWavespeedKey] = useState(false);
@@ -47,12 +48,12 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                             <label className="block text-slate-300 mb-3 flex items-center gap-2">
                                 <span className="text-sm">⚙️</span> เลือก AI สำหรับสร้างข้อความ
                             </label>
-                            <div className="flex gap-4 mb-5">
-                                {(["gemini", "openai"] as const).map((p) => (
+                            <div className="flex gap-4 mb-5 flex-wrap sm:flex-nowrap">
+                                {(["gemini", "openai", "wavespeed"] as const).map((p) => (
                                     <button
                                         key={p}
                                         onClick={() => s.setSettings({ aiProvider: p })}
-                                        className={`flex-1 py-3 px-4 rounded-xl font-medium border transition-all flex items-center gap-3 ${s.aiProvider === p
+                                        className={`flex-1 min-w-[140px] py-3 px-4 rounded-xl font-medium border transition-all flex items-center gap-3 ${s.aiProvider === p
                                             ? "bg-[#111827] border-blue-500 text-white"
                                             : "bg-[#111827] border-slate-800 text-slate-400 hover:bg-slate-800"
                                             }`}
@@ -60,7 +61,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${s.aiProvider === p ? 'border-blue-500' : 'border-slate-600'}`}>
                                             {s.aiProvider === p && <div className="w-2 h-2 rounded-full bg-blue-500" />}
                                         </div>
-                                        {p === "gemini" ? "🔷 Gemini" : "🟢 OpenAI"}
+                                        {p === "gemini" ? "🔷 Gemini" : p === "openai" ? "🟢 OpenAI" : "🌊 WaveSpeed"}
                                     </button>
                                 ))}
                             </div>
@@ -136,6 +137,42 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                             <option value="gpt-4o">GPT-4o</option>
                                             <option value="gpt-4.5-preview">GPT-4.5</option>
                                         </select>
+                                    </div>
+                                </div>
+                            )}
+
+                            {s.aiProvider === "wavespeed" && (
+                                <div className="space-y-4 mb-6">
+                                    <div>
+                                        <label className="block text-slate-400 mb-2">WaveSpeed LLM API Key</label>
+                                        <div className="relative">
+                                            <input
+                                                type={showWavespeedLlmKey ? "text" : "password"}
+                                                value={s.wavespeedLlmApiKey}
+                                                onChange={(e) => s.setSettings({ wavespeedLlmApiKey: e.target.value })}
+                                                placeholder=".........................................."
+                                                className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 placeholder:text-slate-600 pr-10 focus:outline-none focus:border-blue-500/50"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowWavespeedLlmKey(!showWavespeedLlmKey)}
+                                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                                            >
+                                                {showWavespeedLlmKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                                            </button>
+                                        </div>
+                                        <p className="text-xs text-slate-500 mt-2">บันทึกในเครื่องเท่านั้น · <a href="https://wavespeed.ai" target="_blank" className="underline hover:text-blue-400">ขอ Key</a></p>
+                                    </div>
+                                    <div>
+                                        <label className="block text-slate-400 mb-2">โมเดล</label>
+                                        <select
+                                            value={s.wavespeedLlmModel}
+                                            onChange={(e) => s.setSettings({ wavespeedLlmModel: e.target.value })}
+                                            className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 appearance-none"
+                                        >
+                                            <option value="anthropic/claude-sonnet-4.6">Claude Sonnet 4.6 (Default)</option>
+                                        </select>
+                                        <p className="text-xs text-slate-500 mt-2">โครงสร้างรองรับหลาย model ในอนาคต แต่รอบนี้เปิดใช้ `anthropic/claude-sonnet-4.6` ก่อน</p>
                                     </div>
                                 </div>
                             )}
@@ -215,9 +252,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
 
                         {s.ttsProvider === "elevenlabs" && (
                             <div className="mt-4 p-4 rounded-xl bg-[#111827] border border-slate-800">
-                                <label className="block text-slate-300 mb-2 font-medium flex items-center gap-2">
-                                    <span className="text-emerald-400">🟢 ElevenLabs API Key</span>
-                                </label>
+                                <label className="block text-slate-300 mb-2 font-medium">ElevenLabs API Key</label>
                                 <div className="relative">
                                     <input
                                         type={showElevenLabsKey ? "text" : "password"}
@@ -365,6 +400,8 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     geminiModel: state.geminiModel,
                                     openaiApiKey: state.openaiApiKey,
                                     openaiModel: state.openaiModel,
+                                    wavespeedLlmApiKey: state.wavespeedLlmApiKey,
+                                    wavespeedLlmModel: state.wavespeedLlmModel,
                                     ttsProvider: state.ttsProvider,
                                     kieApiKey: state.kieApiKey,
                                     elevenLabsApiKey: state.elevenLabsApiKey,

@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useStudioStore, usePersonaStore, useSettingsStore, useRenderQueueStore } from "@/lib/store";
 import JSZip from "jszip";
-import { callAI } from "@/lib/api";
+import { callAI, getActiveTextAIConfig } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -162,7 +162,7 @@ export default function ExportPage() {
         visualFlowMode,
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
-    const { geminiApiKey, openaiApiKey, aiProvider, groqApiKey, cloudRenderApi, setSettings } = useSettingsStore();
+    const { geminiApiKey, groqApiKey, cloudRenderApi, setSettings } = useSettingsStore();
 
     // Local UI state
     const [building, setBuilding] = useState(false);
@@ -182,7 +182,7 @@ export default function ExportPage() {
     const [selectedBrollIndex, setSelectedBrollIndex] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
-    
+
     // Use proxy on Vercel to avoid Mixed Content (HTTPS -> HTTP) blocking
     const CLOUD_RENDER_API = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
         ? '/api/render-proxy'
@@ -501,28 +501,20 @@ export default function ExportPage() {
                     setParsedChunks(data.chunks);
                     if (data.scriptText) setScriptText(data.scriptText);
                     if (data.packagingText) setPackagingText(data.packagingText);
-                    if (typeof data.overlayEnabled === 'boolean') setOverlayEnabled(data.overlayEnabled);
-                    if (data.subtitleFont) setSubtitleFont(data.subtitleFont);
-                    if (data.subtitleFontSize) setSubtitleFontSize(data.subtitleFontSize);
-                    if (data.coverDuration !== undefined) setCoverDuration(data.coverDuration);
-                    if (data.brollDuration !== undefined) setBrollDuration(data.brollDuration);
-                    if (data.introDuration !== undefined) setIntroDuration(data.introDuration);
-                    if (data.outroDuration !== undefined) setOutroDuration(data.outroDuration);
-                    if (data.bgmVolume !== undefined) setBgmVolume(data.bgmVolume);
-                    setError("");
-                } else { setError("ไฟล์ DNA ไม่ถูกต้อง (ไม่พบข้อมูล Chunks)"); }
-            } catch { setError("ไฟล์ DNA ไม่ถูกต้อง หรืออ่านไม่ได้"); }
+                }
+            } catch (err: unknown) {
+                setError(`DNA Import Error: ${err instanceof Error ? err.message : String(err)}`);
+            }
         };
         reader.readAsText(file);
+        e.target.value = "";
     }
-
-    // ── Packaging ────────────────────────────────────────────────────────────
 
     async function handleGeneratePackaging() {
         if (!scriptText) return setError("ไม่มี Script สำหรับสร้าง Packaging");
         if (!pkgPrompt) return setError("ไม่ได้ใส่คำสั่ง Packaging");
-        const apiKey = aiProvider === "openai" ? openaiApiKey : geminiApiKey;
-        if (!apiKey) return setError("กรุณาตั้งค่า API Key ใน Settings ก่อน");
+        const { apiKey, label } = getActiveTextAIConfig();
+        if (!apiKey) return setError(`กรุณาตั้งค่า ${label} ใน Settings ก่อน`);
         setError(""); setGeneratingPkg(true);
         try {
             const result = await callAI(`[SYSTEM INSTRUCTION]\n${pkgPrompt}\n\n[SCRIPT]\n${scriptText}`);
@@ -532,15 +524,11 @@ export default function ExportPage() {
         } finally { setGeneratingPkg(false); }
     }
 
-    // ── Short Script ────────────────────────────────────────────────────────────
-
-    // [Short Mode V2] Helper: ดึง section [Short Mode Rules] จาก packagingPrompt (กล่อง 3)
     function extractShortModeRules(packagingPrompt: string): string | null {
         const match = packagingPrompt.match(/\[Short Mode Rules\]([\s\S]*?)(?=\n\[|$)/i);
         return match ? match[1].trim() : null;
     }
 
-    // [Short Mode V2] Default rules — ใช้เมื่อ persona ไม่มี [Short Mode Rules] ใน Box 3
     const DEFAULT_SHORT_RULES = `- Purpose: ดึงคนไปดูคลิปเต็มด้วย pain point ที่แรงที่สุด
 - Structure: Hook -> Tension Build -> CTA
 - Hook Style: เปิดด้วยความจริงที่คนไม่อยากยอมรับ หรือคำถามแทงใจทันที
@@ -553,19 +541,16 @@ export default function ExportPage() {
 
     async function handleGenerateShortScript() {
         if (!scriptText) return setError("ไม่มี Script สำหรับสร้าง Short Script");
-        const apiKey = aiProvider === "openai" ? openaiApiKey : geminiApiKey;
-        if (!apiKey) return setError("กรุณาตั้งค่า API Key ใน Settings ก่อน");
+        const { apiKey, label } = getActiveTextAIConfig();
+        if (!apiKey) return setError(`กรุณาตั้งค่า ${label} ใน Settings ก่อน`);
         setError(""); setGeneratingShort(true);
 
-        // [Short Mode V2] Step 1: ดึง Short Mode Rules จากกล่อง 3 (packagingPrompt) — fallback ถ้าไม่มี
         let shortModeRules = DEFAULT_SHORT_RULES;
-        const persona = studioPersonas[activeStudioPersona];
-        if (persona?.packagingPrompt) {
-            const extracted = extractShortModeRules(persona.packagingPrompt);
+        if (currentPersona?.packagingPrompt) {
+            const extracted = extractShortModeRules(currentPersona.packagingPrompt);
             if (extracted) shortModeRules = extracted;
         }
 
-        // [Short Mode V2] Step 2: System contract — โค้ดคุม output format ห้ามให้ AI เปลี่ยน
         const systemContract = `คุณต้องแปลง Short Script เป็น format นี้เท่านั้น ห้ามออกนอก format เด็ดขาด:
 
 [VOICE] บทพูดสำหรับ AI Voice เต็มประโยค ลื่น มีพลัง ฟังเป็นธรรมชาติ (ไม่ต้องสั้นเท่า subtitle)
@@ -590,7 +575,6 @@ export default function ExportPage() {
 - ห้ามมีข้อความอื่นนอกจาก tag เหล่านี้
 - ห้ามมีเลขลำดับ ห้ามมีหัวข้อ ห้ามมีคำอธิบาย`;
 
-        // [Short Mode V2] Step 3: ประกอบ prompt จาก Box 3 rules + system contract
         const composedPrompt = `[Short Mode Strategy — กฎจากกล่อง 3]\n${shortModeRules}\n\n[System Output Contract — ห้ามเปลี่ยน format]\n${systemContract}`;
 
         try {
@@ -599,102 +583,6 @@ export default function ExportPage() {
         } catch (e: unknown) {
             setError(`สร้าง Short Script ผิดพลาด: ${e instanceof Error ? e.message : String(e)}`);
         } finally { setGeneratingShort(false); }
-    }
-
-    function handleDownloadShortScript() {
-        if (!shortScriptText) return;
-        const blob = new Blob([shortScriptText], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "short_script.txt";
-        a.click();
-        URL.revokeObjectURL(url);
-    }
-
-    function handleStartShortMode() {
-        if (!shortScriptText) return;
-
-        // [Short Mode V2] Auto-detect format: V2 uses [VOICE], V1 uses [LINE]
-        const isV2Format = shortScriptText.includes("[VOICE]");
-
-        if (isV2Format) {
-            // ── V2 Parser: VOICE / SUB / BROLL / TEXT ──────────────────────────
-            type V2Block = { voice: string; subs: string[]; broll: string; text: string };
-            const blocks: V2Block[] = [];
-            let cur: Partial<V2Block> | null = null;
-
-            for (const raw of shortScriptText.split("\n")) {
-                const l = raw.trim();
-                if (l.startsWith("[VOICE]")) {
-                    if (cur?.voice) blocks.push(cur as V2Block);
-                    cur = { voice: l.replace(/^\[VOICE\]\s*/, ""), subs: [], broll: "", text: "" };
-                } else if (l.startsWith("[SUB]") && cur) {
-                    cur.subs = [...(cur.subs || []), l.replace(/^\[SUB\]\s*/, "")];
-                } else if (l.startsWith("[BROLL]") && cur) {
-                    cur.broll = l.replace(/^\[BROLL\]\s*/, "");
-                } else if (l.startsWith("[TEXT]") && cur) {
-                    cur.text = l.replace(/^\[TEXT\]\s*/, "");
-                }
-            }
-            if (cur?.voice) blocks.push(cur as V2Block);
-
-            if (blocks.length === 0) { setError("ไม่พบ [VOICE]/[SUB]/[BROLL]/[TEXT] ใน Short Script V2"); return; }
-
-            const chunks = blocks.map((b, i) => ({
-                cue: b.text || `ฉาก ${i + 1}`,           // TEXT → on-screen punch text
-                text: b.voice,                              // VOICE → narration/TTS input
-                subtitleLines: b.subs,                      // SUB[] → subtitle lines (V2 field)
-                imagePrompt: b.broll,
-                triggerText: b.text,                        // TEXT → B-roll trigger text
-                visualCues: b.broll ? [{ prompt: b.broll, triggerText: b.text }] : [],
-            }));
-
-            setOrientation('vertical');
-            setShortMode(true);
-            setShortScript(shortScriptText);
-            setParsedChunks(chunks);
-            setStep(3);
-            router.push("/studio/voice");
-
-        } else {
-            // ── V1 Legacy Parser: LINE / BROLL / TEXT (backward compat) ────────
-            const lines = shortScriptText.split("\n");
-            type Triplet = { line: string; broll: string; text: string };
-            const triplets: Triplet[] = [];
-            let cur: Partial<Triplet> | null = null;
-            for (const raw of lines) {
-                const l = raw.trim();
-                if (l.startsWith("[LINE]")) {
-                    if (cur?.line) triplets.push(cur as Triplet);
-                    cur = { line: l.replace(/^\[LINE\]\s*/, ""), broll: "", text: "" };
-                } else if (l.startsWith("[BROLL]") && cur) {
-                    cur.broll = l.replace(/^\[BROLL\]\s*/, "");
-                } else if (l.startsWith("[TEXT]") && cur) {
-                    cur.text = l.replace(/^\[TEXT\]\s*/, "");
-                } else if (l && cur && !cur.broll && !cur.text) {
-                    // Sub-line belonging to current [LINE] block
-                    cur.line += "\n" + l;
-                }
-            }
-            if (cur?.line) triplets.push(cur as Triplet);
-            if (triplets.length === 0) { setError("ไม่พบ [LINE]/[BROLL]/[TEXT] ใน Short Script"); return; }
-
-            const chunks = triplets.map((t, i) => ({
-                cue: t.text || `ฉาก ${i + 1}`,
-                text: t.line,
-                imagePrompt: t.broll,
-                triggerText: t.text, // [Story Flow] Preserve triggerText for B-roll matching
-                visualCues: t.broll ? [{ prompt: t.broll, triggerText: t.text }] : [],
-            }));
-
-            setOrientation('vertical');
-            setShortMode(true);
-            setShortScript(shortScriptText);
-            setParsedChunks(chunks);
-            setStep(3);
-            router.push("/studio/voice");
-        }
     }
 
     // ── Download ZIP ─────────────────────────────────────────────────────────
@@ -743,7 +631,7 @@ export default function ExportPage() {
                         } else { cuesWithFiles.push({ ...cue, enabled: cueEnabled }); }
                     }
                     scene.visualCues = cuesWithFiles;
-                } else if (chunk.imageUrl && activeCues[`${i}-default`] !== false) {
+                } else if (chunk.imageUrl) {
                     const ext = chunk.imageUrl.startsWith("data:image/png") ? "png" : "jpg";
                     const fname = `scene_${i + 1}_default.${ext}`;
                     zip.file(fname, await dataUrlToBlob(chunk.imageUrl));
@@ -894,56 +782,142 @@ export default function ExportPage() {
             if (scriptText) zip.file("script.txt", scriptText);
             if (packagingText) zip.file("packaging.txt", packagingText);
             if (bgmFile && bgmExt) zip.file(`bgm.${bgmExt}`, bgmFile);
-            if (shortMode) {
-                const { shortScript: sScript } = useStudioStore.getState();
-                if (sScript) zip.file("short_script.txt", sScript);
-                const allSubs = parsedChunks.map(c => c.subtitles || []);
-                zip.file("subtitles.json", JSON.stringify(allSubs));
-            }
-            setCloudStatus(prev => ({ ...prev, state: "กำลังส่งเข้า Cloud ☁️..." }));
+            const blob = await zip.generateAsync({ type: "blob" });
             const formData = new FormData();
-            formData.append('zipFile', await zip.generateAsync({ type: "blob" }), `project_${Date.now()}.zip`);
-            formData.append('renderConfig', JSON.stringify({
-                enableFade: fadeEnabled,
-                fadeDuration: fadeDuration,
-                resolutionHeight: shortMode ? 1920 : resolutionHeight,
-                enableZoom: false,
-                orientation: shortMode ? 'vertical' : orientation,
-                enableSubs: true,
-                subtitleFontFamily: subtitleFont || 'Kanit',
-                subtitleFontSize: subtitleFontSize || 36,
-                subtitleY: subtitleY || 85,
-                voiceSpeed: voiceSpeed || 1.0,
-                enableBgm: !!bgmFile,                                              // [Bug #5]
-                bgmDuckingVolume: bgmVolume !== undefined ? bgmVolume / 100 : 0.15, // [Bug #5] UI uses 0-100%, engine uses 0-1
-                bgmIntroDelay: introDuration || 0,                                  // [Bug #5]
-                bgmOutroDelay: outroDuration || 0,                                  // [Bug #5]
-                overlayOpacity: overlayEnabled ? (overlayOpacity / 100 || 0.5) : 0, // [Bug #5] UI uses 0-100%, engine uses 0-1
-                enableDarkStrip: shortMode ? enableDarkStrip : undefined,
-                skipGdriveUpload: window.location.hostname !== 'localhost', // Skip GDrive on Vercel/Production
-            }));
-            const renderEndpoint = shortMode ? '/render-shorts' : '/render';
-            const uploadRes = await fetch(`${CLOUD_RENDER_API}${renderEndpoint}`, { method: 'POST', body: formData });
-            if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);
-            const { jobId } = await uploadRes.json();
-
-            // Add job to global queue
-            useRenderQueueStore.getState().addJob({
-                jobId,
-                projectName: (scriptJson.projectInfo as Record<string, unknown>)?.title as string || "Video Project",
-                status: 'waiting',
-                progress: 0,
-                createdAt: Date.now()
+            formData.append("file", blob);
+            const res = await fetch(`${CLOUD_RENDER_API}/render`, {
+                method: 'POST',
+                body: formData,
             });
-
-            // Redirect to Status Step
+            if (res.ok) {
+                const { jobId, status } = await res.json();
+                setCloudJobId(jobId);
+                setCloudStatus(status);
+                const intervalId = setInterval(async () => {
+                    const res = await fetch(`${CLOUD_RENDER_API}/status/${jobId}`);
+                    if (res.ok) {
+                        const status = await res.json();
+                        setCloudStatus(status);
+                        if (status.isReady) {
+                            clearInterval(intervalId);
+                            setRendering(false);
+                            const videoBlob = await fetch(`${CLOUD_RENDER_API}/video/${jobId}`).then(r => r.blob());
+                            const videoUrl = URL.createObjectURL(videoBlob);
+                            const a = document.createElement("a");
+                            a.href = videoUrl;
+                            a.download = "vas_render.mp4";
+                            a.click();
+                            URL.revokeObjectURL(videoUrl);
+                        }
+                    }
+                }, 5000);
+            } else {
+                setError('Render failed: ' + String(res.status));
+                setRendering(false);
+            }
+        } catch (e) {
+            setError('Render failed: ' + String(e));
             setRendering(false);
-            setStep(6 as any);
-            router.push('/studio/status');
+        }
+    }
 
-        } catch (e: unknown) {
-            setError(`Cloud Error: ${e instanceof Error ? e.message : String(e)}`);
-            setRendering(false);
+    // ── Download Short Script ────────────────────────────────────────────────
+
+    function handleDownloadShortScript() {
+        if (!shortScriptText) return;
+        const blob = new Blob([shortScriptText], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "short_script.txt";
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    // ── Start Short Mode ──────────────────────────────────────────────────────
+
+    function handleStartShortMode() {
+        if (!shortScriptText) return;
+
+        // [Short Mode V2] Auto-detect format: V2 uses [VOICE], V1 uses [LINE]
+        const isV2Format = shortScriptText.includes("[VOICE]");
+
+        if (isV2Format) {
+            // ── V2 Parser: VOICE / SUB / BROLL / TEXT ──────────────────────────
+            type V2Block = { voice: string; subs: string[]; broll: string; text: string };
+            const blocks: V2Block[] = [];
+            let cur: Partial<V2Block> | null = null;
+
+            for (const raw of shortScriptText.split("\n")) {
+                const l = raw.trim();
+                if (l.startsWith("[VOICE]")) {
+                    if (cur?.voice) blocks.push(cur as V2Block);
+                    cur = { voice: l.replace(/^\[VOICE\]\s*/, ""), subs: [], broll: "", text: "" };
+                } else if (l.startsWith("[SUB]") && cur) {
+                    cur.subs = [...(cur.subs || []), l.replace(/^\[SUB\]\s*/, "")];
+                } else if (l.startsWith("[BROLL]") && cur) {
+                    cur.broll = l.replace(/^\[BROLL\]\s*/, "");
+                } else if (l.startsWith("[TEXT]") && cur) {
+                    cur.text = l.replace(/^\[TEXT\]\s*/, "");
+                }
+            }
+            if (cur?.voice) blocks.push(cur as V2Block);
+
+            if (blocks.length === 0) { setError("ไม่พบ [VOICE]/[SUB]/[BROLL]/[TEXT] ใน Short Script V2"); return; }
+
+            const chunks = blocks.map((b, i) => ({
+                cue: b.text || `ฉาก ${i + 1}`,           // TEXT → on-screen punch text
+                text: b.voice,                              // VOICE → narration/TTS input
+                subtitleLines: b.subs,                      // SUB[] → subtitle lines (V2 field)
+                imagePrompt: b.broll,
+                triggerText: b.text,                        // TEXT → B-roll trigger text
+                visualCues: b.broll ? [{ prompt: b.broll, triggerText: b.text }] : [],
+            }));
+
+            setOrientation('vertical');
+            setShortMode(true);
+            setShortScript(shortScriptText);
+            setParsedChunks(chunks);
+            setStep(3);
+            router.push("/studio/voice");
+
+        } else {
+            // ── V1 Legacy Parser: LINE / BROLL / TEXT (backward compat) ────────
+            const lines = shortScriptText.split("\n");
+            type Triplet = { line: string; broll: string; text: string };
+            const triplets: Triplet[] = [];
+            let cur: Partial<Triplet> | null = null;
+            for (const raw of lines) {
+                const l = raw.trim();
+                if (l.startsWith("[LINE]")) {
+                    if (cur?.line) triplets.push(cur as Triplet);
+                    cur = { line: l.replace(/^\[LINE\]\s*/, ""), broll: "", text: "" };
+                } else if (l.startsWith("[BROLL]") && cur) {
+                    cur.broll = l.replace(/^\[BROLL\]\s*/, "");
+                } else if (l.startsWith("[TEXT]") && cur) {
+                    cur.text = l.replace(/^\[TEXT\]\s*/, "");
+                } else if (l && cur && !cur.broll && !cur.text) {
+                    // Sub-line belonging to current [LINE] block
+                    cur.line += "\n" + l;
+                }
+            }
+            if (cur?.line) triplets.push(cur as Triplet);
+            if (triplets.length === 0) { setError("ไม่พบ [LINE]/[BROLL]/[TEXT] ใน Short Script"); return; }
+
+            const chunks = triplets.map((t, i) => ({
+                cue: t.text || `ฉาก ${i + 1}`,
+                text: t.line,
+                imagePrompt: t.broll,
+                triggerText: t.text, // [Story Flow] Preserve triggerText for B-roll matching
+                visualCues: t.broll ? [{ prompt: t.broll, triggerText: t.text }] : [],
+            }));
+
+            setOrientation('vertical');
+            setShortMode(true);
+            setShortScript(shortScriptText);
+            setParsedChunks(chunks);
+            setStep(3);
+            router.push("/studio/voice");
         }
     }
 

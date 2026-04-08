@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Lightbulb, Loader2, ArrowRight, UserPlus, Edit3, Trash2, Upload, CheckCircle2, ChevronRight, X, FileText, Image as ImageIcon, Settings, Play, Film, MessageSquare, Type, Package, Wand2 } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData, SceneChunk, VisualCue, IdeaCard } from "@/lib/store";
-import { callAI, generateAutoPersona, HARDCODED_SCRIPT_RULES } from "@/lib/api";
+import { callAI, generateAutoPersona, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 const HOOK_STYLES: Record<string, { label: string; description: string; structure: string }> = {
@@ -152,12 +152,12 @@ export default function IdeatorPage() {
         hookStyle,
         setHookStyle,
     } = useStudioStore();
-    const { geminiApiKey, hostGender, setSettings } = useSettingsStore();
+    const { hostGender, setSettings } = useSettingsStore();
 
     // Persona Store Integration
     const {
         studioPersonas, activeStudioPersona, setActiveStudioPersona,
-        upsertStudioPersona, deleteStudioPersona
+        upsertStudioPersona, deleteStudioPersona, isSyncingPersonas, personaSyncError
     } = usePersonaStore();
 
     // REMOVED LOCAL STATE FOR LENGTH, USING GLOBAL useStudioStore Instead
@@ -172,10 +172,9 @@ export default function IdeatorPage() {
     const [isGeneratingAuto, setIsGeneratingAuto] = useState(false);
     const [isGeneratingScript, setIsGeneratingScript] = useState(false);
 
-    // Initial check for settings
+    // Initial sync from cloud
     useEffect(() => {
-        // This useEffect block was empty in the provided snippet.
-        // If there's specific logic for initial settings check, it should go here.
+        usePersonaStore.getState().fetchPersonasFromCloud();
     }, []);
 
     // Setup local state for Persona UI
@@ -184,6 +183,12 @@ export default function IdeatorPage() {
 
     const personaNames = Object.keys(studioPersonas);
     const currentPersona = studioPersonas[activeStudioPersona];
+
+    useEffect(() => {
+        if (!activeStudioPersona && personaNames.length > 0) {
+            setActiveStudioPersona(personaNames[0]);
+        }
+    }, [activeStudioPersona, personaNames, setActiveStudioPersona]);
 
     async function handleAutoGenerate() {
         if (!autoChannelName.trim() || !autoToneStyle.trim()) {
@@ -214,7 +219,8 @@ export default function IdeatorPage() {
 
     async function handleGenerate() {
         if (!ideaInput.trim()) return setError("กรุณาระบุสิ่งที่ต้องการให้ AI คิดหัวข้อ");
-        if (!geminiApiKey) return setError("กรุณาใส่ Gemini API Key ในหน้าตั้งค่าก่อน");
+        const { apiKey, label } = getActiveTextAIConfig();
+        if (!apiKey) return setError(`กรุณาใส่ ${label} ในหน้าตั้งค่าก่อน`);
         setError(""); setLoading(true);
         try {
             const ideatorSystem = currentPersona?.ideatorPrompt || "คุณคือผู้เชี่ยวชาญคิดหัวข้อคลิป YouTube";
@@ -428,7 +434,6 @@ ${lengthInstruction}
                         onClick={() => {
                             if (activeStudioPersona && confirm(`ลบบทบาท "${activeStudioPersona}" ใช่หรือไม่?`)) {
                                 deleteStudioPersona(activeStudioPersona);
-                                setActiveStudioPersona("");
                             }
                         }}
                         disabled={!activeStudioPersona}
@@ -441,13 +446,14 @@ ${lengthInstruction}
                 </div>
             </div>
 
-            <div className="glass-card p-6">
-                <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                    <Lightbulb className="text-yellow-400" size={20} />
-                    กล่อง 1: AI คิดหัวข้อ (Ideator)
-                </h2>
+            {(isSyncingPersonas || personaSyncError) && (
+                <div className={`glass-card px-4 py-3 text-xs border ${personaSyncError ? 'border-red-500/30 text-red-300 bg-red-500/10' : 'border-sky-500/20 text-sky-200 bg-sky-500/10'}`}>
+                    {personaSyncError || 'กำลังโหลดบทบาทจาก Cloud...'}
+                </div>
+            )}
 
-                <div className="space-y-4">
+            <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-6 items-start">
+                <div className="glass-card p-5 space-y-4">
                     <div>
                         <label className="block text-sm text-slate-400 mb-2">สิ่งที่ต้องการให้ AI คิดหัวข้อ</label>
                         <textarea
@@ -455,94 +461,104 @@ ${lengthInstruction}
                             value={ideaInput}
                             onChange={(e) => setIdeaInput(e.target.value)}
                             placeholder="เช่น: ขอหัวข้อเกี่ยวกับการพัฒนาตัวเอง, ขอ Idea คลิปเกี่ยวกับ AI..."
+                            className="w-full min-h-[88px] bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-yellow-500/40 resize-none"
                         />
                     </div>
+
                     <div>
                         <label className="block text-sm text-slate-400 mb-2">ความยาวเป้าหมาย</label>
-                        <select value={length} onChange={(e) => setLength(e.target.value)}>
+                        <select
+                            value={length}
+                            onChange={(e) => setLength(e.target.value)}
+                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-yellow-500/40"
+                        >
                             {LENGTH_OPTIONS.map((o) => (
-                                <option key={o.value} value={o.value}>{o.label}</option>
+                                <option key={o.value} value={o.value} className="bg-slate-900">{o.label}</option>
                             ))}
                         </select>
                     </div>
+
                     <div>
                         <label className="block text-sm text-slate-400 mb-1">Hook Style <span className="text-xs text-slate-500">(Angle สำหรับ Script)</span></label>
                         <select
                             value={hookStyle}
                             onChange={(e) => setHookStyle(e.target.value)}
-                            className="w-full"
+                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-yellow-500/40"
                         >
                             <option value="">— ไม่ระบุ (ให้ AI เลือกเอง) —</option>
                             {Object.entries(HOOK_STYLES).map(([key, val]) => (
-                                <option key={key} value={key} className="bg-gray-900">{val.label}  –  {val.structure}</option>
+                                <option key={key} value={key} className="bg-slate-900">{val.label}  –  {val.structure}</option>
                             ))}
                         </select>
                     </div>
+
+                    {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
+
+                    <button
+                        onClick={handleGenerate}
+                        disabled={loading}
+                        className="mt-4 w-full py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-yellow-500/80 to-orange-500/80 hover:from-yellow-400/80 hover:to-orange-400/80 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                        {loading ? <><Loader2 size={16} className="animate-spin" /> กำลังคิด...</> : <><Lightbulb size={16} /> คิดหัวข้อ</>}
+                    </button>
                 </div>
 
-                {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
-
-                <button
-                    onClick={handleGenerate}
-                    disabled={loading}
-                    className="mt-4 w-full py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-yellow-500/80 to-orange-500/80 hover:from-yellow-400/80 hover:to-orange-400/80 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                    {loading ? <><Loader2 size={16} className="animate-spin" /> กำลังคิด...</> : <><Lightbulb size={16} /> คิดหัวข้อ</>}
-                </button>
-            </div>
-
-            {/* Idea Cards */}
-            {generatedIdeas.length > 0 && (
-                <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-slate-300">✨ เลือกหัวข้อที่ชอบ</h3>
-                    {generatedIdeas.map((idea, i) => (
-                        <div key={i} className="glass-card p-4 hover:border-purple-500/40 transition-all cursor-pointer group" onClick={() => selectIdea(idea)}>
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-400 text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
-                                        <h4 className="font-semibold text-white group-hover:text-purple-300 transition-colors">{idea.title}</h4>
+                {generatedIdeas.length > 0 ? (
+                    <div className="space-y-3">
+                        <h3 className="text-sm font-semibold text-slate-300">✨ เลือกหัวข้อที่ชอบ</h3>
+                        {generatedIdeas.map((idea, i) => (
+                            <div key={i} className="glass-card p-4 hover:border-purple-500/40 transition-all cursor-pointer group" onClick={() => selectIdea(idea)}>
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="flex-1">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-400 text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
+                                            <h4 className="font-semibold text-white group-hover:text-purple-300 transition-colors">{idea.title}</h4>
+                                        </div>
+                                        {idea.problem && (
+                                            <div className="mb-1.5 flex items-start gap-1.5">
+                                                <span className="text-[10px] text-red-400/70 font-bold uppercase shrink-0 mt-0.5">Pain</span>
+                                                <p className="text-xs text-slate-400">{idea.problem}</p>
+                                            </div>
+                                        )}
+                                        {idea.hookAngle && (
+                                            <div className="mb-1.5 flex items-start gap-1.5">
+                                                <span className="text-[10px] text-yellow-400/70 font-bold uppercase shrink-0 mt-0.5">Hook</span>
+                                                <p className="text-xs text-slate-300 italic">&ldquo;{idea.hookAngle}&rdquo;</p>
+                                            </div>
+                                        )}
+                                        {idea.scriptDirection && (
+                                            <div className="mb-1.5 flex items-start gap-1.5">
+                                                <span className="text-[10px] text-blue-400/70 font-bold uppercase shrink-0 mt-0.5">Dir</span>
+                                                <p className="text-xs text-slate-400">{idea.scriptDirection}</p>
+                                            </div>
+                                        )}
+                                        {idea.targetEmotion && (
+                                            <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/20 text-violet-300 text-[10px]">
+                                                🎯 {idea.targetEmotion}
+                                            </span>
+                                        )}
+                                        {!idea.problem && idea.description && <p className="text-sm text-slate-400 mb-1">{idea.description}</p>}
+                                        {!idea.hookAngle && idea.hook && <p className="text-xs text-slate-500 italic">&ldquo;{idea.hook}&rdquo;</p>}
                                     </div>
-                                    {idea.problem && (
-                                        <div className="mb-1.5 flex items-start gap-1.5">
-                                            <span className="text-[10px] text-red-400/70 font-bold uppercase shrink-0 mt-0.5">Pain</span>
-                                            <p className="text-xs text-slate-400">{idea.problem}</p>
-                                        </div>
-                                    )}
-                                    {idea.hookAngle && (
-                                        <div className="mb-1.5 flex items-start gap-1.5">
-                                            <span className="text-[10px] text-yellow-400/70 font-bold uppercase shrink-0 mt-0.5">Hook</span>
-                                            <p className="text-xs text-slate-300 italic">&ldquo;{idea.hookAngle}&rdquo;</p>
-                                        </div>
-                                    )}
-                                    {idea.scriptDirection && (
-                                        <div className="mb-1.5 flex items-start gap-1.5">
-                                            <span className="text-[10px] text-blue-400/70 font-bold uppercase shrink-0 mt-0.5">Dir</span>
-                                            <p className="text-xs text-slate-400">{idea.scriptDirection}</p>
-                                        </div>
-                                    )}
-                                    {idea.targetEmotion && (
-                                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/20 text-violet-300 text-[10px]">
-                                            🎯 {idea.targetEmotion}
-                                        </span>
-                                    )}
-                                    {!idea.problem && idea.description && <p className="text-sm text-slate-400 mb-1">{idea.description}</p>}
-                                    {!idea.hookAngle && idea.hook && <p className="text-xs text-slate-500 italic">&ldquo;{idea.hook}&rdquo;</p>}
+                                    <button className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-1">
+                                        เลือก <ArrowRight size={12} />
+                                    </button>
                                 </div>
-                                <button className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/40 transition-all flex items-center gap-1">
-                                    เลือก <ArrowRight size={12} />
-                                </button>
                             </div>
-                        </div>
-                    ))}
-                    {seriesThinking && (
-                        <div className="glass-card p-4 border-amber-500/20 bg-amber-500/5">
-                            <h4 className="text-xs font-bold text-amber-400 mb-2">📺 Series Thinking</h4>
-                            <p className="text-xs text-slate-400 whitespace-pre-wrap">{seriesThinking}</p>
-                        </div>
-                    )}
-                </div>
-            )}
+                        ))}
+                        {seriesThinking && (
+                            <div className="glass-card p-4 border-amber-500/20 bg-amber-500/5">
+                                <h4 className="text-xs font-bold text-amber-400 mb-2">📺 Series Thinking</h4>
+                                <p className="text-xs text-slate-400 whitespace-pre-wrap">{seriesThinking}</p>
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <div className="glass-card p-6 text-sm text-white/40 border border-white/10">
+                        ยังไม่มีหัวข้อที่สร้างไว้ เลือกบทบาทแล้วกด `คิดหัวข้อ` เพื่อให้ AI สร้างไอเดียครับ
+                    </div>
+                )}
+            </div>
 
             {showForm && (
                 <StudioPersonaForm
@@ -556,7 +572,6 @@ ${lengthInstruction}
                     onDelete={(name) => {
                         if (confirm(`ลบบทบาท "${name}" ใช่หรือไม่?`)) {
                             deleteStudioPersona(name);
-                            if (activeStudioPersona === name) setActiveStudioPersona("");
                             setShowForm(false);
                         }
                     }}
