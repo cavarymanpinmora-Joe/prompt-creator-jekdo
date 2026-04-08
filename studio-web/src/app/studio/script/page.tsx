@@ -105,10 +105,10 @@ export default function ScriptPage() {
         try {
             // Map minutes to character ranges (from main.js legacy)
             const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
-                '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
-                '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
-                '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
-                '20-30': { min: 13000, max: 16000, label: '20-30 นาที' }
+                '5-8': { min: 4400, max: 7000, label: '5-8 นาที' },
+                '8-12': { min: 7000, max: 10400, label: '8-12 นาที' },
+                '12-18': { min: 10400, max: 15700, label: '12-18 นาที' },
+                '20-25': { min: 17400, max: 21700, label: '20-25 นาที' }
             };
 
             let lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";

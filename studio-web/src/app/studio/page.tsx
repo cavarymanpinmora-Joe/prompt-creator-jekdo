@@ -17,10 +17,10 @@ const HOOK_STYLES: Record<string, { label: string; description: string; structur
 };
 
 const LENGTH_OPTIONS = [
-    { value: "5-8", label: "5-8 นาที (Short)" },
-    { value: "8-10", label: "8-10 นาที (Standard)" },
-    { value: "16-20", label: "16-20 นาที (X-Long)" },
-    { value: "20-30", label: "20-30 นาที (Podcast / Deep Dive)" },
+    { value: "5-8", label: "5-8 นาที" },
+    { value: "8-12", label: "8-12 นาที" },
+    { value: "12-18", label: "12-18 นาที" },
+    { value: "20-25", label: "20-25 นาที" },
 ];
 
 // ─── Studio Persona Form Modal ───────────────────────────────────────────────
@@ -220,12 +220,10 @@ export default function IdeatorPage() {
             const ideatorSystem = currentPersona?.ideatorPrompt || "คุณคือผู้เชี่ยวชาญคิดหัวข้อคลิป YouTube";
 
             const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
-                '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
-                '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
-                '10-13': { min: 5000, max: 6500, label: '10-13 นาที' },
-                '13-16': { min: 6500, max: 8000, label: '13-16 นาที' },
-                '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
-                '20-30': { min: 13000, max: 16000, label: '20-30 นาที' }
+                '5-8': { min: 4400, max: 7000, label: '5-8 นาที' },
+                '8-12': { min: 7000, max: 10400, label: '8-12 นาที' },
+                '12-18': { min: 10400, max: 15700, label: '12-18 นาที' },
+                '20-25': { min: 17400, max: 21700, label: '20-25 นาที' }
             };
 
             const len = LENGTH_MAP[length];
@@ -309,10 +307,10 @@ ${lengthInstruction}
         setError("");
         try {
             const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
-                '5-8': { min: 2500, max: 4000, label: '5-8 นาที' },
-                '8-10': { min: 4000, max: 5000, label: '8-10 นาที' },
-                '16-20': { min: 8000, max: 10000, label: '16-20 นาที' },
-                '20-30': { min: 13000, max: 16000, label: '20-30 นาที' }
+                '5-8': { min: 4400, max: 7000, label: '5-8 นาที' },
+                '8-12': { min: 7000, max: 10400, label: '8-12 นาที' },
+                '12-18': { min: 10400, max: 15700, label: '12-18 นาที' },
+                '20-25': { min: 17400, max: 21700, label: '20-25 นาที' }
             };
             let lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
             if (length && LENGTH_MAP[length]) {
@@ -325,10 +323,10 @@ ${lengthInstruction}
                 .replace(/\*\*\[DO NOT MODIFY THIS FASTENED SECTION.*?\]\*\*/gi, "")
                 .replace(/\*\*\[DO NOT SUMMARIZE THIS BLOCK.*?\]\*\*/gi, "");
             const PER_SECTION_DENSITY: Record<string, { minPerSection: number, sections: string }> = {
-                '5-8': { minPerSection: 500, sections: '3-4 ข้อ' },
-                '8-10': { minPerSection: 700, sections: '4-5 ข้อ' },
-                '16-20': { minPerSection: 1000, sections: '7-10 ข้อ' },
-                '20-30': { minPerSection: 1400, sections: '8-11 ข้อ' },
+                '5-8': { minPerSection: 1000, sections: '2-3 ข้อ' },
+                '8-12': { minPerSection: 1500, sections: '3-4 ข้อ' },
+                '12-18': { minPerSection: 2000, sections: '4-5 ข้อ' },
+                '20-25': { minPerSection: 2500, sections: '6-7 ข้อ' },
             };
             const density = PER_SECTION_DENSITY[length];
             const userPrompt = `${idea.title}
