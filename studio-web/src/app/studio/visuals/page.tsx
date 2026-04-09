@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Image as ImageIcon, Loader2, ArrowLeft, ArrowRight, Upload, X, Wand2, Copy } from "lucide-react";
+import { Image as ImageIcon, Loader2, ArrowLeft, ArrowRight, Upload, X, Wand2, Copy, FileText, FolderOpen } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore } from "@/lib/store";
 import { callAI, generateImage } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
@@ -61,6 +61,7 @@ export default function VisualsPage() {
     }, [parsedChunks]);
 
     const dnaInputRef = useRef<HTMLInputElement>(null);
+    const bulkImportRef = useRef<HTMLInputElement>(null);
 
     // Label lookup for model names
     const MODEL_LABELS: Record<string, string> = {
@@ -169,6 +170,61 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
             await navigator.clipboard.writeText(promptText || "");
         } catch (err) { }
     };
+
+    function handleExportPrompts() {
+        const lines: string[] = ['B-ROLL PROMPTS EXPORT', '======================', ''];
+        let globalIdx = 1;
+        parsedChunks.forEach((chunk, i) => {
+            const sceneNum = String(i + 1).padStart(2, '0');
+            if (chunk.visualCues && chunk.visualCues.length > 0) {
+                const totalCues = chunk.visualCues.filter(c => c.prompt).length;
+                let cueIdx = 0;
+                chunk.visualCues.forEach((cue) => {
+                    if (cue.prompt) {
+                        cueIdx++;
+                        lines.push(`${String(globalIdx).padStart(2, '0')} — ฉาก ${sceneNum} — B-ROLL ${cueIdx}/${totalCues}: ${chunk.cue}`);
+                        lines.push(cue.prompt);
+                        lines.push('');
+                        globalIdx++;
+                    }
+                });
+            }
+        });
+        if (globalIdx === 1) { alert('ยังไม่มี B-ROLL prompt ในสคริปต์'); return; }
+        const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'broll-prompts.txt';
+        document.body.appendChild(a); a.click();
+        document.body.removeChild(a); URL.revokeObjectURL(url);
+    }
+
+    function handleBulkImport(e: React.ChangeEvent<HTMLInputElement>) {
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+
+        // Build ordered list of cues with prompts (1-indexed, matching export)
+        const allCues: { chunkIdx: number; cueIdx: number }[] = [];
+        parsedChunks.forEach((chunk, i) => {
+            if (chunk.visualCues && chunk.visualCues.length > 0) {
+                chunk.visualCues.forEach((cue, j) => {
+                    if (cue.prompt) allCues.push({ chunkIdx: i, cueIdx: j });
+                });
+            }
+        });
+
+        files.forEach((file) => {
+            // Parse leading number from filename e.g. "03-ฉาก..." → slot 3
+            const match = file.name.match(/^(\d+)/);
+            const slotNum = match ? parseInt(match[1], 10) : null;
+            const target = slotNum !== null ? allCues[slotNum - 1] : null;
+            if (!target) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => updateVisualCue(target.chunkIdx, target.cueIdx, { imageUrl: ev.target?.result as string });
+            reader.readAsDataURL(file);
+        });
+        e.target.value = '';
+    }
 
     const handleUploadFile = (chunkIdx: number, cueIdx: number | undefined, event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
@@ -295,6 +351,19 @@ ${negativeGuideline ? `[สิ่งที่ห้ามมีในภาพ]:
                                 )}
                             </button>
 
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    onClick={handleExportPrompts}
+                                    disabled={parsedChunks.length === 0}
+                                    className="py-2.5 rounded-2xl text-xs font-medium text-cyan-300 bg-cyan-600/10 border border-cyan-500/20 hover:bg-cyan-600/20 transition-all disabled:opacity-40 flex items-center justify-center gap-1.5"
+                                >
+                                    <FileText size={13} /> Export Prompts
+                                </button>
+                                <label className={`py-2.5 rounded-2xl text-xs font-medium text-violet-300 bg-violet-600/10 border border-violet-500/20 hover:bg-violet-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer ${parsedChunks.length === 0 ? 'opacity-40 pointer-events-none' : ''}`}>
+                                    <FolderOpen size={13} /> Import ทั้งหมด
+                                    <input ref={bulkImportRef} type="file" className="hidden" accept="image/*" multiple onChange={handleBulkImport} />
+                                </label>
+                            </div>
                             {error && <p className="text-sm text-red-400">{error}</p>}
                         </div>
                     </div>
