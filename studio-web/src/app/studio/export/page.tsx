@@ -163,6 +163,7 @@ export default function ExportPage() {
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
     const { geminiApiKey, groqApiKey, cloudRenderApi, setSettings } = useSettingsStore();
+    const { addJob: addRenderJob, updateJob: updateRenderJob } = useRenderQueueStore();
 
     // Local UI state
     const [building, setBuilding] = useState(false);
@@ -750,22 +751,26 @@ export default function ExportPage() {
                 }
                 scenes.push(scene);
             }
-            // Fixed canvas dimensions — always constant (CapCut-style)
-            const canvasWidth = canvasSize.w;
-            const canvasHeight = canvasSize.h;
+            console.log(`[CloudRender] All ${scenes.length} scenes prepared`);
+            // Force correct canvas based on shortMode (not persisted orientation which can be stale)
+            const renderCanvas = shortMode ? CANVAS_SIZES.vertical : CANVAS_SIZES.horizontal;
+            const canvasWidth = renderCanvas.w;
+            const canvasHeight = renderCanvas.h;
+            console.log(`[CloudRender] shortMode=${shortMode} canvas=${canvasWidth}x${canvasHeight}`);
             // [Bug #4] Determine bgm file extension and include bgMusic in projectInfo
             const bgmExt = bgmFile ? bgmFile.name.split('.').pop() || 'mp3' : null;
             const scriptJson: Record<string, unknown> = {
                 projectInfo: {
                     title: topicInput || scenes[0]?.text || "Video", createdAt: new Date().toISOString(), source: "VAS Studio Web",
                     subtitleFont, subtitleFontSize, coverDuration, bRollDuration: brollDuration, introDuration, outroDuration, bgmVolume,
-                    overlayEnabled, overlayOpacity,
+                    overlayEnabled, overlayOpacity: overlayOpacity != null ? overlayOpacity / 100 : undefined,
                     visualFlowMode: visualFlowMode || 'dna_cover_loop',  // [Story Flow]
                     bgMusic: bgmExt ? `bgm.${bgmExt}` : undefined,  // [Bug #4] engine uses this to locate BGM file
                     canvasWidth, canvasHeight,  // [Bug #3] for font size scaling in engine
                 },
                 scenes,
             };
+            console.log('[CloudRender] scriptJson built, adding assets to ZIP...');
             if (dnaCoverFile && dnaCoverUrl) {
                 const ext = dnaCoverFile.name.split(".").pop() || "png";
                 const fname = `cover_dna.${ext}`;
@@ -782,41 +787,57 @@ export default function ExportPage() {
             if (scriptText) zip.file("script.txt", scriptText);
             if (packagingText) zip.file("packaging.txt", packagingText);
             if (bgmFile && bgmExt) zip.file(`bgm.${bgmExt}`, bgmFile);
-            const blob = await zip.generateAsync({ type: "blob" });
-            const formData = new FormData();
-            formData.append("file", blob);
-            const res = await fetch(`${CLOUD_RENDER_API}/render`, {
-                method: 'POST',
-                body: formData,
-            });
-            if (res.ok) {
-                const { jobId, status } = await res.json();
-                setCloudJobId(jobId);
-                setCloudStatus(status);
-                const intervalId = setInterval(async () => {
-                    const res = await fetch(`${CLOUD_RENDER_API}/status/${jobId}`);
-                    if (res.ok) {
-                        const status = await res.json();
-                        setCloudStatus(status);
-                        if (status.isReady) {
-                            clearInterval(intervalId);
-                            setRendering(false);
-                            const videoBlob = await fetch(`${CLOUD_RENDER_API}/video/${jobId}`).then(r => r.blob());
-                            const videoUrl = URL.createObjectURL(videoBlob);
-                            const a = document.createElement("a");
-                            a.href = videoUrl;
-                            a.download = "vas_render.mp4";
-                            a.click();
-                            URL.revokeObjectURL(videoUrl);
-                        }
-                    }
-                }, 5000);
-            } else {
-                setError('Render failed: ' + String(res.status));
-                setRendering(false);
+            if (shortMode) {
+                const { shortScript: sScript } = useStudioStore.getState();
+                if (sScript) zip.file("short_script.txt", sScript);
+                const allSubs = parsedChunks.map(c => c.subtitles || []);
+                zip.file("subtitles.json", JSON.stringify(allSubs));
             }
-        } catch (e) {
-            setError('Render failed: ' + String(e));
+            setCloudStatus(prev => ({ ...prev, state: "กำลังส่งเข้า Cloud ☁️..." }));
+            const formData = new FormData();
+            formData.append('zipFile', await zip.generateAsync({ type: "blob" }), `project_${Date.now()}.zip`);
+            formData.append('renderConfig', JSON.stringify({
+                enableFade: fadeEnabled,
+                fadeDuration: fadeDuration,
+                resolutionHeight: shortMode ? 1920 : resolutionHeight,
+                enableZoom: false,
+                orientation: shortMode ? 'vertical' : orientation,
+                enableSubs: true,
+                subtitleFontFamily: subtitleFont || 'Kanit',
+                subtitleFontSize: subtitleFontSize || 36,
+                subtitleY: subtitleY || 85,
+                voiceSpeed: voiceSpeed || 1.0,
+                enableBgm: !!bgmFile,
+                bgmDuckingVolume: bgmVolume !== undefined ? bgmVolume / 100 : 0.15,
+                bgmIntroDelay: introDuration || 0,
+                bgmOutroDelay: outroDuration || 0,
+                overlayOpacity: overlayEnabled ? (overlayOpacity / 100 || 0.5) : 0,
+                enableDarkStrip: shortMode ? enableDarkStrip : undefined,
+                skipGdriveUpload: window.location.hostname !== 'localhost',
+            }));
+            const renderEndpoint = shortMode ? '/render-shorts' : '/render';
+            const fetchUrl = `${CLOUD_RENDER_API}${renderEndpoint}`;
+            console.log(`[CloudRender] Sending to: ${fetchUrl} orientation=${shortMode ? 'vertical' : orientation}`);
+            const uploadRes = await fetch(fetchUrl, { method: 'POST', body: formData });
+            if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);
+            const { jobId } = await uploadRes.json();
+
+            // Add job to global queue
+            addRenderJob({
+                jobId,
+                projectName: (scriptJson.projectInfo as Record<string, unknown>)?.title as string || "Video Project",
+                status: 'waiting',
+                progress: 0,
+                createdAt: Date.now(),
+            });
+
+            // Redirect to Status Step
+            setRendering(false);
+            setStep(6 as any);
+            router.push('/studio/status');
+
+        } catch (e: unknown) {
+            setError(`Cloud Error: ${e instanceof Error ? e.message : String(e)}`);
             setRendering(false);
         }
     }
@@ -939,7 +960,7 @@ export default function ExportPage() {
                         🎬 <span>Short Mode เปิดอยู่</span>
                         <span className="text-[10px] text-pink-400/70">Render จะส่งไป /render-shorts (9:16 แนวตั้ง)</span>
                     </div>
-                    <button onClick={() => setShortMode(false)}
+                    <button onClick={() => { setShortMode(false); setOrientation('horizontal'); }}
                         className="px-3 py-1 rounded-lg text-xs font-medium bg-white/10 border border-white/20 text-slate-300 hover:bg-white/20 transition-all">
                         ปิด Short Mode
                     </button>
