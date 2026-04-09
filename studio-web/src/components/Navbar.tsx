@@ -5,8 +5,7 @@ import { usePathname } from 'next/navigation';
 
 const NAV_ITEMS = [
     { href: '/studio', label: 'AI Studio', icon: '🎬' },
-    { href: '/assistant', label: 'AI Assistant', icon: '🤖' },
-    { href: '/story', label: 'Story Engine', icon: '🎙️' },
+    { href: '/story', label: 'Prompt Engine', icon: '✨' },
     { href: '/fashion', label: 'Fashion', icon: '👗' },
 ];
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Scroll, Loader2, ArrowLeft, ArrowRight } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, SceneChunk, VisualCue } from "@/lib/store";
-import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES } from "@/lib/api";
+import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 // Parse script into scene chunks by [ON-SCREEN TEXT] markers
@@ -189,7 +189,7 @@ ${lengthInstruction}
                 ? `${finalSystemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
                 : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
 
-            const result = await callAI(prompt);
+            const result = cleanScriptOutput(await callAI(prompt));
             setScriptText(result);
             const chunks = parseScript(result);
             setParsedChunks(chunks);

@@ -13,8 +13,7 @@ const NAV_GROUPS = [
     {
         label: 'TOOLS',
         items: [
-            { href: '/assistant', icon: '🏭', label: 'System Factory' },
-            { href: '/story', icon: '🎙️', label: 'Story Engine' },
+            { href: '/story', icon: '✨', label: 'Prompt Engine' },
         ],
     },
     {

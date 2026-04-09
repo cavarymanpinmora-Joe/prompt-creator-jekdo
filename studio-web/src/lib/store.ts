@@ -129,13 +129,15 @@ export const TTS_TONE_PRESETS = {
 
 interface SettingsState {
     // AI Provider
-    aiProvider: 'gemini' | 'openai' | 'wavespeed';
+    aiProvider: 'gemini' | 'openai' | 'wavespeed' | 'kie';
     geminiApiKey: string;
     geminiModel: string;
     openaiApiKey: string;
     openaiModel: string;
     wavespeedLlmApiKey: string;
     wavespeedLlmModel: string;
+    // KIE Claude
+    kieClaudeModel: string;
     // TTS
     ttsProvider: 'gemini' | 'kie' | 'elevenlabs';
     kieApiKey: string;
@@ -171,6 +173,7 @@ export const useSettingsStore = create<SettingsState>()(
             openaiModel: 'gpt-4o-mini',
             wavespeedLlmApiKey: '',
             wavespeedLlmModel: 'anthropic/claude-sonnet-4.6',
+            kieClaudeModel: 'claude-sonnet-4-6',
             ttsProvider: 'gemini',
             kieApiKey: '',
             elevenLabsApiKey: '',
@@ -195,7 +198,7 @@ export const useSettingsStore = create<SettingsState>()(
             name: 'studio-settings',
             merge: (persistedState: any, currentState) => {
                 const merged = { ...currentState, ...persistedState };
-                const validAiProviders = ['gemini', 'openai', 'wavespeed'];
+                const validAiProviders = ['gemini', 'openai', 'wavespeed', 'kie'];
                 if (!validAiProviders.includes(merged.aiProvider)) {
                     merged.aiProvider = 'gemini';
                 }
@@ -207,6 +210,10 @@ export const useSettingsStore = create<SettingsState>()(
 
                 if (!merged.wavespeedLlmModel) {
                     merged.wavespeedLlmModel = 'anthropic/claude-sonnet-4.6';
+                }
+
+                if (!merged.kieClaudeModel) {
+                    merged.kieClaudeModel = 'claude-sonnet-4-6';
                 }
 
                 const obsoleteTtsModels = ['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts-exp'];

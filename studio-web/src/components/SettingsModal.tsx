@@ -49,7 +49,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                 <span className="text-sm">⚙️</span> เลือก AI สำหรับสร้างข้อความ
                             </label>
                             <div className="flex gap-4 mb-5 flex-wrap sm:flex-nowrap">
-                                {(["gemini", "openai", "wavespeed"] as const).map((p) => (
+                                {(["gemini", "openai", "wavespeed", "kie"] as const).map((p) => (
                                     <button
                                         key={p}
                                         onClick={() => s.setSettings({ aiProvider: p })}
@@ -61,7 +61,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${s.aiProvider === p ? 'border-blue-500' : 'border-slate-600'}`}>
                                             {s.aiProvider === p && <div className="w-2 h-2 rounded-full bg-blue-500" />}
                                         </div>
-                                        {p === "gemini" ? "🔷 Gemini" : p === "openai" ? "🟢 OpenAI" : "🌊 WaveSpeed"}
+                                        {p === "gemini" ? "🔷 Gemini" : p === "openai" ? "🟢 OpenAI" : p === "wavespeed" ? "🌊 WaveSpeed" : "🟣 KIE"}
                                     </button>
                                 ))}
                             </div>
@@ -173,6 +173,26 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                             <option value="anthropic/claude-sonnet-4.6">Claude Sonnet 4.6 (Default)</option>
                                         </select>
                                         <p className="text-xs text-slate-500 mt-2">โครงสร้างรองรับหลาย model ในอนาคต แต่รอบนี้เปิดใช้ `anthropic/claude-sonnet-4.6` ก่อน</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {s.aiProvider === "kie" && (
+                                <div className="space-y-4 mb-6">
+                                    <p className="text-sm text-purple-400/80 flex items-center gap-1.5 p-3 bg-purple-900/10 rounded-xl border border-purple-900/30">
+                                        <LinkIcon size={14} /> ใช้ Kie.ai API Key จากด้านล่าง (ใช้ร่วม TTS + Image + Claude)
+                                    </p>
+                                    <div>
+                                        <label className="block text-slate-400 mb-2">โมเดล</label>
+                                        <select
+                                            value={s.kieClaudeModel}
+                                            onChange={(e) => s.setSettings({ kieClaudeModel: e.target.value })}
+                                            className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:border-purple-500/50 appearance-none"
+                                        >
+                                            <option value="claude-sonnet-4-6">Claude Sonnet 4.6</option>
+                                            <option value="gemini-3.1-pro">Gemini 3.1 Pro</option>
+                                            <option value="gemini-3-flash">Gemini 3 Flash</option>
+                                        </select>
                                     </div>
                                 </div>
                             )}
@@ -402,6 +422,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     openaiModel: state.openaiModel,
                                     wavespeedLlmApiKey: state.wavespeedLlmApiKey,
                                     wavespeedLlmModel: state.wavespeedLlmModel,
+                                    kieClaudeModel: state.kieClaudeModel,
                                     ttsProvider: state.ttsProvider,
                                     kieApiKey: state.kieApiKey,
                                     elevenLabsApiKey: state.elevenLabsApiKey,

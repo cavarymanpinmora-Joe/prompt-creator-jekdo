@@ -38,11 +38,16 @@ export const HARDCODED_SCRIPT_RULES = `
 
 [Content Density Rule]
 อัตราส่วนเนื้อหาต่อเวลา: 1 นาที = ประมาณ 870 ตัวอักษร
+⚠️ กฎสำคัญสุด — วิธีนับตัวอักษร:
+- นับเฉพาะ "บทพูด/สคริปต์" เท่านั้น (ตัวอักษรที่ผู้พูดจะอ่านออกเสียงจริง)
+- ห้ามนับบรรทัด [ON-SCREEN TEXT: ...] เข้าจำนวนตัวอักษรเด็ดขาด
+- ห้ามนับบรรทัด [B-ROLL: ...] เข้าจำนวนตัวอักษรเด็ดขาด
+- พูดง่ายๆ: ถ้าลบ [ON-SCREEN TEXT] และ [B-ROLL] ออกทั้งหมด ตัวอักษรที่เหลือ = ตัวอักษรที่นับ
 บังคับความยาวขั้นต่ำตาม Requirement (ห้ามเขียนน้อยกว่านี้เด็ดขาด):
-- 5-8 นาที = 4,400 - 7,000 ตัวอักษร
-- 8-12 นาที = 7,000 - 10,400 ตัวอักษร
-- 12-18 นาที = 10,400 - 15,700 ตัวอักษร
-- 20-25 นาที = 17,400 - 21,700 ตัวอักษร
+- 5-8 นาที = 4,400 - 7,000 ตัวอักษร (เฉพาะบทพูด)
+- 8-12 นาที = 7,000 - 10,400 ตัวอักษร (เฉพาะบทพูด)
+- 12-18 นาที = 10,400 - 15,700 ตัวอักษร (เฉพาะบทพูด)
+- 20-25 นาที = 17,400 - 21,700 ตัวอักษร (เฉพาะบทพูด)
 (หากเนื้อหาสั้นเกินไป ให้บังคับขยายความโดยเพิ่ม Case Study เชิงลึก, ผลกระทบระยะยาว, หรือแตกประเด็นย่อยในแต่ละข้อให้ละเอียดยิบ)
 
 *กฎสำคัญ (NO WATERED-DOWN CONTENT):
@@ -54,7 +59,38 @@ export const HARDCODED_SCRIPT_RULES = `
 - "Micro-Hook ต้นข้อ": เปิดแต่ละข้อด้วยประโยคที่สร้างความอยากรู้ก่อน แล้วค่อยอธิบาย
 `.trim();
 
+// ── Script Output Cleanup ──────────────────────────────────────────────────
+// Strips AI formatting markers so the script is clean and ready for TTS.
+
+export function cleanScriptOutput(raw: string): string {
+    return raw
+        .split('\n')
+        .filter(line => {
+            const trimmed = line.trim();
+            // Remove markdown headings (# title, ## title, ### title) but keep [ON-SCREEN TEXT] lines
+            if (/^#{1,4}\s/.test(trimmed) && !trimmed.includes('[ON-SCREEN TEXT')) return false;
+            // Remove zone/section markers: ## ▌ ZONE 1 — DNA ZONE ...
+            if (/^#+\s*▌/.test(trimmed)) return false;
+            // Remove section markers with brackets: 〔ปูพื้น〕, 〔 Mid-Roll Engagement 〕
+            if (/^[\s*]*〔.*〕[\s*]*$/.test(trimmed)) return false;
+            // Remove bold section markers: **〔 ... 〕**
+            if (/^\*{2}〔.*〕\*{2}$/.test(trimmed)) return false;
+            // Remove horizontal rules (--- or ***)
+            if (/^[-*_]{3,}$/.test(trimmed)) return false;
+            // Remove standalone bold headers: **ข้อ 1: ...**
+            if (/^\*{2}[^*]+\*{2}$/.test(trimmed) && !trimmed.includes('[ON-SCREEN TEXT') && !trimmed.includes('[B-ROLL')) return false;
+            // Remove italic bracket markers: *[MID-ROLL ENGAGEMENT]* etc.
+            if (/^\*\[.*\]\*$/.test(trimmed)) return false;
+            return true;
+        })
+        .join('\n')
+        // Collapse multiple blank lines into single
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
 // ── Text AI ────────────────────────────────────────────────────────────────
+
 
 export function getActiveTextAIConfig() {
     const {
@@ -85,6 +121,16 @@ export function getActiveTextAIConfig() {
         };
     }
 
+    if (aiProvider === 'kie') {
+        const { kieApiKey, kieClaudeModel } = useSettingsStore.getState();
+        return {
+            provider: aiProvider,
+            apiKey: kieApiKey,
+            model: kieClaudeModel,
+            label: 'Kie.ai API Key',
+        };
+    }
+
     return {
         provider: aiProvider,
         apiKey: geminiApiKey,
@@ -102,6 +148,10 @@ export async function callAI(prompt: string): Promise<string> {
 
     if (provider === 'wavespeed') {
         return callWaveSpeedLlm(prompt, apiKey, model);
+    }
+
+    if (provider === 'kie') {
+        return callKieClaude(prompt, apiKey, model);
     }
 
     return callGemini(prompt, apiKey, model);
@@ -205,12 +255,23 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 5. Real-life Examples: (ให้คุณแต่งคำสั่งเจาะจงถึงประเภทเคสสมมติหรือตัวอย่างที่ช่องแนวนี้ควรยกมาเล่า โดยใส่คำสั่งมาแทนที่วงเล็บนี้)
 6. Summary, Engagement & Outro: สรุปจบด้วยประโยคคมๆ บังคับตั้งคำถามปลายเปิด พร้อม Call to Action และบังคับปิดท้ายด้วยชื่อช่อง "(ใส่ชื่อช่องจาก Input)" เสมอ
 
-[TTS Formatting Rules — User-Editable]
-สร้างกฎ TTS สำหรับช่องนี้โดยเฉพาะ โดยยึดพื้นฐาน 3 ข้อนี้เป็นตัวตั้งต้น แล้วปรับให้เหมาะกับ Tone และ Rhythm ของช่องนี้:
-1. "Strict 1-Line = 1-Thought": บังคับเคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 จังหวะหายใจ 1 บรรทัดต้องสั้นกระชับ ห้ามเขียนข้อความติดกันเป็นเรียงความ
-2. "Punctuation Control": ใช้เฉพาะ "จุดไข่ปลา (...)" ท้ายประโยคเพื่อสร้างจังหวะหยุดพักหรือดึงอารมณ์ความกดดันเท่านั้น
-3. "Zero Symbols Ban": ห้ามใช้เครื่องหมายตกใจ (!), เครื่องหมายคำถาม (?), เครื่องหมายคำพูด (" " หรือ ' '), หรือวงเล็บ ( ) ในส่วนของบทพูดโดยเด็ดขาด
-(หากช่องนี้มี Rhythm พิเศษ เช่น ต้องการเว้นจังหวะยาวขึ้น หรือใช้ em dash แทน จุดไข่ปลา ให้ระบุเพิ่มเติมในกฎข้อ 4 ขึ้นไป)
+[TTS Formatting Rules]
+สร้างกฎการเขียน Script สำหรับช่องนี้โดยเฉพาะ เพื่อสร้างจังหวะการพูดแบบ "สะกดจิตและทรงพลัง" (Hypnotic & Authoritative Pacing) ที่ปรับแต่งมาเพื่อระบบ ElevenLabs โดยยึด 5 กฎเหล็กนี้:
+
+1. "1-Line = 1-Thought (1 บรรทัด 1 ใจความ)": บังคับเคาะบรรทัดใหม่เมื่อจบ 1 ประโยคสมบูรณ์ ให้เนื้อหาไหลลื่นเป็นธรรมชาติ ห้ามเขียนข้อความติดกันเป็นพารากราฟยาวๆ เด็ดขาด
+
+2. "ElevenLabs Punctuation Control (ควบคุมจังหวะหยุด)":
+ - ใช้ลูกน้ำ (,) คั่นกลางประโยคที่ค่อนข้างยาว เพื่อสั่งให้ AI มีจังหวะหยุดหายใจสั้นๆ (Micro-breath)
+ - ใช้จุดไข่ปลา (...) ท้ายประโยค เฉพาะจุดที่ต้องการทิ้งอารมณ์ ดึงเสียงให้ต่ำลง หรือให้ผู้ฟังคิดตามความจริงที่เจ็บปวด
+ - สำหรับ Long Pause (หยุดพักยาวเพื่อเปลี่ยนผ่านอารมณ์) ให้ใช้จุดไข่ปลายาว (......) วางไว้เดี่ยวๆ 1 บรรทัด แทนการใช้ขีดกลาง (-) เพราะ ElevenLabs ตีความ (...) ได้แม่นยำกว่า
+
+3. "Natural Keyword Emphasis (เน้นคำแบบธรรมชาติ)": ห้ามใช้เครื่องหมาย ! ? หรือ ( ) ในบทพูดโดยเด็ดขาด สำหรับการเน้นคำ Keyword สำคัญ ให้วางคำนั้นไว้ต้นประโยคโดดๆ หรือตามหลังจุดไข่ปลา (...) เพื่อให้ ElevenLabs เน้นน้ำหนักเสียงตามธรรมชาติ เช่น
+ ตัวอย่างที่ถูก: "โลกทุนนิยม..." แล้วขึ้นบรรทัดใหม่ต่อ
+ ตัวอย่างที่ผิด: เขียนคำสำคัญฝังกลางประโยคยาวโดยไม่มีจังหวะ
+
+4. "Authoritative Rhythm": เล่าเรื่องแบบเนิบช้าแต่เฉียบขาด บิ้วอารมณ์ความเจ็บปวดในตอนต้น สะกิดปมในใจ แล้วค่อยๆ เผยทางออกอย่างคนที่เป็นผู้คุมเกม
+
+5. "Clean Symbol Rule (ห้าม Markdown ในบทพูด)": ห้ามใช้ ** * _ # หรือ Markdown syntax ใดๆ ในส่วนของบทพากย์โดยเด็ดขาด เพราะ ElevenLabs จะอ่านสัญลักษณ์เหล่านี้ออกเสียงตรงๆ ทำให้เสียงพังทันที
 
 ---
 
@@ -586,6 +647,97 @@ async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): 
     return data.choices?.[0]?.message?.content ?? '';
 }
 
+async function callKieClaude(prompt: string, apiKey: string, model: string): Promise<string> {
+    if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key ในหน้า Settings');
+
+    // ── Gemini 3.1 Pro via KIE (OpenAI-compatible format) ──
+    if (model === 'gemini-3.1-pro') {
+        const res = await fetch('https://api.kie.ai/gemini-3.1-pro/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+                messages: [{ role: 'user', content: prompt }],
+                stream: false,
+                include_thoughts: true,
+                reasoning_effort: 'high',
+                max_tokens: 48000,
+            }),
+        });
+        if (!res.ok) {
+            const err = await res.text();
+            throw new Error(`KIE Gemini 3.1 Pro Error ${res.status}: ${err.substring(0, 300)}`);
+        }
+        const data = await res.json();
+        return data.choices?.[0]?.message?.content ?? '';
+    }
+
+    // ── Gemini 3 Flash via KIE (Gemini-native format) ──
+    if (model === 'gemini-3-flash') {
+        const res = await fetch('https://api.kie.ai/gemini/v1/models/gemini-3-flash-v1betamodels:generateContent', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+                stream: false,
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: {
+                    thinkingConfig: {
+                        includeThoughts: true,
+                        thinkingLevel: 'high',
+                    },
+                },
+            }),
+        });
+        if (!res.ok) {
+            const err = await res.text();
+            throw new Error(`KIE Gemini 3 Flash Error ${res.status}: ${err.substring(0, 300)}`);
+        }
+        const data = await res.json();
+        // Gemini format: candidates[0].content.parts[].text
+        const parts = data.candidates?.[0]?.content?.parts;
+        if (Array.isArray(parts)) {
+            return parts.filter((p: any) => p.text).map((p: any) => p.text).join('\n') || '';
+        }
+        return '';
+    }
+
+    // ── Claude models via KIE (Claude Messages API) ──
+    const res = await fetch('https://api.kie.ai/claude/v1/messages', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+            model,
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: 48000,
+            thinkingFlag: true,
+            stream: false,
+        }),
+    });
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`KIE Claude Error ${res.status}: ${err.substring(0, 300)}`);
+    }
+    const data = await res.json();
+    // Claude API returns content as array of blocks
+    if (Array.isArray(data.content)) {
+        const textBlock = data.content.find((b: any) => b.type === 'text');
+        if (textBlock?.text) return textBlock.text;
+        return data.content
+            .filter((b: any) => b.type === 'text')
+            .map((b: any) => b.text)
+            .join('\n');
+    }
+    return typeof data.content === 'string' ? data.content : '';
+}
+
 // ── Image AI Parsing ──────────────────────────────────────────────────────
 
 export async function callAIWithImages(prompt: string, images: { base64: string; mimeType: string }[]): Promise<string> {
@@ -593,6 +745,10 @@ export async function callAIWithImages(prompt: string, images: { base64: string;
 
     if (s.aiProvider === 'wavespeed') {
         throw new Error('WaveSpeed LLM ยังไม่รองรับ flow วิเคราะห์ภาพในรอบนี้ กรุณาเปลี่ยน Text AI เป็น Gemini หรือ OpenAI');
+    }
+
+    if (s.aiProvider === 'kie') {
+        throw new Error('KIE Claude ยังไม่รองรับ flow วิเคราะห์ภาพในรอบนี้ กรุณาเปลี่ยน Text AI เป็น Gemini หรือ OpenAI');
     }
 
     const apiKey = s.aiProvider === 'openai' ? s.openaiApiKey : s.geminiApiKey;

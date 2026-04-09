@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Lightbulb, Loader2, ArrowRight, UserPlus, Edit3, Trash2, Upload, CheckCircle2, ChevronRight, X, FileText, Image as ImageIcon, Settings, Play, Film, MessageSquare, Type, Package, Wand2 } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData, SceneChunk, VisualCue, IdeaCard } from "@/lib/store";
-import { callAI, generateAutoPersona, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES } from "@/lib/api";
+import { callAI, generateAutoPersona, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 const HOOK_STYLES: Record<string, { label: string; description: string; structure: string }> = {
@@ -600,7 +600,7 @@ ${lengthInstruction}
             const prompt = systemPrompt
                 ? `${systemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
                 : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
-            const result = await callAI(prompt);
+            const result = cleanScriptOutput(await callAI(prompt));
             setScriptText(result);
             setParsedChunks(parseScript(result));
             setStep(2);
