@@ -275,9 +275,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         const defaultFontSize = Math.round((renderConfig.subtitleFontSize || 36) * fontScale);
         const subtitleFont = renderConfig.subtitleFontFamily || 'Sarabun';
         const subtitleYPercent = renderConfig.subtitleY || 85;
-        const subY = Math.round((subtitleYPercent / 100) * resHeight);
-        // For auto word-wrap: use Alignment=2 (bottom-center) + MarginV from bottom
-        const marginV = Math.max(10, resHeight - subY);
+        // Use Alignment=8 (top-center) so MarginV = distance from TOP — matches CSS top:Y%
+        const marginV = Math.max(10, Math.round((subtitleYPercent / 100) * resHeight));
         console.log(`[SubtitleScale] video=${resWidth}x${resHeight} fontScale=${fontScale.toFixed(2)} subtitleSize=${defaultFontSize}px Y=${subtitleYPercent}% marginV=${marginV}px`);
 
         let assContent = `[Script Info]
@@ -290,7 +289,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,2,80,80,${marginV},1
+Style: Default,${subtitleFont},${defaultFontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,2,8,80,80,${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
