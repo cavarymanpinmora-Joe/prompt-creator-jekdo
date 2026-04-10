@@ -130,12 +130,18 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
     const videoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     // Collapse upload zone when image is ready
     const [showUploadZone, setShowUploadZone] = useState(true);
+    const [viewMode, setViewMode] = useState<'image' | 'video'>('image');
 
     // Auto-collapse when image arrives, auto-expand when cleared
     useEffect(() => {
         if (slot.selectedImageUrl) setShowUploadZone(false);
         else setShowUploadZone(true);
     }, [!!slot.selectedImageUrl]);
+
+    // Auto-switch to video view when video is done
+    useEffect(() => {
+        if (slot.videoJob.status === 'done' && slot.videoJob.resultUrl) setViewMode('video');
+    }, [slot.videoJob.status, slot.videoJob.resultUrl]);
 
     const upd = (partial: Partial<SlotState>) => onUpdate(slot.id, partial);
 
@@ -232,10 +238,18 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
         if (!slot.selectedImageUrl) return;
         const a = document.createElement('a'); a.href = slot.selectedImageUrl; a.download = `fashion-slot${slot.id}-${Date.now()}.jpg`; a.click();
     };
-    const handleDownloadVideo = () => {
+    const handleDownloadVideo = async () => {
         const url = slot.videoJob.resultUrl;
         if (!url) return;
-        const a = document.createElement('a'); a.href = url; a.download = `fashion-video-slot${slot.id}-${Date.now()}.mp4`; a.click();
+        try {
+            const res = await fetch(url);
+            const blob = await res.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = blobUrl; a.download = `fashion-video-slot${slot.id}-${Date.now()}.mp4`; a.click();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+        } catch {
+            const a = document.createElement('a'); a.href = url; a.download = `fashion-video-slot${slot.id}-${Date.now()}.mp4`; a.target = '_blank'; a.click();
+        }
     };
 
     const isImageGenerating = slot.imageJob.status === 'generating';
@@ -341,24 +355,46 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
                     </div>
                 )}
 
-                {/* ── Image Result ── */}
+                {/* ── Image / Video Result ── */}
                 {slot.selectedImageUrl && (
                     <div className="flex flex-col gap-2">
-                        {/* Image preview with ✕ clear button */}
+                        {/* Preview area — switches between image and video */}
                         <div className="relative rounded-xl overflow-hidden group">
-                            <img
-                                src={slot.selectedImageUrl}
-                                alt={`Slot ${slot.id} result`}
-                                className="w-full object-contain rounded-xl cursor-zoom-in"
-                                onClick={() => setLightboxUrl(slot.selectedImageUrl)}
-                            />
+                            {viewMode === 'video' && slot.videoJob.status === 'done' && slot.videoJob.resultUrl ? (
+                                <video src={slot.videoJob.resultUrl} controls loop playsInline className="w-full rounded-xl" />
+                            ) : (
+                                <img
+                                    src={slot.selectedImageUrl}
+                                    alt={`Slot ${slot.id} result`}
+                                    className="w-full object-contain rounded-xl cursor-zoom-in"
+                                    onClick={() => setLightboxUrl(slot.selectedImageUrl)}
+                                />
+                            )}
                             <button
-                                onClick={() => upd({ selectedImageUrl: null, imageJob: { status: 'idle', resultUrl: null, error: null }, videoJob: { status: 'idle', resultUrl: null, error: null, progress: 0, elapsedSeconds: 0 } })}
+                                onClick={() => { upd({ selectedImageUrl: null, imageJob: { status: 'idle', resultUrl: null, error: null }, videoJob: { status: 'idle', resultUrl: null, error: null, progress: 0, elapsedSeconds: 0 } }); setViewMode('image'); }}
                                 className="absolute top-2 right-2 w-7 h-7 bg-black/60 hover:bg-red-500 text-white rounded-full text-sm font-bold flex items-center justify-center border border-white/20 hover:border-red-400 transition-all z-10 opacity-0 group-hover:opacity-100"
                                 title="ล้างรูปนี้"
                             >✕</button>
                         </div>
-                        <button onClick={handleDownloadImage} className="w-full py-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white text-xs font-medium transition-all">💾 ดาวน์โหลดภาพ</button>
+
+                        {/* Image/Video toggle + download */}
+                        <div className="flex gap-1.5">
+                            <button onClick={() => setViewMode('image')}
+                                className={`flex-1 py-1.5 rounded-xl text-[10px] font-medium border transition-all ${viewMode === 'image' ? 'bg-pink-600/40 border-pink-500/60 text-pink-200' : 'bg-white/4 border-white/10 text-white/35 hover:border-pink-400/30'}`}
+                            >🖼️ Image</button>
+                            <button onClick={() => { if (slot.videoJob.status === 'done' && slot.videoJob.resultUrl) setViewMode('video'); }}
+                                disabled={!slot.videoJob.resultUrl}
+                                className={`flex-1 py-1.5 rounded-xl text-[10px] font-medium border transition-all ${viewMode === 'video' && slot.videoJob.resultUrl ? 'bg-violet-600/40 border-violet-500/60 text-violet-200' : 'bg-white/4 border-white/10 text-white/35 hover:border-violet-400/30'} disabled:opacity-25 disabled:cursor-not-allowed`}
+                            >🎬 Video</button>
+                        </div>
+                        {viewMode === 'video' && slot.videoJob.resultUrl ? (
+                            <div className="flex gap-1.5">
+                                <button onClick={() => { upd({ videoJob: { status: 'idle', resultUrl: null, error: null, progress: 0, elapsedSeconds: 0 } }); setViewMode('image'); }} className="flex-1 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-white/55 text-[10px] border border-white/10">🔄 สร้างวิดีโอใหม่</button>
+                                <button onClick={handleDownloadVideo} className="flex-1 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white text-[10px] font-medium">💾 ดาวน์โหลดวิดีโอ</button>
+                            </div>
+                        ) : (
+                            <button onClick={handleDownloadImage} className="w-full py-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white text-xs font-medium transition-all">💾 ดาวน์โหลดภาพ</button>
+                        )}
 
                         {/* ── Phase 4: Image → Video ── */}
                         <div className="border border-white/10 rounded-xl overflow-hidden bg-white/2">
@@ -437,15 +473,9 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
                                     </div>
                                 )}
 
-                                {/* Video Done */}
+                                {/* Video Done — indicator only (player moved to main preview) */}
                                 {slot.videoJob.status === 'done' && slot.videoJob.resultUrl && (
-                                    <div className="flex flex-col gap-2">
-                                        <video src={slot.videoJob.resultUrl} controls autoPlay loop playsInline className="w-full rounded-xl border border-violet-500/20" />
-                                        <div className="flex gap-1.5">
-                                            <button onClick={() => upd({ videoJob: { status: 'idle', resultUrl: null, error: null, progress: 0, elapsedSeconds: 0 } })} className="flex-1 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-white/55 text-[10px] border border-white/10">🔄 สร้างใหม่</button>
-                                            <button onClick={handleDownloadVideo} className="flex-1 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white text-[10px] font-medium">💾 ดาวน์โหลด</button>
-                                        </div>
-                                    </div>
+                                    <p className="text-[10px] text-emerald-400 text-center py-1">✅ วิดีโอพร้อมแล้ว — ดูได้ที่ปุ่ม 🎬 Video ด้านบน</p>
                                 )}
                             </div>
                         </div>
@@ -526,7 +556,7 @@ export default function FashionPage() {
     const imageApiKey = currentApiKey();
 
     return (
-        <div className="min-h-screen pt-14 flex flex-col bg-[#0d0d14]">
+        <div className="min-h-screen flex flex-col bg-[#0d0d14]">
 
             {/* ── Top Bar ── */}
             <div className="border-b border-white/10 px-5 py-3 flex flex-wrap gap-3 items-center bg-black/30 backdrop-blur-sm">

@@ -168,13 +168,13 @@ export const VIDEO_PROMPT_WALK = `Female model from reference image walking slow
 
 CAMERA: Smooth lateral tracking pan — camera glides left to right at walking pace. Model stays centered. Background shifts in parallax creating depth. No zoom. No orbit. No spin.
 
-ACTION: Natural unhurried walk toward camera. Arms swing relaxed. Hands never touch or adjust outfit. Mid-clip: subtle weight shift and gentle head turn (30° max, both eyes always visible). Continuous motion — no full stop, no static pose.
+ACTION: Natural unhurried walk toward camera. Arms swing relaxed. Hands never touch or adjust outfit. Maintain identical walking cadence and speed from frame 0 to frame 6 — no deceleration, no acceleration, no transition pose. Continuous uninterrupted motion throughout.
 
 LIGHTING: Soft frontal key light locked to face throughout. Bright even skin tone. No harsh shadows under eyes or cheeks.
 
 FABRIC: Structure and flow revealed through walking bounce and subtle airflow response only.
 
-NEGATIVE: spinning, orbit camera, touching outfit, side-profile over 1s, harsh face shadows, static freeze.`;
+NEGATIVE: spinning, orbit camera, touching outfit, side-profile over 1s, harsh face shadows, static freeze, weight shift pause, gait stutter, step hesitation, mid-clip pose transition, deceleration near end.`;
 
 /**
  * ZOOM — Product detail reveal with close-in camera choreography
