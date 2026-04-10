@@ -391,6 +391,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 subtitleFontFamily: config.subtitleFontFamily || 'Inter',
                 subtitleY: config.subtitleY !== undefined ? config.subtitleY : 85,
                 voiceSpeed: config.voiceSpeed !== undefined ? parseFloat(config.voiceSpeed) : 1.0,
+                voiceVolume: config.voiceVolume !== undefined ? parseFloat(config.voiceVolume) : 1.5,
                 profile: config.profile || null,
                 enableDarkStrip: config.enableDarkStrip,
             };
@@ -880,11 +881,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     }
                 }
 
+                // Voice volume boost (default 1.0 = no change)
+                const voiceVol = renderConfig.voiceVolume || 1.0;
+                const voiceVolFilter = voiceVol !== 1.0 ? `volume=${voiceVol},` : '';
+
                 if (renderConfig.bgmIntroDelay > 0) {
                     const delayMs = renderConfig.bgmIntroDelay * 1000;
-                    complexFilters.push(`[baseAudioRaw]adelay=${delayMs}|${delayMs},asetpts=N/SR/TB[baseAudio]`);
+                    complexFilters.push(`[baseAudioRaw]${voiceVolFilter}adelay=${delayMs}|${delayMs},asetpts=N/SR/TB[baseAudio]`);
                 } else {
-                    complexFilters.push(`[baseAudioRaw]asetpts=N/SR/TB[baseAudio]`);
+                    complexFilters.push(`[baseAudioRaw]${voiceVolFilter}asetpts=N/SR/TB[baseAudio]`);
                 }
             }
 

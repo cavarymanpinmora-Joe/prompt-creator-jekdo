@@ -463,11 +463,16 @@ export default function IdeatorPage() {
                 ? `ความยาวที่ต้องการ: ${len.label} (ประมาณ ${len.min.toLocaleString()}-${len.max.toLocaleString()} ตัวอักษร)`
                 : "ความยาวที่ต้องการ: ไม่ระบุ";
 
+            const hookInstruction = hookStyle && HOOK_STYLES[hookStyle]
+                ? `\n[HOOK STYLE]\nผู้ใช้เลือก Hook Style: ${HOOK_STYLES[hookStyle].label}\n- ${HOOK_STYLES[hookStyle].description}\n- ทุกหัวข้อที่คิดต้องใช้ Angle ของ Hook Style นี้ในการตั้งชื่อ title และ hookAngle\n- ห้ามใช้ Angle อื่นที่ไม่ตรงกับ Style ที่เลือก`
+                : '';
+
             const prompt = `[SYSTEM INSTRUCTION]
 ${ideatorSystem}
 
 [USER REQUEST]
 ${ideaInput}
+${hookInstruction}
 
 [REQUIREMENT]
 ${lengthInstruction}
