@@ -347,9 +347,10 @@ export default function ExportPage() {
             coverDuration: s.coverDuration, brollDuration: s.brollDuration,
             introDuration: s.introDuration, outroDuration: s.outroDuration, bgmVolume: s.bgmVolume,
             chunks: parsedChunks.map(c => ({
-                cue: c.cue, text: c.text, imageUrl: c.imageUrl,
+                cue: c.cue, cue2: c.cue2, cue3: c.cue3, text: c.text, imageUrl: c.imageUrl,
                 imagePrompt: c.imagePrompt, subtitles: c.subtitles,
                 visualCues: c.visualCues, onScreenText: c.onScreenText,
+                onScreenText2: c.onScreenText2, onScreenText3: c.onScreenText3,
             }))
         };
         const blob = new Blob([JSON.stringify(dna, null, 2)], { type: 'application/json' });
@@ -436,9 +437,13 @@ export default function ExportPage() {
             for (const scene of scriptData.scenes) {
                 const chunk: Parameters<typeof setParsedChunks>[0][0] = {
                     cue: scene.onScreenText?.text || scene.cue || `Scene ${scene.id}`,
+                    cue2: scene.onScreenText2?.text || undefined,
+                    cue3: scene.onScreenText3?.text || undefined,
                     text: scene.text || "",
                     subtitles: scene.subtitles || [],
                     onScreenText: scene.onScreenText || { ...DEFAULT_OST },
+                    onScreenText2: scene.onScreenText2 || undefined,
+                    onScreenText3: scene.onScreenText3 || undefined,
                     triggerText: scene.triggerText || undefined, // [Story Flow] Preserve triggerText from ZIP
                 };
                 // Audio

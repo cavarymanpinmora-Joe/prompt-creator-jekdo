@@ -315,8 +315,9 @@ const worker = new Worker(
                 const projectTitle = scriptData.projectInfo?.title || 'Video';
                 try {
                     // Upload MP4 and ZIP into a subfolder named after the project title
-                    gdriveUrl = await uploadToDrive(outputPath, 'video/mp4', `render_${jobId}.mp4`, projectTitle);
-                    await uploadToDrive(zipPath, 'application/zip', `project_${jobId}.zip`, projectTitle);
+                    const safeTitle = projectTitle.replace(/[\/\\:*?"<>|]/g, '-').trim().substring(0, 100);
+                    gdriveUrl = await uploadToDrive(outputPath, 'video/mp4', `${safeTitle}.mp4`, projectTitle);
+                    await uploadToDrive(zipPath, 'application/zip', `${safeTitle}.zip`, projectTitle);
                 } catch (e) {
                     console.error(`[Worker] GDrive upload failed:`, e.message);
                 }

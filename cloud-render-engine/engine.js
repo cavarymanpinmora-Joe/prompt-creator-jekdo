@@ -390,7 +390,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 subtitleFontFamily: config.subtitleFontFamily || 'Inter',
                 subtitleY: config.subtitleY !== undefined ? config.subtitleY : 85,
                 voiceSpeed: config.voiceSpeed !== undefined ? parseFloat(config.voiceSpeed) : 1.0,
-                voiceVolume: config.voiceVolume !== undefined ? parseFloat(config.voiceVolume) : 1.5,
+                voiceVolume: config.voiceVolume !== undefined ? parseFloat(config.voiceVolume) : 1.8,
                 profile: config.profile || null,
                 enableDarkStrip: config.enableDarkStrip,
             };
