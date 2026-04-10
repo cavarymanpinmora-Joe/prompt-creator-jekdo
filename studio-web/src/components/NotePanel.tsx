@@ -274,6 +274,13 @@ function NoteDetailModal({ note, onClose, onToggleLine, onEdit, onStatusChange, 
     const meta = formatDue(note.dueDate);
     const lines = (note.detail || '').split('\n').filter(l => l.trim());
     const ck = (note.checkedLines || []).filter(i => i < lines.length).length;
+    const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+    const handleCheckClick = (idx: number, lineText: string) => {
+        navigator.clipboard.writeText(lineText).catch(() => {});
+        setCopiedIdx(idx);
+        setTimeout(() => setCopiedIdx(null), 1500);
+        onToggleLine(note.id, idx);
+    };
 
     useEffect(() => { const fn = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', fn); return () => window.removeEventListener('keydown', fn); }, [onClose]);
 
@@ -332,11 +339,16 @@ function NoteDetailModal({ note, onClose, onToggleLine, onEdit, onStatusChange, 
                         const checked = (note.checkedLines || []).includes(i);
                         return (
                             <label key={i} className="flex items-start gap-3 cursor-pointer group/item select-none py-1">
-                                <button type="button" onClick={() => onToggleLine(note.id, i)}
-                                    className={`mt-0.5 w-5 h-5 rounded-md flex items-center justify-center shrink-0 border-2 transition-all ${checked ? 'bg-emerald-500 border-emerald-500' : 'border-white/20 hover:border-white/50'}`}>
+                                <button type="button" onClick={() => handleCheckClick(i, line)}
+                                    title="คลิกเพื่อ Copy + ขีดค่า"
+                                    className={`mt-0.5 w-5 h-5 rounded-md flex items-center justify-center shrink-0 border-2 transition-all ${checked ? 'bg-emerald-500 border-emerald-500' : 'border-white/20 hover:border-emerald-500/60'}`}>
                                     {checked && <Check size={11} className="text-white" />}
                                 </button>
-                                <span className={`text-sm leading-relaxed pt-px ${checked ? 'line-through text-white/25' : 'text-white/80'}`}>{line}</span>
+                                <span className={`text-sm leading-relaxed pt-px transition-colors duration-300 ${
+                                    copiedIdx === i ? 'text-emerald-400 font-medium' : checked ? 'line-through text-white/25' : 'text-white/80'
+                                }`}>
+                                    {copiedIdx === i ? '✓ คัดลอกแล้ว' : line}
+                                </span>
                             </label>
                         );
                     })}

@@ -25,7 +25,7 @@ const NAV_GROUPS = [
     },
 ];
 
-const INACTIVITY_LOGOUT_MS = 60 * 60 * 1000;
+const INACTIVITY_LOGOUT_MS = 20 * 60 * 1000;
 
 export default function Sidebar() {
     const pathname = usePathname();
@@ -40,7 +40,7 @@ export default function Sidebar() {
         window.location.href = '/login';
     };
 
-    // Auto-load settings from cloud on first mount
+    // Auto-load settings from cloud on every login (always override local)
     useEffect(() => {
         (async () => {
             try {
@@ -48,11 +48,8 @@ export default function Sidebar() {
                 if (!res.ok) return;
                 const cloud = await res.json();
                 if (cloud && Object.keys(cloud).length > 0) {
-                    const local = useSettingsStore.getState();
-                    // If local has no API keys set, apply cloud settings
-                    if (!local.geminiApiKey && !local.kieApiKey && !local.openaiApiKey && !local.wavespeedLlmApiKey) {
-                        useSettingsStore.getState().setSettings(cloud);
-                    }
+                    // Always apply cloud settings on mount — cloud is source of truth
+                    useSettingsStore.getState().setSettings(cloud);
                 }
             } catch { /* offline, skip */ }
         })();
