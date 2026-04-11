@@ -165,34 +165,25 @@ export interface FashionVideoJobState {
  * WALK — Lateral tracking shot, model walks toward camera
  */
 export const VIDEO_PROMPT_WALK = `Female model from reference image walking slowly toward camera. Face, outfit, and background must be identical to reference image throughout. 9:16 vertical portrait. 6 seconds.
-
 CAMERA: Smooth lateral tracking pan — camera glides left to right at walking pace. Model stays centered. Background shifts in parallax creating depth. No zoom. No orbit. No spin.
-
 ACTION: Natural unhurried walk toward camera. Arms swing relaxed. Hands never touch or adjust outfit. Maintain identical walking cadence and speed from frame 0 to frame 6 — no deceleration, no acceleration, no transition pose. Continuous uninterrupted motion throughout.
-
+EXPRESSION: Model wears a soft natural expression throughout — relaxed lips with a subtle effortless smile, eyes bright and alive, gaze directed slightly past camera lens as if noticing something pleasant. Expression is candid and unposed, like walking between shots. Not a full beam smile. Not stone-faced. Brow relaxed, cheeks softly lifted, jaw unclenched. Expression must remain consistent and warm for all 6 seconds — no neutral resets.
 LIGHTING: Soft frontal key light locked to face throughout. Bright even skin tone. No harsh shadows under eyes or cheeks.
-
 FABRIC: Structure and flow revealed through walking bounce and subtle airflow response only.
-
-NEGATIVE: spinning, orbit camera, touching outfit, side-profile over 1s, harsh face shadows, static freeze, weight shift pause, gait stutter, step hesitation, mid-clip pose transition, deceleration near end.`;
+NEGATIVE: spinning, orbit camera, touching outfit, side-profile over 1s, harsh face shadows, static freeze, weight shift pause, gait stutter, step hesitation, mid-clip pose transition, deceleration near end, blank expression, emotionless face, forced smile, toothy grimace, downcast eyes, frown, tense jaw.`;
 
 /**
  * ZOOM — Product detail reveal with close-in camera choreography
  */
 export const VIDEO_PROMPT_ZOOM = `Female model from reference image. Outfit and background locked exactly to reference. 9:16 vertical portrait. 6 seconds.
-
 ACTION: Model transitions from a slow step into a relaxed casual stance — weight naturally distributed, slightly asymmetric posture, subtle breathing. She is unaware of camera, not posing.
-
 CAMERA SEQUENCE:
 0–1s: Model slows to natural standing position.
 1–2.5s: Camera pushes in smoothly toward upper torso — reveal fabric texture, weave detail, and stitching.
 2.5–3.5s: Smooth downward pan from chest to waist level.
 3.5–6s: Gradual pull-back revealing full upper body and face framing.
-
 LIGHTING: Consistent soft frontal daylight. Bright face. Even skin tone throughout.
-
 FABRIC: Visible textile weave, natural micro-folds, fit and silhouette preserved exactly.
-
 NEGATIVE: outfit redesign, garment modification, model posing artificially, camera below waist during downward phase, static freeze, harsh shadows.`;
 
 /**

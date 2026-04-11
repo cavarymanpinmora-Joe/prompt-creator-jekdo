@@ -540,17 +540,23 @@ export default function FashionPage() {
     const [imageSize, setImageSize] = useState<ImageSizePreset>('hd');
 
     const [newPersonaName, setNewPersonaName] = useState('');
-    const [promptPreview, setPromptPreview] = useState<string | null>(null);
+    const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
     const toggleAccessory = (acc: Accessory) => setAccessories(prev => prev.includes(acc) ? prev.filter(a => a !== acc) : [...prev, acc]);
     const isUGC = activeFashionPersona.toLowerCase().includes('ugc');
 
-    const handleBuildPromptOnly = () => {
+    const copyToClipboard = (text: string, key: string) => {
+        navigator.clipboard.writeText(text);
+        setCopiedKey(key);
+        setTimeout(() => setCopiedKey(null), 2000);
+    };
+
+    const handleCopyImagePrompt = () => {
         if (!productCategory) return alert('กรุณาเลือกประเภทสินค้า');
         const finalScene = scene === 'Custom...' ? customScene : scene;
         const selectedPose = FASHION_POSES.find(p => p.id === pose);
         const prompt = buildFashionPrompt({ productCategory, bottomPairing: bottomPairing || undefined, scene: finalScene || undefined, mood: mood || undefined, accessories, extraDetails, posePromptEn: selectedPose?.promptEn || '', isUGC });
-        setPromptPreview(prompt);
+        copyToClipboard(prompt, 'image');
     };
 
     const imageApiKey = currentApiKey();
@@ -760,21 +766,28 @@ export default function FashionPage() {
                             <textarea value={extraDetails} onChange={e => setExtraDetails(e.target.value)} placeholder="เช่น: ให้นางแบบสวมเสื้อฮาวายเป็นตัวคลุม..." rows={3} className="bg-white/5 border border-white/12 rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 resize-none focus:outline-none focus:border-pink-400 transition-colors" />
                         </div>
 
-                        {/* Prompt Preview Button */}
-                        <button onClick={handleBuildPromptOnly} disabled={!productCategory} className="w-full py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/12 hover:border-pink-400/40 text-white/60 hover:text-pink-200 text-sm font-medium transition-all disabled:opacity-30">📝 ดูตัวอย่าง Prompt</button>
-
-                        {promptPreview && (
-                            <div className="p-3 rounded-xl bg-black/40 border border-pink-500/20 max-h-[250px] overflow-y-auto">
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-[10px] text-pink-400/80 uppercase tracking-widest font-semibold">📝 Image Prompt Preview</span>
-                                    <div className="flex gap-1.5">
-                                        <button onClick={() => navigator.clipboard.writeText(promptPreview)} className="px-2 py-0.5 bg-white/10 hover:bg-white/20 text-white/60 hover:text-white rounded-md text-[10px]">📋 Copy</button>
-                                        <button onClick={() => setPromptPreview(null)} className="px-2 py-0.5 bg-white/10 hover:bg-red-500/40 text-white/40 hover:text-white rounded-md text-[10px]">✕</button>
-                                    </div>
-                                </div>
-                                <pre className="text-[11px] text-white/70 whitespace-pre-wrap leading-relaxed font-mono">{promptPreview}</pre>
-                            </div>
-                        )}
+                        {/* Copy Prompt Buttons */}
+                        <div className="flex flex-col gap-2">
+                            <button
+                                onClick={handleCopyImagePrompt}
+                                disabled={!productCategory}
+                                className="w-full py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/12 hover:border-pink-400/40 text-white/60 hover:text-pink-200 text-sm font-medium transition-all disabled:opacity-30"
+                            >
+                                {copiedKey === 'image' ? '✅ Copied!' : '📋 Copy Image Prompt'}
+                            </button>
+                            <button
+                                onClick={() => copyToClipboard(VIDEO_PROMPT_WALK, 'walk')}
+                                className="w-full py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/12 hover:border-violet-400/40 text-white/60 hover:text-violet-200 text-sm font-medium transition-all"
+                            >
+                                {copiedKey === 'walk' ? '✅ Copied!' : '📋 Copy Walk Prompt'}
+                            </button>
+                            <button
+                                onClick={() => copyToClipboard(VIDEO_PROMPT_ZOOM, 'zoom')}
+                                className="w-full py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/12 hover:border-violet-400/40 text-white/60 hover:text-violet-200 text-sm font-medium transition-all"
+                            >
+                                {copiedKey === 'zoom' ? '✅ Copied! ' : '📋 Copy Zoom Prompt'}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
