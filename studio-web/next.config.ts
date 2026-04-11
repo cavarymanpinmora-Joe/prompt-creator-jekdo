@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/render-proxy/:path*",
-        destination: "http://136.110.57.246:3001/:path*",
+        destination: "http://34.87.147.12:3001/:path*",
       },
     ];
   },

@@ -186,7 +186,7 @@ export const useSettingsStore = create<SettingsState>()(
             wavespeedApiKey: '',
             wavespeedImageModel: 'wavespeed-ai/z-image/turbo',
             groqApiKey: '',
-            cloudRenderApi: 'http://136.110.57.246:3001',
+            cloudRenderApi: 'http://34.87.147.12:3001',
             hostGender: 'male',
             ttsCustomRules: `[TTS Formatting (Technical Instruction)]
 1. "Strict 1-Line = 1-Thought": บังคับเคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 จังหวะหายใจ 1 บรรทัดต้องสั้นกระชับ ห้ามเขียนข้อความติดกันเป็นเรียงความ
