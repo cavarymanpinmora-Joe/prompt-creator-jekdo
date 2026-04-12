@@ -165,12 +165,12 @@ export interface FashionVideoJobState {
  * WALK — Lateral tracking shot, model walks toward camera
  */
 export const VIDEO_PROMPT_WALK = `Female model from reference image. 9:16 vertical portrait. 6 seconds.
-CAMERA: Handheld, organic feel. Camera pans naturally from left to right, revealing the surrounding environment and atmosphere before naturally framing the model as she walks toward the lens. The camera should feel like it's operated by a human, not a robotic tracker.
-ACTION: Model walks forward at a normal, real-time pace — NOT slow motion. Her gait is confident and natural, with relaxed arm swings. The movement should feel candid, like a real moment captured on the street. 
-EXPRESSION: Model wears a soft, highly realistic, and relaxed expression. Facial features remain completely stable and anatomically correct. Lips are softly closed with a very slight, natural upward curve at the corners — an effortless, subtle pleasant look, NOT a full smile. Eyes are bright and focused naturally forward. Expression remains consistent, calm, and flawless for all 6 seconds without morphing or twitching.
-LIGHTING: Natural, atmospheric lighting matching the scene. 
-FABRIC: Fabric flows naturally with real-time walking momentum.
-NEGATIVE: slow motion, slomo, robotic camera, tripod, locked-on tracking, spinning, orbit camera, touching outfit, side-profile over 1s, harsh face shadows, static freeze, weight shift pause, gait stutter, step hesitation, mid-clip pose transition, deceleration near end, blank expression, forced smile, creepy smile, toothy grimace, opening mouth, talking, distorted face, morphing features, unnatural eyes, tense jaw.`;
+CAMERA: Handheld Vlog/BTS style follow-cam. The camera slowly tracks backward or pans naturally as if a cameraman is walking slightly ahead of the model. Authentic, slightly imperfect organic movement.
+ACTION: Model walks forward naturally at a real-time pace (NOT slow motion). She does NOT stare at the camera. She looks around naturally — glancing slightly to the left, then straight ahead, or looking at the environment. It feels like a candid, behind-the-scenes street style moment.
+EXPRESSION: Soft, relaxed, and highly realistic. Lips are softly closed with a subtle, natural pleasant look. Because she is looking around, her eyes shift naturally with her head movement. No forced smiles, no stiffness. Facial features remain stable and anatomically correct throughout.
+LIGHTING: Natural, atmospheric daylight matching the environment.
+FABRIC: Fabric flows naturally with her walking momentum and slight breeze.
+NEGATIVE: slow motion, slomo, staring at camera, unbroken eye contact, robotic camera, tripod, locked-on tracking, spinning, orbit camera, touching outfit, side-profile over 1s, static freeze, gait stutter, step hesitation, mid-clip pose transition, blank expression, forced smile, creepy smile, toothy grimace, opening mouth, talking, distorted face, morphing features.`;
 
 /**
  * ZOOM — Product detail reveal with close-in camera choreography
