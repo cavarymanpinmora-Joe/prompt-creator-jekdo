@@ -166,11 +166,11 @@ export interface FashionVideoJobState {
  */
 export const VIDEO_PROMPT_WALK = `Female model from reference image. 9:16 vertical portrait. 6 seconds.
 CAMERA: Handheld Vlog/BTS style follow-cam. The camera slowly tracks backward or pans naturally as if a cameraman is walking slightly ahead of the model. Authentic, slightly imperfect organic movement.
-ACTION: Model walks forward naturally at a real-time pace (NOT slow motion). She does NOT stare at the camera. She looks around naturally — glancing slightly to the left, then straight ahead, or looking at the environment. It feels like a candid, behind-the-scenes street style moment.
-EXPRESSION: Soft, relaxed, and highly realistic. Lips are softly closed with a subtle, natural pleasant look. Because she is looking around, her eyes shift naturally with her head movement. No forced smiles, no stiffness. Facial features remain stable and anatomically correct throughout.
+ACTION: Model walks forward naturally at a real-time pace (NOT slow motion). She looks around the environment naturally. During the walk, she briefly glances at the camera with a subtle, relaxed expression, then naturally looks away again. She also performs a quick, natural gesture: reaching up to gently tuck a strand of hair behind her ear. It feels like a candid, behind-the-scenes street style moment.
+EXPRESSION: Soft, relaxed, and highly realistic. Lips are softly closed with a subtle pleasant look. Eyes shift naturally with her head movement, occasionally meeting the lens briefly before looking away. No forced smiles, no stiffness. Facial features remain stable and anatomically correct throughout.
 LIGHTING: Natural, atmospheric daylight matching the environment.
 FABRIC: Fabric flows naturally with her walking momentum and slight breeze.
-NEGATIVE: slow motion, slomo, staring at camera, unbroken eye contact, robotic camera, tripod, locked-on tracking, spinning, orbit camera, touching outfit, side-profile over 1s, static freeze, gait stutter, step hesitation, mid-clip pose transition, blank expression, forced smile, creepy smile, toothy grimace, opening mouth, talking, distorted face, morphing features.`;
+NEGATIVE: slow motion, slomo, unbroken eye contact, staring intensely at camera, robotic camera, tripod, locked-on tracking, spinning, orbit camera, touching outfit, side-profile over 1s, static freeze, gait stutter, step hesitation, mid-clip pose transition, blank expression, forced smile, creepy smile, toothy grimace, opening mouth, talking, distorted face, morphing features.`;
 
 /**
  * ZOOM — Product detail reveal with close-in camera choreography
