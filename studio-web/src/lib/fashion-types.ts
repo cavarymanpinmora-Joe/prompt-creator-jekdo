@@ -164,19 +164,18 @@ export interface FashionVideoJobState {
 /**
  * WALK — Lateral tracking shot, model walks toward camera
  */
-export const VIDEO_PROMPT_WALK = `Female model from reference image walking slowly toward camera. Face, outfit, and background must be identical to reference image throughout. 9:16 vertical portrait. 6 seconds.
-CAMERA: Smooth lateral tracking pan — camera glides left to right at walking pace. Model stays centered. Background shifts in parallax creating depth. No zoom. No orbit. No spin.
-ACTION: Natural unhurried walk toward camera. Arms swing relaxed. Hands never touch or adjust outfit. Maintain identical walking cadence and speed from frame 0 to frame 6 — no deceleration, no acceleration, no transition pose. Continuous uninterrupted motion throughout.
-EXPRESSION: Model wears a soft natural expression throughout — relaxed lips with a subtle effortless smile, eyes bright and alive, gaze directed slightly past camera lens as if noticing something pleasant. Expression is candid and unposed, like walking between shots. Not a full beam smile. Not stone-faced. Brow relaxed, cheeks softly lifted, jaw unclenched. Expression must remain consistent and warm for all 6 seconds — no neutral resets.
-LIGHTING: Soft frontal key light locked to face throughout. Bright even skin tone. No harsh shadows under eyes or cheeks.
-FABRIC: Structure and flow revealed through walking bounce and subtle airflow response only.
-NEGATIVE: spinning, orbit camera, touching outfit, side-profile over 1s, harsh face shadows, static freeze, weight shift pause, gait stutter, step hesitation, mid-clip pose transition, deceleration near end, blank expression, emotionless face, forced smile, toothy grimace, downcast eyes, frown, tense jaw.`;
+export const VIDEO_PROMPT_WALK = `Female model from reference image. 9:16 vertical portrait. 6 seconds.
+CAMERA: Handheld, organic feel. Camera pans naturally from left to right, revealing the surrounding environment and atmosphere before naturally framing the model as she walks toward the lens. The camera should feel like it's operated by a human, not a robotic tracker.
+ACTION: Model walks forward at a normal, real-time pace — NOT slow motion. Her gait is confident and natural, with relaxed arm swings. The movement should feel candid, like a real moment captured on the street. 
+EXPRESSION: Model wears a soft, highly realistic, and relaxed expression. Facial features remain completely stable and anatomically correct. Lips are softly closed with a very slight, natural upward curve at the corners — an effortless, subtle pleasant look, NOT a full smile. Eyes are bright and focused naturally forward. Expression remains consistent, calm, and flawless for all 6 seconds without morphing or twitching.
+LIGHTING: Natural, atmospheric lighting matching the scene. 
+FABRIC: Fabric flows naturally with real-time walking momentum.
+NEGATIVE: slow motion, slomo, robotic camera, tripod, locked-on tracking, spinning, orbit camera, touching outfit, side-profile over 1s, harsh face shadows, static freeze, weight shift pause, gait stutter, step hesitation, mid-clip pose transition, deceleration near end, blank expression, forced smile, creepy smile, toothy grimace, opening mouth, talking, distorted face, morphing features, unnatural eyes, tense jaw.`;
 
 /**
  * ZOOM — Product detail reveal with close-in camera choreography
  */
 export const VIDEO_PROMPT_ZOOM = `Female model from reference image. Outfit and background locked exactly to reference. 9:16 vertical portrait. 6 seconds.
-ACTION: Model transitions from a slow step into a relaxed casual stance — weight naturally distributed, slightly asymmetric posture, subtle breathing. She is unaware of camera, not posing.
 CAMERA SEQUENCE:
 0–1s: Model slows to natural standing position.
 1–2.5s: Camera pushes in smoothly toward upper torso — reveal fabric texture, weave detail, and stitching.

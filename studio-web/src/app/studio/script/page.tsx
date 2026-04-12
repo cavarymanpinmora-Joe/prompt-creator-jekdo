@@ -138,6 +138,13 @@ export default function ScriptPage() {
                 ? `${systemPrompt}${hookStyleInstruction}`
                 : hookStyleInstruction || "";
 
+            const PER_SECTION_DENSITY: Record<string, { minPerSection: number, sections: string }> = {
+                '5-8': { minPerSection: 1000, sections: '2-3 ข้อ' },
+                '8-12': { minPerSection: 1500, sections: '3-4 ข้อ' },
+                '12-18': { minPerSection: 2000, sections: '4-5 ข้อ' },
+                '20-25': { minPerSection: 2500, sections: '6-7 ข้อ' },
+            };
+            const density = PER_SECTION_DENSITY[length];
             const userPrompt = `${topicInput}
 
 === กฎเรื่องความยาว (STRICT LENGTH RULES) ===
@@ -148,6 +155,15 @@ ${lengthInstruction}
 - ถ้าเนื้อหายาวเกิน ให้ตัดให้สั้นลง กระชับขึ้น
 - นับจำนวนตัวอักษรก่อนส่งผลลัพธ์ ถ้าเกินให้ย่อลงทันที
 === จบกฎเรื่องความยาว ===
+
+=== กฎความยาวต่อข้อเนื้อหา (PER-SECTION DENSITY RULE — OVERRIDE) ===
+⚠️ กฎนี้บังคับใช้สูงสุด ไม่มีกฎใดยกเว้นได้:
+- คลิปนี้ต้องมี ${density?.sections || '4-5 ข้อ'} เนื้อหาหลัก (ไม่นับ Hook/Intro/Outro)
+- ⛔ บังคับความยาวขั้นต่ำต่อ 1 ข้อเนื้อหา: ${density?.minPerSection?.toLocaleString() || '700'} ตัวอักษรขึ้นไปเด็ดขาด
+- ✅ Checkpoint ก่อนขึ้น [ON-SCREEN TEXT] ถัดไป: ต้องนับตัวอักษรข้อปัจจุบัน — ถ้าน้อยกว่า ${density?.minPerSection?.toLocaleString() || '700'} ตัว บังคับเพิ่มเนื้อหาก่อนเสมอ
+- แต่ละข้อต้องมีครบ: อธิบายแนวคิดหลัก + Metaphor/คำเปรียบเปรย + Case Study จริง + เทคนิคปฏิบัติได้ทันที + ประโยค Transition Bridge
+- ถ้าข้อใดยังสั้น: เพิ่ม Sub-point, ยกเคสเพิ่ม, Deep Dive รายละเอียด, หรือเพิ่มมุมมองแย้ง
+=== จบกฎความยาวต่อข้อ ===
 
 สิ่งสำคัญ: ในเนื้อหา ให้ใส่ [ON-SCREEN TEXT: ข้อความ] เพื่อแบ่งท่อนเนื้อหา
 (เนื้อหาพากย์ของหัวข้อนั้นๆ รวมกันเป็นก้อนเดียว ห้ามซอยย่อยเป็นฉากเล็กๆ แต่สามารถแทรก [B-ROLL: ...] ไว้ระหว่างบรรทัดได้ตามปกติ)
