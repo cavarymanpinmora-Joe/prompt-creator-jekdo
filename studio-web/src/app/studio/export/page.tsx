@@ -323,7 +323,8 @@ export default function ExportPage() {
                 // Skip scenes that already have subtitles
                 if (chunk.subtitles && chunk.subtitles.length > 0) continue;
                 const whisperSegments = await transcribeAudio(chunk.audioBlob);
-                const refined = await refineSubtitles(chunk.text, whisperSegments);
+                const audioDuration = whisperSegments.length > 0 ? Math.max(...whisperSegments.map((s: any) => s.end)) : undefined;
+                const refined = await refineSubtitles(chunk.text, whisperSegments, audioDuration);
                 useStudioStore.getState().updateChunk(i, { subtitles: refined });
                 processed++;
                 setSubsProgress(Math.round((processed / totalToProcess) * 100));

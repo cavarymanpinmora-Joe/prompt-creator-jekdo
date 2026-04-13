@@ -311,10 +311,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if (scene.text) {
                 if (subtitles && subtitles[index] && Array.isArray(subtitles[index]) && subtitles[index].length > 0) {
                     // Path 1: Whisper timestamps available — render phrase by phrase (most accurate)
-                    subtitles[index].forEach(phrase => {
+                    const phrases = subtitles[index];
+                    phrases.forEach((phrase, pIdx) => {
                         // Scale Whisper timestamps by voiceSpeed; preRoll must also be scaled
                         const rawStart = (phrase.start - preRoll) / voiceSpeed;
-                        const rawEnd   = (phrase.end   - preRoll) / voiceSpeed;
+                        let   rawEnd   = (phrase.end   - preRoll) / voiceSpeed;
+                        // Safety net: if last phrase ends >1.5s before scene boundary, extend to fill gap
+                        if (pIdx === phrases.length - 1 && (duration - rawEnd) > 1.5) {
+                            rawEnd = duration;
+                        }
                         // Clamp to scene boundary so subtitles never bleed into the next scene
                         const pStart = this.formatAssTime(currentTime + Math.max(0, Math.min(rawStart, duration)));
                         const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, Math.min(rawEnd, duration)));
@@ -585,7 +590,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     bRollFilter += `[${broll.id}]`;
                     complexFilters.push(bRollFilter);
                     complexFilters.push(`[${broll.id}]setpts=PTS+${broll.absoluteStart}/TB[pts_${broll.id}]`);
-                    complexFilters.push(`${finalVideoMap}[pts_${broll.id}]overlay=shortest=0:eval=init:enable='between(t,${broll.absoluteStart},${broll.absoluteStart + displayDuration})'[vid_${broll.id}]`);
+                    complexFilters.push(`${finalVideoMap}[pts_${broll.id}]overlay=shortest=0:eval=frame:enable='between(t,${broll.absoluteStart},${broll.absoluteStart + displayDuration})'[vid_${broll.id}]`);
                     finalVideoMap = `[vid_${broll.id}]`;
                     currentInputIndex++;
 
@@ -759,7 +764,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                             const bRollAbsoluteStart = videoTime + overlay.bRollStart;
                             complexFilters.push(`[${overlay.id}]setpts=PTS+${bRollAbsoluteStart}/TB[pts_${overlay.id}]`);
-                            complexFilters.push(`${finalVideoMap}[pts_${overlay.id}]overlay=shortest=0:eval=init:enable='between(t,${bRollAbsoluteStart},${bRollAbsoluteStart + displayDuration})'[vid_${overlay.id}]`);
+                            complexFilters.push(`${finalVideoMap}[pts_${overlay.id}]overlay=shortest=0:eval=frame:enable='between(t,${bRollAbsoluteStart},${bRollAbsoluteStart + displayDuration})'[vid_${overlay.id}]`);
 
                             finalVideoMap = `[vid_${overlay.id}]`;
                             currentInputIndex++;

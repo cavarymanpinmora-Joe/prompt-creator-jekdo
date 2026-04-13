@@ -1263,7 +1263,7 @@ export async function transcribeAudio(audioBlob: Blob): Promise<any[]> {
     return data.segments;
 }
 
-export async function refineSubtitles(originalScript: string, whisperSegments: any[]): Promise<any[]> {
+export async function refineSubtitles(originalScript: string, whisperSegments: any[], audioDuration?: number): Promise<any[]> {
     const { geminiApiKey, geminiModel } = useSettingsStore.getState();
     if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key');
 
@@ -1273,6 +1273,8 @@ export async function refineSubtitles(originalScript: string, whisperSegments: a
         
         Ground-Truth Script (The exact words to use):
         "${originalScript}"
+
+        Total Audio Duration: ${audioDuration ? audioDuration.toFixed(2) : 'unknown'} seconds
 
         Whisper Transcript Data (For timestamps):
         ${JSON.stringify(whisperSegments.map(s => ({ start: s.start, end: s.end, text: s.text })))}
@@ -1285,7 +1287,8 @@ export async function refineSubtitles(originalScript: string, whisperSegments: a
            - "text": the phrase (exact words from Ground-Truth Script)
            - "start": start time in seconds (float)
            - "end": end time in seconds (float)
-        5. Do NOT output any markdown, code blocks, or explanations. ONLY the raw JSON array.
+        5. The last phrase's "end" time MUST be close to the Total Audio Duration above. Ensure phrases cover the entire audio — do not leave a long gap at the end.
+        6. Do NOT output any markdown, code blocks, or explanations. ONLY the raw JSON array.
     `;
 
     const res = await fetch(
