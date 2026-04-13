@@ -312,11 +312,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 if (subtitles && subtitles[index] && Array.isArray(subtitles[index]) && subtitles[index].length > 0) {
                     // Path 1: Whisper timestamps available — render phrase by phrase (most accurate)
                     subtitles[index].forEach(phrase => {
-                        // Scale Whisper timestamps by voiceSpeed + per-scene pre-roll
-                        const rawStart = phrase.start / voiceSpeed - preRoll;
-                        const rawEnd   = phrase.end   / voiceSpeed - preRoll;
-                        const pStart = this.formatAssTime(currentTime + Math.max(0, rawStart));
-                        const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, rawEnd));
+                        // Scale Whisper timestamps by voiceSpeed; preRoll must also be scaled
+                        const rawStart = (phrase.start - preRoll) / voiceSpeed;
+                        const rawEnd   = (phrase.end   - preRoll) / voiceSpeed;
+                        // Clamp to scene boundary so subtitles never bleed into the next scene
+                        const pStart = this.formatAssTime(currentTime + Math.max(0, Math.min(rawStart, duration)));
+                        const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, Math.min(rawEnd, duration)));
                         const cleanText = this._normalizeThai(phrase.text).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });

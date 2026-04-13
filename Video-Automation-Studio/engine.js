@@ -183,9 +183,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 // If we have precise Whisper+Gemini subtitles for this scene
                 if (subtitles && subtitles[index] && Array.isArray(subtitles[index])) {
                     subtitles[index].forEach(phrase => {
-                        // Offset by the scene's current time start
-                        const pStart = this.formatAssTime(currentTime + phrase.start);
-                        const pEnd = this.formatAssTime(currentTime + phrase.end);
+                        // Offset by the scene's current time start, clamp to scene boundary
+                        const pStart = this.formatAssTime(currentTime + Math.max(0, Math.min(phrase.start, duration)));
+                        const pEnd = this.formatAssTime(currentTime + Math.max(0.05, Math.min(phrase.end, duration)));
                         const cleanText = phrase.text.replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });
