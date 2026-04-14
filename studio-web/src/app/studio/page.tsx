@@ -567,13 +567,13 @@ ${lengthInstruction}
             const density = PER_SECTION_DENSITY[length];
             const userPrompt = `${idea.title}
 
-=== กฎเรื่องความยาว (STRICT LENGTH RULES) ===
+=== กฎเรื่องความยาว (STRICT MINIMUM LENGTH — HIGHEST PRIORITY) ===
 ${lengthInstruction}
-⚠️ กฎสำคัญมาก:
-- ความยาวสคริปต์ทั้งหมดต้องอยู่ระหว่าง ${LENGTH_MAP[length]?.min.toLocaleString() || '4,000'}-${LENGTH_MAP[length]?.max.toLocaleString() || '5,000'} ตัวอักษรเท่านั้น
-- ห้ามเกิน ${LENGTH_MAP[length]?.max.toLocaleString() || '5,000'} ตัวอักษรโดยเด็ดขาด
-- ถ้าเนื้อหายาวเกิน ให้ตัดให้สั้นลง กระชับขึ้น
-- นับจำนวนตัวอักษรก่อนส่งผลลัพธ์ ถ้าเกินให้ย่อลงทันที
+🚨 กฎขั้นต่ำสำคัญที่สุด (ห้ามฝ่าฝืน):
+- ⛔ ความยาวสคริปต์ขั้นต่ำ: ${LENGTH_MAP[length]?.min.toLocaleString() || '4,000'} ตัวอักษร — ห้ามน้อยกว่านี้เด็ดขาด
+- เป้าหมาย: ${LENGTH_MAP[length]?.min.toLocaleString() || '4,000'}-${LENGTH_MAP[length]?.max.toLocaleString() || '5,000'} ตัวอักษร
+- ถ้าเขียนเสร็จแล้วนับตัวอักษรได้น้อยกว่า ${LENGTH_MAP[length]?.min.toLocaleString() || '4,000'} ตัว → บังคับขยายเนื้อหาทุกข้อให้ลึกขึ้น เพิ่ม Case Study, ยกตัวอย่างเพิ่ม, Deep Dive รายละเอียดจนถึงขั้นต่ำ
+- 📏 Checkpoint สุดท้าย: นับตัวอักษรรวมก่อนส่ง — ถ้าน้อยกว่า ${LENGTH_MAP[length]?.min.toLocaleString() || '4,000'} ให้กลับไปขยายทุกข้อจนผ่านขั้นต่ำ
 === จบกฎเรื่องความยาว ===
 
 === กฎความยาวต่อข้อเนื้อหา (PER-SECTION DENSITY RULE — OVERRIDE) ===
