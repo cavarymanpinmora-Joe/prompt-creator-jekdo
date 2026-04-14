@@ -637,7 +637,7 @@ async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): 
     const res = await fetch('https://llm.wavespeed.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 16384 }),
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 48000 }),
     });
     if (!res.ok) {
         const err = await res.text();
