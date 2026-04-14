@@ -625,7 +625,7 @@ async function callOpenAI(prompt: string, apiKey: string, model: string): Promis
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 16384 }),
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 65536 }),
     });
     if (!res.ok) throw new Error(`OpenAI Error: ${res.status}`);
     const data = await res.json();
@@ -637,7 +637,7 @@ async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): 
     const res = await fetch('https://llm.wavespeed.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 48000 }),
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 65536 }),
     });
     if (!res.ok) {
         const err = await res.text();
@@ -663,7 +663,7 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
                 stream: false,
                 include_thoughts: true,
                 reasoning_effort: 'high',
-                max_tokens: 48000,
+                max_tokens: 65536,
             }),
         });
         if (!res.ok) {
@@ -717,7 +717,7 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
         body: JSON.stringify({
             model,
             messages: [{ role: 'user', content: prompt }],
-            max_tokens: 48000,
+            max_tokens: 65536,
             thinkingFlag: true,
             stream: false,
         }),
