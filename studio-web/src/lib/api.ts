@@ -609,7 +609,7 @@ async function callGemini(prompt: string, apiKey: string, model: string): Promis
         {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 65536 } }),
         }
     );
     if (!res.ok) {
@@ -625,7 +625,7 @@ async function callOpenAI(prompt: string, apiKey: string, model: string): Promis
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 16384 }),
     });
     if (!res.ok) throw new Error(`OpenAI Error: ${res.status}`);
     const data = await res.json();
@@ -637,7 +637,7 @@ async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): 
     const res = await fetch('https://llm.wavespeed.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 16384 }),
     });
     if (!res.ok) {
         const err = await res.text();
@@ -686,6 +686,7 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
                 stream: false,
                 contents: [{ role: 'user', parts: [{ text: prompt }] }],
                 generationConfig: {
+                    maxOutputTokens: 65536,
                     thinkingConfig: {
                         includeThoughts: true,
                         thinkingLevel: 'high',
