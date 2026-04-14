@@ -171,8 +171,11 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                             className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 appearance-none"
                                         >
                                             <option value="anthropic/claude-sonnet-4.6">Claude Sonnet 4.6 (Default)</option>
+                                            <option value="openai/gpt-5.4">GPT-5.4</option>
+                                            <option value="google/gemini-3.1-pro-preview">Gemini 3.1 Pro Preview</option>
+                                            <option value="google/gemini-3-flash-preview">Gemini 3 Flash Preview</option>
                                         </select>
-                                        <p className="text-xs text-slate-500 mt-2">โครงสร้างรองรับหลาย model ในอนาคต แต่รอบนี้เปิดใช้ `anthropic/claude-sonnet-4.6` ก่อน</p>
+                                        <p className="text-xs text-slate-500 mt-2">รองรับหลาย model ผ่าน WaveSpeed LLM Gateway</p>
                                     </div>
                                 </div>
                             )}

@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Lightbulb, Loader2, ArrowRight, UserPlus, Edit3, Trash2, Upload, CheckCircle2, ChevronRight, X, FileText, Image as ImageIcon, Settings, Play, Film, MessageSquare, Type, Package, Wand2 } from "lucide-react";
+import { Lightbulb, Loader2, ArrowRight, UserPlus, Edit3, Trash2, Upload, CheckCircle2, ChevronRight, ChevronDown, X, FileText, Image as ImageIcon, Settings, Play, Film, MessageSquare, Type, Package, Wand2, Eye, EyeOff, Cpu } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData, SceneChunk, VisualCue, IdeaCard } from "@/lib/store";
-import { callAI, generateAutoPersona, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput, countScriptChars, expandScript } from "@/lib/api";
+import { callAI, generateAutoPersona, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput, countScriptChars, expandScript, generateLongScriptParts } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 const HOOK_STYLES: Record<string, { label: string; description: string; structure: string }> = {
@@ -377,7 +377,13 @@ export default function IdeatorPage() {
         hookStyle,
         setHookStyle,
     } = useStudioStore();
-    const { hostGender, setSettings } = useSettingsStore();
+    const {
+        hostGender, setSettings, aiProvider,
+        geminiApiKey, geminiModel,
+        openaiApiKey, openaiModel,
+        wavespeedLlmApiKey, wavespeedLlmModel,
+        kieApiKey, kieClaudeModel,
+    } = useSettingsStore();
 
     // Persona Store Integration
     const {
@@ -406,6 +412,8 @@ export default function IdeatorPage() {
     // Setup local state for Persona UI
     const [showForm, setShowForm] = useState(false);
     const [editTarget, setEditTarget] = useState<string | null>(null);
+    const [showProviderPanel, setShowProviderPanel] = useState(false);
+    const [showKeyInline, setShowKeyInline] = useState(false);
 
     const personaNames = Object.keys(studioPersonas);
     const currentPersona = studioPersonas[activeStudioPersona];
@@ -605,15 +613,17 @@ ${lengthInstruction}
             const prompt = systemPrompt
                 ? `${systemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
                 : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
-            let result = cleanScriptOutput(await callAI(prompt));
+            let result: string;
 
-            // ── 20-25 นาที: บังคับ expand 1 รอบเสมอ (2 calls total) เพราะ AI สร้างไม่ถึงขั้นต่ำจากรอบเดียว ──
+            // ── 20-25 นาที: แบ่งสร้าง 2 รอบ (Part 1 + Part 2) แต่ละรอบ ~8,700-10,000 ตัวอักษร ──
             if (length === '20-25') {
-                const chars = countScriptChars(result);
                 const targetMin = LENGTH_MAP[length]?.min || 17400;
                 const sectionMin = density?.minPerSection || 2500;
-                console.log(`[2-Call Split] Round 1: ${chars.toLocaleString()} chars — expanding to ${targetMin.toLocaleString()}...`);
-                result = await expandScript(result, chars, targetMin, sectionMin);
+                const totalSections = 7; // 20-25 min = 6-7 sections, use 7 for split
+                const minCharsPerPart = Math.ceil(targetMin / 2);
+                result = await generateLongScriptParts(prompt, totalSections, minCharsPerPart, sectionMin);
+            } else {
+                result = cleanScriptOutput(await callAI(prompt));
             }
 
             setScriptText(result);
@@ -704,6 +714,102 @@ ${lengthInstruction}
                             {personaSyncError || 'กำลังโหลดบทบาทจาก Cloud...'}
                         </div>
                     )}
+
+                    {/* ── AI Provider Quick Panel ── */}
+                    <div className="rounded-[24px] border border-white/10 bg-white/[0.04] shadow-[0_16px_50px_rgba(0,0,0,0.16)] overflow-hidden">
+                        <button
+                            onClick={() => setShowProviderPanel(!showProviderPanel)}
+                            className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 transition-colors"
+                        >
+                            <div className="flex items-center gap-2.5">
+                                <Cpu size={14} className="text-cyan-400" />
+                                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">AI Provider</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className="text-[11px] text-cyan-300 font-medium">
+                                    {aiProvider === 'gemini' ? 'Gemini' : aiProvider === 'openai' ? 'OpenAI' : aiProvider === 'wavespeed' ? 'WaveSpeed' : 'Kie.ai'}
+                                </span>
+                                <ChevronDown size={14} className={`text-slate-500 transition-transform ${showProviderPanel ? 'rotate-180' : ''}`} />
+                            </div>
+                        </button>
+                        {showProviderPanel && (
+                            <div className="px-4 pb-4 space-y-3 border-t border-white/5 pt-3">
+                                <div>
+                                    <label className="text-[10px] text-white/30 uppercase tracking-wider font-bold">Provider</label>
+                                    <select
+                                        value={aiProvider}
+                                        onChange={(e) => setSettings({ aiProvider: e.target.value as any })}
+                                        className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500/50"
+                                    >
+                                        <option value="gemini" className="bg-slate-900">Gemini</option>
+                                        <option value="openai" className="bg-slate-900">OpenAI</option>
+                                        <option value="wavespeed" className="bg-slate-900">WaveSpeed LLM</option>
+                                        <option value="kie" className="bg-slate-900">Kie.ai (Claude)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="text-[10px] text-white/30 uppercase tracking-wider font-bold">Model</label>
+                                    {aiProvider === 'gemini' && (
+                                        <select value={geminiModel} onChange={(e) => setSettings({ geminiModel: e.target.value })}
+                                            className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:border-cyan-500/50">
+                                            <option value="gemini-3-flash-preview" className="bg-slate-900">Gemini 3 Flash</option>
+                                            <option value="gemini-3.1-pro-preview" className="bg-slate-900">Gemini 3.1 Pro</option>
+                                            <option value="gemini-2.5-flash" className="bg-slate-900">Gemini 2.5 Flash</option>
+                                        </select>
+                                    )}
+                                    {aiProvider === 'openai' && (
+                                        <select value={openaiModel} onChange={(e) => setSettings({ openaiModel: e.target.value })}
+                                            className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:border-cyan-500/50">
+                                            <option value="gpt-4o-mini" className="bg-slate-900">GPT-4o Mini</option>
+                                            <option value="gpt-4o" className="bg-slate-900">GPT-4o</option>
+                                            <option value="gpt-4.5-preview" className="bg-slate-900">GPT-4.5</option>
+                                        </select>
+                                    )}
+                                    {aiProvider === 'wavespeed' && (
+                                        <select value={wavespeedLlmModel} onChange={(e) => setSettings({ wavespeedLlmModel: e.target.value })}
+                                            className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:border-cyan-500/50">
+                                            <option value="anthropic/claude-sonnet-4.6" className="bg-slate-900">Claude Sonnet 4.6</option>
+                                            <option value="openai/gpt-5.4" className="bg-slate-900">GPT-5.4</option>
+                                            <option value="google/gemini-3.1-pro-preview" className="bg-slate-900">Gemini 3.1 Pro</option>
+                                            <option value="google/gemini-3-flash-preview" className="bg-slate-900">Gemini 3 Flash</option>
+                                        </select>
+                                    )}
+                                    {aiProvider === 'kie' && (
+                                        <select value={kieClaudeModel} onChange={(e) => setSettings({ kieClaudeModel: e.target.value })}
+                                            className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:border-cyan-500/50">
+                                            <option value="claude-sonnet-4-6" className="bg-slate-900">Claude Sonnet 4.6</option>
+                                            <option value="claude-opus-4-6" className="bg-slate-900">Claude Opus 4.6</option>
+                                            <option value="gemini-3.1-pro" className="bg-slate-900">Gemini 3.1 Pro</option>
+                                            <option value="gemini-3-flash" className="bg-slate-900">Gemini 3 Flash</option>
+                                        </select>
+                                    )}
+                                </div>
+                                <div>
+                                    <label className="text-[10px] text-white/30 uppercase tracking-wider font-bold">API Key</label>
+                                    <div className="mt-1 flex items-center gap-1.5">
+                                        <div className="flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-white/60 font-mono truncate">
+                                            {(() => {
+                                                const key = aiProvider === 'gemini' ? geminiApiKey
+                                                    : aiProvider === 'openai' ? openaiApiKey
+                                                    : aiProvider === 'wavespeed' ? wavespeedLlmApiKey
+                                                    : kieApiKey;
+                                                if (!key) return <span className="text-red-400">ยังไม่ได้ตั้งค่า</span>;
+                                                return showKeyInline ? key : `${key.slice(0, 6)}${'•'.repeat(Math.min(20, key.length - 6))}`;
+                                            })()}
+                                        </div>
+                                        <button
+                                            onClick={() => setShowKeyInline(!showKeyInline)}
+                                            className="shrink-0 rounded-lg border border-white/10 bg-white/5 p-2 text-white/40 hover:text-white/80 transition-colors"
+                                            title={showKeyInline ? 'ซ่อน Key' : 'แสดง Key'}
+                                        >
+                                            {showKeyInline ? <EyeOff size={12} /> : <Eye size={12} />}
+                                        </button>
+                                    </div>
+                                </div>
+                                <p className="text-[10px] text-white/20 text-center">เปลี่ยน Model / Key ละเอียดได้ที่หน้า Settings</p>
+                            </div>
+                        )}
+                    </div>
 
                     <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
                         <div>

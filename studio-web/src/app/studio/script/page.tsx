@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Scroll, Loader2, ArrowLeft, ArrowRight } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, SceneChunk, VisualCue } from "@/lib/store";
-import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput, countScriptChars, expandScript } from "@/lib/api";
+import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput, countScriptChars, expandScript, generateLongScriptParts } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 // Parse script into scene chunks by [ON-SCREEN TEXT] markers
@@ -205,15 +205,17 @@ ${lengthInstruction}
                 ? `${finalSystemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
                 : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
 
-            let result = cleanScriptOutput(await callAI(prompt));
+            let result: string;
 
-            // ── 20-25 นาที: บังคับ expand 1 รอบเสมอ (2 calls total) เพราะ AI สร้างไม่ถึงขั้นต่ำจากรอบเดียว ──
+            // ── 20-25 นาที: แบ่งสร้าง 2 รอบ (Part 1 + Part 2) แต่ละรอบ ~8,700-10,000 ตัวอักษร ──
             if (length === '20-25') {
-                const chars = countScriptChars(result);
                 const targetMin = LENGTH_MAP[length]?.min || 17400;
                 const sectionMin = density?.minPerSection || 2500;
-                console.log(`[2-Call Split] Round 1: ${chars.toLocaleString()} chars — expanding to ${targetMin.toLocaleString()}...`);
-                result = await expandScript(result, chars, targetMin, sectionMin);
+                const totalSections = 7; // 20-25 min = 6-7 sections, use 7 for split
+                const minCharsPerPart = Math.ceil(targetMin / 2);
+                result = await generateLongScriptParts(prompt, totalSections, minCharsPerPart, sectionMin);
+            } else {
+                result = cleanScriptOutput(await callAI(prompt));
             }
 
             setScriptText(result);

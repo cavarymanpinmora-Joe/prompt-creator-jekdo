@@ -144,6 +144,66 @@ ${currentScript}`;
     return cleanScriptOutput(await callAI(prompt));
 }
 
+/**
+ * Generate a long script (20-25 min) by splitting into 2 API calls.
+ * Each call generates roughly half the sections (~8,700-10,000 chars),
+ * keeping each request within the output limit that works reliably.
+ */
+export async function generateLongScriptParts(
+    fullPrompt: string,
+    totalSections: number,
+    minCharsPerPart: number,
+    minPerSection: number,
+): Promise<string> {
+    const midpoint = Math.ceil(totalSections / 2); // e.g., 4 out of 7
+
+    // ── Part 1: Hook/Intro + sections 1–midpoint ──
+    const part1Prompt = `${fullPrompt}
+
+=== คำสั่งพิเศษ: แบ่งสร้าง (ส่วนที่ 1/2) ===
+⚠️ บังคับเคร่งครัด:
+- สร้างเฉพาะ: Hook/Intro + ข้อเนื้อหาที่ 1-${midpoint} เท่านั้น (ห้ามเกิน)
+- เป้าหมายตัวอักษรบทพูดส่วนนี้: อย่างน้อย ${minCharsPerPart.toLocaleString()} ตัว
+- ขั้นต่ำต่อข้อ: ${minPerSection.toLocaleString()} ตัวอักษร
+- 🚨 สูงสุดต่อข้อ: ห้ามเกิน 3,000 ตัวอักษรต่อข้อเด็ดขาด (รวม Case Study, Metaphor, Deep Dive แล้วต้องไม่เกิน)
+- ห้ามสร้าง Outro/CTA ในรอบนี้
+- จบด้วยประโยค Transition Bridge ไปข้อถัดไป
+- รักษา format: [ON-SCREEN TEXT: ...], [B-ROLL: ...], 1 บรรทัด ≤ 50 ตัวอักษร
+=== จบคำสั่ง SPLIT ===`;
+
+    console.log(`[Split Gen] Part 1: generating Hook + sections 1-${midpoint}...`);
+    const part1 = cleanScriptOutput(await callAI(part1Prompt));
+    const part1Chars = countScriptChars(part1);
+    console.log(`[Split Gen] Part 1 done: ${part1Chars.toLocaleString()} chars`);
+
+    // ── Part 2: sections (midpoint+1)–end + Outro ──
+    const part2Prompt = `คุณกำลังเขียนสคริปต์ YouTube ต่อจากส่วนแรกที่สร้างไว้แล้ว รักษาโทนเสียง สไตล์ บุคลิก และ format ให้เหมือนกันทุกประการ
+
+=== สคริปต์ส่วนที่ 1 (สร้างเสร็จแล้ว — ห้ามเขียนซ้ำเด็ดขาด) ===
+${part1}
+=== จบส่วนที่ 1 ===
+
+=== คำสั่ง: สร้างส่วนที่ 2/2 ===
+⚠️ บังคับเคร่งครัด:
+- สร้างข้อเนื้อหาที่ ${midpoint + 1}-${totalSections} + Outro/CTA
+- เป้าหมายตัวอักษรบทพูดส่วนนี้: อย่างน้อย ${minCharsPerPart.toLocaleString()} ตัว
+- ขั้นต่ำต่อข้อ: ${minPerSection.toLocaleString()} ตัวอักษร
+- 🚨 สูงสุดต่อข้อ: ห้ามเกิน 3,000 ตัวอักษรต่อข้อเด็ดขาด (รวม Case Study, Metaphor, Deep Dive แล้วต้องไม่เกิน)
+- เริ่มด้วย [ON-SCREEN TEXT: ${midpoint + 1}. ...] ทันที (ห้ามเขียน Hook/Intro ซ้ำ)
+- ห้ามเขียนซ้ำเนื้อหาจากส่วนที่ 1 เด็ดขาด
+- รักษา format: [ON-SCREEN TEXT: ...], [B-ROLL: ...], 1 บรรทัด ≤ 50 ตัวอักษร
+- [B-ROLL: ...] ไม่เกิน 2 ครั้งต่อข้อ
+- ทุกข้อต้องมี: Micro-Hook ต้นข้อ + Metaphor + Case Study + Transition Bridge
+=== จบคำสั่ง ===`;
+
+    console.log(`[Split Gen] Part 2: generating sections ${midpoint + 1}-${totalSections} + Outro...`);
+    const part2 = cleanScriptOutput(await callAI(part2Prompt));
+    const part2Chars = countScriptChars(part2);
+    console.log(`[Split Gen] Part 2 done: ${part2Chars.toLocaleString()} chars | Total: ${(part1Chars + part2Chars).toLocaleString()} chars`);
+
+    return part1 + '\n\n' + part2;
+}
+
 // ── Text AI ────────────────────────────────────────────────────────────────
 
 
@@ -706,6 +766,10 @@ async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): 
 async function callKieClaude(prompt: string, apiKey: string, model: string): Promise<string> {
     if (!apiKey) throw new Error('กรุณาใส่ Kie.ai API Key ในหน้า Settings');
 
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 400_000); // 400s
+
+    try {
     // ── Gemini 3.1 Pro via KIE (OpenAI-compatible format) ──
     if (model === 'gemini-3.1-pro') {
         const res = await fetch('https://api.kie.ai/gemini-3.1-pro/v1/chat/completions', {
@@ -721,6 +785,7 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
                 reasoning_effort: 'high',
                 max_tokens: 65536,
             }),
+            signal: controller.signal,
         });
         if (!res.ok) {
             const err = await res.text();
@@ -749,6 +814,7 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
                     },
                 },
             }),
+            signal: controller.signal,
         });
         if (!res.ok) {
             const err = await res.text();
@@ -777,6 +843,7 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
             thinkingFlag: true,
             stream: false,
         }),
+        signal: controller.signal,
     });
     if (!res.ok) {
         const err = await res.text();
@@ -793,6 +860,10 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
             .join('\n');
     }
     return typeof data.content === 'string' ? data.content : '';
+
+    } finally {
+        clearTimeout(timeout);
+    }
 }
 
 // ── Image AI Parsing ──────────────────────────────────────────────────────

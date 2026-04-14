@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const maxDuration = 400; // ~6.7 minutes
+
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
         const authHeader = req.headers.get('authorization') || '';
 
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 120_000); // 2 minutes
+        const timeout = setTimeout(() => controller.abort(), 400_000); // ~6.7 minutes
 
         const res = await fetch('https://llm.wavespeed.ai/v1/chat/completions', {
             method: 'POST',
