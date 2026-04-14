@@ -607,16 +607,13 @@ ${lengthInstruction}
                 : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
             let result = cleanScriptOutput(await callAI(prompt));
 
-            // ── Auto-expand loop: if script is below minimum, ask AI to expand (max 2 rounds) ──
-            const targetMin = LENGTH_MAP[length]?.min || 0;
-            const sectionMin = density?.minPerSection || 0;
-            if (targetMin > 0) {
-                for (let round = 1; round <= 2; round++) {
-                    const chars = countScriptChars(result);
-                    if (chars >= targetMin) break;
-                    console.log(`[Auto-Expand] Round ${round}: ${chars.toLocaleString()} / ${targetMin.toLocaleString()} chars — expanding...`);
-                    result = await expandScript(result, chars, targetMin, sectionMin);
-                }
+            // ── 20-25 นาที: บังคับ expand 1 รอบเสมอ (2 calls total) เพราะ AI สร้างไม่ถึงขั้นต่ำจากรอบเดียว ──
+            if (length === '20-25') {
+                const chars = countScriptChars(result);
+                const targetMin = LENGTH_MAP[length]?.min || 17400;
+                const sectionMin = density?.minPerSection || 2500;
+                console.log(`[2-Call Split] Round 1: ${chars.toLocaleString()} chars — expanding to ${targetMin.toLocaleString()}...`);
+                result = await expandScript(result, chars, targetMin, sectionMin);
             }
 
             setScriptText(result);
