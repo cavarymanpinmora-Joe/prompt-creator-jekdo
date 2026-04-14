@@ -634,7 +634,7 @@ async function callOpenAI(prompt: string, apiKey: string, model: string): Promis
 
 async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): Promise<string> {
     if (!apiKey) throw new Error('กรุณาใส่ WaveSpeed LLM API Key ในหน้า Settings');
-    const res = await fetch('https://llm.wavespeed.ai/v1/chat/completions', {
+    const res = await fetch('/api/ai/wavespeed', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 65536 }),
@@ -644,6 +644,7 @@ async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): 
         throw new Error(`WaveSpeed LLM Error ${res.status}: ${err.substring(0, 200)}`);
     }
     const data = await res.json();
+    if (data.error) throw new Error(`WaveSpeed LLM Error: ${typeof data.error === 'string' ? data.error.substring(0, 200) : JSON.stringify(data.error).substring(0, 200)}`);
     return data.choices?.[0]?.message?.content ?? '';
 }
 

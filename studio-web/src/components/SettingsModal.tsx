@@ -190,6 +190,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                             className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:border-purple-500/50 appearance-none"
                                         >
                                             <option value="claude-sonnet-4-6">Claude Sonnet 4.6</option>
+                                            <option value="claude-opus-4-6">Claude Opus 4.6</option>
                                             <option value="gemini-3.1-pro">Gemini 3.1 Pro</option>
                                             <option value="gemini-3-flash">Gemini 3 Flash</option>
                                         </select>
