@@ -89,6 +89,61 @@ export function cleanScriptOutput(raw: string): string {
         .trim();
 }
 
+// ── Script Length Helpers ──────────────────────────────────────────────────
+
+/** Count only spoken characters (exclude [ON-SCREEN TEXT], [B-ROLL], and blank lines) */
+export function countScriptChars(script: string): number {
+    return script
+        .split('\n')
+        .filter(line => {
+            const t = line.trim();
+            if (!t) return false;
+            if (/^\[ON-SCREEN TEXT/i.test(t)) return false;
+            if (/^\[B-ROLL:/i.test(t)) return false;
+            return true;
+        })
+        .join('')
+        .replace(/\s+/g, '')
+        .length;
+}
+
+/** Ask AI to expand a too-short script to meet minimum character count */
+export async function expandScript(
+    currentScript: string,
+    currentChars: number,
+    targetMin: number,
+    minPerSection: number,
+): Promise<string> {
+    const deficit = targetMin - currentChars;
+    const prompt = `คุณได้รับสคริปต์ที่สั้นเกินไป ต้องขยายเนื้อหาให้ถึงขั้นต่ำ
+
+=== สถานะปัจจุบัน ===
+- ตัวอักษรบทพูดปัจจุบัน: ${currentChars.toLocaleString()} ตัว
+- ขั้นต่ำที่ต้องการ: ${targetMin.toLocaleString()} ตัว
+- ขาดอีก: ${deficit.toLocaleString()} ตัว
+- ขั้นต่ำต่อข้อ: ${minPerSection.toLocaleString()} ตัว
+
+=== คำสั่ง ===
+🚨 บังคับเคร่งครัด:
+1. คืนสคริปต์เต็มทั้งหมด (ไม่ใช่แค่ส่วนที่เพิ่ม) โดยรักษา format เดิมทุกอย่าง ([ON-SCREEN TEXT], [B-ROLL], จุดไข่ปลา, การขึ้นบรรทัดใหม่)
+2. ขยายทุกข้อเนื้อหาให้ลึกขึ้น โดยเพิ่ม:
+   - Case Study / ตัวอย่างจริงเพิ่มเติม
+   - คำอธิบายกลไกจิตวิทยาเชิงลึก
+   - Metaphor / คำเปรียบเปรยเพิ่มเติม
+   - Sub-point / มุมมองแย้ง
+   - ผลกระทบระยะยาว
+3. ห้ามเพิ่มหัวข้อ [ON-SCREEN TEXT] ใหม่ ขยายเฉพาะเนื้อหาในข้อที่มีอยู่แล้ว
+4. ห้ามลดเนื้อหาเดิมออก ต้องมีเนื้อหาเดิมครบทุกประโยค
+5. รักษาโทนเสียง สไตล์ และบุคลิกเดิมทุกประการ
+6. ห้ามใช้ ** * # หรือ Markdown ในบทพูด
+7. รักษากฎ 1 บรรทัด = ไม่เกิน 50 ตัวอักษร
+
+=== สคริปต์ที่ต้องขยาย ===
+${currentScript}`;
+
+    return cleanScriptOutput(await callAI(prompt));
+}
+
 // ── Text AI ────────────────────────────────────────────────────────────────
 
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Scroll, Loader2, ArrowLeft, ArrowRight } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, SceneChunk, VisualCue } from "@/lib/store";
-import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput } from "@/lib/api";
+import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput, countScriptChars, expandScript } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 // Parse script into scene chunks by [ON-SCREEN TEXT] markers
@@ -205,7 +205,20 @@ ${lengthInstruction}
                 ? `${finalSystemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
                 : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
 
-            const result = cleanScriptOutput(await callAI(prompt));
+            let result = cleanScriptOutput(await callAI(prompt));
+
+            // ── Auto-expand loop: if script is below minimum, ask AI to expand (max 2 rounds) ──
+            const targetMin = LENGTH_MAP[length]?.min || 0;
+            const sectionMin = density?.minPerSection || 0;
+            if (targetMin > 0) {
+                for (let round = 1; round <= 2; round++) {
+                    const chars = countScriptChars(result);
+                    if (chars >= targetMin) break;
+                    console.log(`[Auto-Expand] Round ${round}: ${chars.toLocaleString()} / ${targetMin.toLocaleString()} chars — expanding...`);
+                    result = await expandScript(result, chars, targetMin, sectionMin);
+                }
+            }
+
             setScriptText(result);
             const chunks = parseScript(result);
             setParsedChunks(chunks);

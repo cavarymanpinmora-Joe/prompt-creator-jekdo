@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Lightbulb, Loader2, ArrowRight, UserPlus, Edit3, Trash2, Upload, CheckCircle2, ChevronRight, X, FileText, Image as ImageIcon, Settings, Play, Film, MessageSquare, Type, Package, Wand2 } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, StudioPersonaData, SceneChunk, VisualCue, IdeaCard } from "@/lib/store";
-import { callAI, generateAutoPersona, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput } from "@/lib/api";
+import { callAI, generateAutoPersona, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput, countScriptChars, expandScript } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
 
 const HOOK_STYLES: Record<string, { label: string; description: string; structure: string }> = {
@@ -605,7 +605,20 @@ ${lengthInstruction}
             const prompt = systemPrompt
                 ? `${systemPrompt}\n\n---\n\n${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`
                 : `${HARDCODED_SCRIPT_RULES}\n\n---\n\n${userPrompt}`;
-            const result = cleanScriptOutput(await callAI(prompt));
+            let result = cleanScriptOutput(await callAI(prompt));
+
+            // ── Auto-expand loop: if script is below minimum, ask AI to expand (max 2 rounds) ──
+            const targetMin = LENGTH_MAP[length]?.min || 0;
+            const sectionMin = density?.minPerSection || 0;
+            if (targetMin > 0) {
+                for (let round = 1; round <= 2; round++) {
+                    const chars = countScriptChars(result);
+                    if (chars >= targetMin) break;
+                    console.log(`[Auto-Expand] Round ${round}: ${chars.toLocaleString()} / ${targetMin.toLocaleString()} chars — expanding...`);
+                    result = await expandScript(result, chars, targetMin, sectionMin);
+                }
+            }
+
             setScriptText(result);
             setParsedChunks(parseScript(result));
             setStep(2);
