@@ -7,6 +7,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
+
+const ServerStatusIndicator = dynamic(() => import("@/components/ServerStatusIndicator"), { ssr: false });
 
 
 const steps = [
@@ -97,12 +100,15 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
                         })}
                     </nav>
 
-                    {headerBadge && (
-                        <div className={`absolute right-6 top-1/2 hidden -translate-y-1/2 lg:inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm ${headerBadge.className}`}>
-                            {headerBadge.icon}
-                            {headerBadge.text}
-                        </div>
-                    )}
+                    <div className="absolute right-6 top-1/2 -translate-y-1/2 hidden lg:flex items-center gap-2">
+                        {headerBadge && (
+                            <div className={`inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm ${headerBadge.className}`}>
+                                {headerBadge.icon}
+                                {headerBadge.text}
+                            </div>
+                        )}
+                        <ServerStatusIndicator />
+                    </div>
                 </div>
             </header>
 

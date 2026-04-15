@@ -4,7 +4,8 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
     Download, Loader2, ArrowLeft, FileArchive, CheckCircle,
-    Upload, Settings2, Wand2, Music, RefreshCw, Video, Clapperboard, Image as ImageIcon
+    Upload, Settings2, Wand2, Music, RefreshCw, Video, Clapperboard, Image as ImageIcon,
+    Power, PowerOff
 } from "lucide-react";
 import { useStudioStore, usePersonaStore, useSettingsStore, useRenderQueueStore } from "@/lib/store";
 import JSZip from "jszip";
@@ -162,7 +163,7 @@ export default function ExportPage() {
         visualFlowMode,
     } = useStudioStore();
     const { studioPersonas, activeStudioPersona } = usePersonaStore();
-    const { geminiApiKey, groqApiKey, cloudRenderApi, setSettings } = useSettingsStore();
+    const { geminiApiKey, cloudRenderApi, setSettings } = useSettingsStore();
     const { addJob: addRenderJob, updateJob: updateRenderJob } = useRenderQueueStore();
 
     // Local UI state
@@ -183,6 +184,7 @@ export default function ExportPage() {
     const [selectedBrollIndex, setSelectedBrollIndex] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
+    const [serverAction, setServerAction] = useState<"" | "starting" | "stopping">("");
 
     // Use proxy on Vercel to avoid Mixed Content (HTTPS -> HTTP) blocking
     const CLOUD_RENDER_API = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
@@ -301,15 +303,23 @@ export default function ExportPage() {
 
     // ── Generate Subtitles ───────────────────────────────────────────────────
 
-    async function handleGenerateSubtitles() {
-        if (!groqApiKey || !geminiApiKey) return setError("กรุณาใส่ Groq API Key และ Gemini API Key ใน Settings ก่อนใช้งาน Whisper");
+    async function handleGenerateSubtitles(forceRegenerate = false) {
         setGeneratingSubs(true); setError("");
         try {
-            const { transcribeAudio, refineSubtitles } = await import('@/lib/api');
-            // Count only scenes that still need subtitles (skip already-generated)
+            const { transcribeAudio, alignScriptWithWords, refineSubtitles } = await import('@/lib/api');
             const latestChunks = useStudioStore.getState().parsedChunks;
-            const needsSubs = latestChunks.filter(c => c.audioBlob && !(c.subtitles && c.subtitles.length > 0));
-            const totalToProcess = needsSubs.length;
+
+            // If forceRegenerate, clear all existing subtitles first
+            if (forceRegenerate) {
+                for (let i = 0; i < latestChunks.length; i++) {
+                    if (latestChunks[i].subtitles && latestChunks[i].subtitles!.length > 0) {
+                        useStudioStore.getState().updateChunk(i, { subtitles: [] });
+                    }
+                }
+            }
+
+            const chunksToProcess = latestChunks.filter(c => c.audioBlob && (forceRegenerate || !(c.subtitles && c.subtitles.length > 0)));
+            const totalToProcess = chunksToProcess.length;
             if (totalToProcess === 0) {
                 setSubsProgress(100);
                 setTimeout(() => setSubsProgress(0), 3000);
@@ -320,12 +330,21 @@ export default function ExportPage() {
             for (let i = 0; i < latestChunks.length; i++) {
                 const chunk = latestChunks[i];
                 if (!chunk.audioBlob) continue;
-                // Skip scenes that already have subtitles
-                if (chunk.subtitles && chunk.subtitles.length > 0) continue;
-                const whisperSegments = await transcribeAudio(chunk.audioBlob);
-                const audioDuration = whisperSegments.length > 0 ? Math.max(...whisperSegments.map((s: any) => s.end)) : undefined;
-                const refined = await refineSubtitles(chunk.text, whisperSegments, audioDuration);
-                useStudioStore.getState().updateChunk(i, { subtitles: refined });
+                // Skip scenes that already have subtitles (unless forceRegenerate)
+                if (!forceRegenerate && chunk.subtitles && chunk.subtitles.length > 0) continue;
+                const whisperResult = await transcribeAudio(chunk.audioBlob);
+                const audioDuration = whisperResult.segments.length > 0 ? Math.max(...whisperResult.segments.map((s: any) => s.end)) : undefined;
+
+                let subtitles: any[];
+                // Primary: use Whisper word-level timestamps (no LLM needed)
+                if (whisperResult.words && whisperResult.words.length > 0) {
+                    subtitles = alignScriptWithWords(chunk.text, whisperResult.words, audioDuration);
+                } else {
+                    // Fallback: use Gemini-based alignment if word timestamps unavailable
+                    subtitles = await refineSubtitles(chunk.text, whisperResult.segments, audioDuration);
+                }
+
+                useStudioStore.getState().updateChunk(i, { subtitles });
                 processed++;
                 setSubsProgress(Math.round((processed / totalToProcess) * 100));
             }
@@ -358,6 +377,31 @@ export default function ExportPage() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = `Studio_DNA_${Date.now()}.json`; a.click();
         URL.revokeObjectURL(url);
+    }
+
+    // ── GCP Server Start / Stop ─────────────────────────────────────────────
+
+    async function handleStartServer() {
+        setServerAction("starting"); setError("");
+        try {
+            const res = await fetch('/api/gcp/start', { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to start server');
+        } catch (e: unknown) {
+            setError(`Server Error: ${e instanceof Error ? e.message : String(e)}`);
+        } finally { setServerAction(""); }
+    }
+
+    async function handleStopServer() {
+        if (!window.confirm('ปิด Render Server? (งานที่กำลัง render จะหยุด)')) return;
+        setServerAction("stopping"); setError("");
+        try {
+            const res = await fetch('/api/gcp/stop', { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to stop server');
+        } catch (e: unknown) {
+            setError(`Server Error: ${e instanceof Error ? e.message : String(e)}`);
+        } finally { setServerAction(""); }
     }
 
     // ── Import ZIP ───────────────────────────────────────────────────────────
@@ -992,14 +1036,16 @@ export default function ExportPage() {
                     >
                         <RefreshCw size={13} /> Sync All Text to Scene 1
                     </button>
-                    <button onClick={handleExportDNA} disabled={parsedChunks.length === 0}
-                        className="px-3 py-1.5 bg-black/30 border border-white/10 rounded-lg text-xs text-white/70 hover:text-white flex items-center gap-1.5 transition-colors disabled:opacity-40">
-                        <Download size={13} /> Export DNA
+                    <button onClick={handleStartServer} disabled={!!serverAction}
+                        className="px-3 py-1.5 bg-emerald-600/30 hover:bg-emerald-500/40 border border-emerald-500/40 text-emerald-300 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-40">
+                        {serverAction === "starting" ? <Loader2 size={13} className="animate-spin" /> : <Power size={13} />}
+                        {serverAction === "starting" ? "Starting..." : "Start Server"}
                     </button>
-                    <label className="px-3 py-1.5 bg-black/30 border border-white/10 rounded-lg text-xs text-white/70 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer">
-                        <Upload size={13} /> Import DNA
-                        <input type="file" accept=".json" onChange={handleImportDNA} className="hidden" />
-                    </label>
+                    <button onClick={handleStopServer} disabled={!!serverAction}
+                        className="px-3 py-1.5 bg-red-600/30 hover:bg-red-500/40 border border-red-500/40 text-red-300 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-40">
+                        {serverAction === "stopping" ? <Loader2 size={13} className="animate-spin" /> : <PowerOff size={13} />}
+                        {serverAction === "stopping" ? "Stopping..." : "Stop Server"}
+                    </button>
                     <label className={`px-3 py-1.5 border border-white/10 rounded-lg text-xs flex items-center gap-1.5 transition-colors ${importingZip ? 'bg-indigo-500/20 text-indigo-300' : 'bg-indigo-600/30 text-indigo-300 hover:bg-indigo-500/40 hover:text-white'} cursor-pointer`}>
                         {importingZip ? <Loader2 size={13} className="animate-spin" /> : <FileArchive size={13} />}
                         {importingZip ? 'กำลังโหลด...' : 'Upload ZIP'}
@@ -1152,13 +1198,17 @@ export default function ExportPage() {
                                 className="flex-1 accent-orange-500 h-1.5 cursor-pointer" />
                             <span className="text-[10px] text-white font-mono w-8 text-right">{subtitleFontSize}px</span>
                         </div>
-                        <input type="password" placeholder="Groq API Key (gsk_...)"
-                            value={groqApiKey} onChange={(e) => setSettings({ groqApiKey: e.target.value })}
-                            className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-orange-500/50 mb-2" />
-                        <button onClick={handleGenerateSubtitles} disabled={generatingSubs || audioCount === 0}
-                            className={`w-full py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-all ${generatingSubs ? 'bg-orange-500/20 text-orange-400' : audioCount === 0 ? 'bg-white/5 text-white/30' : 'bg-orange-500 hover:bg-orange-600 text-white'}`}>
-                            {generatingSubs ? <><Loader2 size={13} className="animate-spin" /> {subsProgress > 0 ? `${subsProgress}%` : "กำลังดึงเวลา..."}</> : <><Wand2 size={13} /> สร้างซับไตเติ้ล</>}
-                        </button>
+                        <div className="flex gap-2">
+                            <button onClick={() => handleGenerateSubtitles(false)} disabled={generatingSubs || audioCount === 0}
+                                className={`flex-1 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-all ${generatingSubs ? 'bg-orange-500/20 text-orange-400' : audioCount === 0 ? 'bg-white/5 text-white/30' : 'bg-orange-500 hover:bg-orange-600 text-white'}`}>
+                                {generatingSubs ? <><Loader2 size={13} className="animate-spin" /> {subsProgress > 0 ? `${subsProgress}%` : "กำลังดึงเวลา..."}</> : <><Wand2 size={13} /> สร้างซับไตเติ้ล</>}
+                            </button>
+                            <button onClick={() => { if (window.confirm('สร้างซับไตเติ้ลใหม่ทั้งหมด? (ข้อมูลซับเก่าจะถูกลบ)')) handleGenerateSubtitles(true); }} disabled={generatingSubs || audioCount === 0}
+                                className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition-all border ${generatingSubs || audioCount === 0 ? 'bg-white/5 text-white/30 border-white/5' : 'bg-black/30 border-orange-500/30 text-orange-400 hover:bg-orange-500/10 hover:text-orange-300'}`}
+                                title="สร้างซับใหม่ทั้งหมด (ลบของเก่า)">
+                                <RefreshCw size={13} />
+                            </button>
+                        </div>
                         {subsProgress === 100 && <p className="text-[10px] text-green-400 text-center mt-1 flex items-center justify-center gap-1"><CheckCircle size={10} /> เสร็จสมบูรณ์</p>}
                     </div>
 

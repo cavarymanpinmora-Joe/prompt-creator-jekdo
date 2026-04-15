@@ -464,7 +464,7 @@ export default function VoicePage() {
                                         <Volume2 size={14} />
                                         {chunk.cue || `ฉากที่ ${i + 1} `}
                                     </h3>
-                                    <p className="text-sm text-slate-300 leading-relaxed mb-3 line-clamp-3" title={chunk.text}>{chunk.text}</p>
+                                    <p className="text-sm text-slate-300 leading-relaxed mb-3 whitespace-pre-line line-clamp-6" title={chunk.text}>{chunk.text}</p>
 
                                     <div className="flex items-center gap-3">
                                         <span className="text-xs text-slate-500 font-mono bg-black/20 px-2 py-1 rounded-md">

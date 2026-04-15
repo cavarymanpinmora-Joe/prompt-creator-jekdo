@@ -472,7 +472,17 @@ export default function IdeatorPage() {
                 : "ความยาวที่ต้องการ: ไม่ระบุ";
 
             const hookInstruction = hookStyle && HOOK_STYLES[hookStyle]
-                ? `\n[HOOK STYLE]\nผู้ใช้เลือก Hook Style: ${HOOK_STYLES[hookStyle].label}\n- ${HOOK_STYLES[hookStyle].description}\n- ทุกหัวข้อที่คิดต้องใช้ Angle ของ Hook Style นี้ในการตั้งชื่อ title และ hookAngle\n- ห้ามใช้ Angle อื่นที่ไม่ตรงกับ Style ที่เลือก`
+                ? `\n[HOOK STYLE BINDING - STRICT RULE]
+ผู้ใช้เลือก Hook Style: ${HOOK_STYLES[hookStyle].label}
+- นิยาม: ${HOOK_STYLES[hookStyle].description}
+- โครงสร้างบังคับ: ${HOOK_STYLES[hookStyle].structure}
+
+🚨 กฎขั้นเด็ดขาดสำหรับการคิด Hook และ Title (Copywriting Mastery):
+1. ทรงพลังและดึงดูด: หัวข้อ (Title) และฮุก (Hook Angle) ต้องใช้จิตวิทยา Copywriting ที่กระตุ้นความอยากรู้อยากเห็น อารมณ์ หรือความเจ็บปวดอย่างรุนแรง ทำให้คนรู้สึก "พลาดไม่ได้ถ้าไม่กดดู"
+2. ความสดใหม่และลุ่มลึก: ห้ามใช้คำขึ้นต้นซ้ำซากจำเจเด็ดขาด (เช่น "ต้องฟัง...", "รู้งี้...", "หยุดก่อน...") ให้เริ่มประโยคด้วยบริบท, ปัญหา, คำถามที่ทิ่มแทง หรือคำประกาศที่ทรงพลังแทน
+3. ห้ามทำซ้ำ: ในบรรดา 5 ไอเดีย ห้ามมี Title หรือ Hook Angle ที่มีรูปประโยคหรือคำขึ้นต้นโครงสร้างเหมือนกันเกิน 2 ไอเดีย ต้องสร้างสรรค์ความหลากหลายขั้นสุด
+4. ตรงตาม Style: ต้องดึงแก่นแท้ของ Hook Style ที่เลือกมาใช้ (เช่น ถ้าเลือกแบบขยี้ Pain ต้องขยี้ให้สุด ถ้าเลือกแบบความลับ ต้องทำให้ดูลึกลับน่าค้นหาจริงๆ)
+5. ภาษาเป็นธรรมชาติแต่เฉียบคม: หลีกเลี่ยงภาษาหุ่นยนต์ หรือภาษาทางการเกินไป ใช้ภาษาที่คนพูดกันจริงๆ แต่มีความน่าเชื่อถือและดึงดูดใจ`
                 : '';
 
             const prompt = `[SYSTEM INSTRUCTION]

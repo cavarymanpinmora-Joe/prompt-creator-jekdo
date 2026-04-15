@@ -1365,14 +1365,16 @@ ${script.substring(0, 1500)}...
 
 // ── Whisper Transcription & Subtitle Alignment ────────────────────────────
 
-export async function transcribeAudio(audioBlob: Blob): Promise<any[]> {
-    const { groqApiKey } = useSettingsStore.getState();
-    if (!groqApiKey) throw new Error('กรุณาใส่ Groq API Key ในหน้า Settings เพื่อใช้งาน Whisper');
+export async function transcribeAudio(audioBlob: Blob): Promise<{ segments: any[]; words: any[] }> {
+    const groqApiKey = useSettingsStore.getState().groqApiKey;
+    if (!groqApiKey) throw new Error('กรุณาใส่ Groq API Key ใน Settings');
 
     const form = new FormData();
     form.append('file', audioBlob, 'audio.wav');
     form.append('model', 'whisper-large-v3');
     form.append('response_format', 'verbose_json');
+    form.append('timestamp_granularities[]', 'word');
+    form.append('timestamp_granularities[]', 'segment');
 
     const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
         method: 'POST',
@@ -1388,67 +1390,194 @@ export async function transcribeAudio(audioBlob: Blob): Promise<any[]> {
     }
 
     const data = await res.json();
-    return data.segments;
+    return { segments: data.segments || [], words: data.words || [] };
 }
 
-export async function refineSubtitles(originalScript: string, whisperSegments: any[], audioDuration?: number): Promise<any[]> {
-    const { geminiApiKey, geminiModel } = useSettingsStore.getState();
-    if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key');
+/**
+ * Primary: Align script text with Whisper word-level timestamps (no LLM needed).
+ * Uses proportional character mapping to assign accurate timing from audio analysis.
+ */
+export function alignScriptWithWords(
+    originalScript: string,
+    whisperWords: { word: string; start: number; end: number }[],
+    audioDuration?: number
+): { text: string; start: number; end: number }[] {
+    if (!whisperWords || whisperWords.length === 0) return [];
 
-    const prompt = `
-        You are a helpful subtitle alignment tool. Your task is to align a perfectly correct ground-truth script 
-        with a rough whisper transcript that contains timestamps.
-        
-        Ground-Truth Script (The exact words to use):
-        "${originalScript}"
+    // Clean script: collapse newlines/spaces into single spaces
+    const cleanScript = originalScript.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (cleanScript.length === 0) return [];
 
-        Total Audio Duration: ${audioDuration ? audioDuration.toFixed(2) : 'unknown'} seconds
+    // Strip whitespace for character counting
+    const scriptStripped = cleanScript.replace(/\s/g, '');
+    const whisperStripped = whisperWords.map(w => w.word.replace(/\s/g, '')).join('');
 
-        Whisper Transcript Data (For timestamps):
-        ${JSON.stringify(whisperSegments.map(s => ({ start: s.start, end: s.end, text: s.text })))}
+    if (scriptStripped.length === 0 || whisperStripped.length === 0) return [];
 
-        Instructions:
-        1. Break the Ground-Truth Script into short, natural phrases for on-screen subtitles (e.g., 3-7 words per line).
-        2. Match these short phrases to the closest corresponding times in the Whisper Transcript Data.
-        3. Return ONLY a valid JSON array of objects.
-        4. Each object must have: 
-           - "text": the phrase (exact words from Ground-Truth Script)
-           - "start": start time in seconds (float)
-           - "end": end time in seconds (float)
-        5. The last phrase's "end" time MUST be close to the Total Audio Duration above. Ensure phrases cover the entire audio — do not leave a long gap at the end.
-        6. Do NOT output any markdown, code blocks, or explanations. ONLY the raw JSON array.
-    `;
+    // Character ratio: how many script chars per whisper char
+    const ratio = scriptStripped.length / whisperStripped.length;
 
-    const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel || 'gemini-3-flash-preview'}:generateContent?key=${geminiApiKey}`,
-        {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: {
-                    temperature: 0.1,
-                    responseMimeType: "application/json"
-                }
-            }),
+    // Build word boundary map: for each Whisper word, track cumulative stripped char count
+    const wordBoundaries: { cumChars: number; start: number; end: number }[] = [];
+    let cumChars = 0;
+    for (const w of whisperWords) {
+        const wLen = w.word.replace(/\s/g, '').length;
+        cumChars += wLen;
+        wordBoundaries.push({ cumChars, start: w.start, end: w.end });
+    }
+
+    // Group Whisper words into chunks of ~3-5 words
+    const WORDS_PER_PHRASE = 4;
+    const chunks: { startTime: number; endTime: number; whisperCharStart: number; whisperCharEnd: number }[] = [];
+    for (let i = 0; i < whisperWords.length; i += WORDS_PER_PHRASE) {
+        const end = Math.min(i + WORDS_PER_PHRASE, whisperWords.length);
+        chunks.push({
+            startTime: whisperWords[i].start,
+            endTime: whisperWords[end - 1].end,
+            whisperCharStart: i === 0 ? 0 : wordBoundaries[i - 1].cumChars,
+            whisperCharEnd: wordBoundaries[end - 1].cumChars,
+        });
+    }
+
+    // Map each chunk to a portion of the script text (proportional)
+    const subtitles: { text: string; start: number; end: number }[] = [];
+    let scriptPos = 0; // position in cleanScript (with spaces)
+    let scriptStrippedPos = 0; // position in stripped script
+
+    for (let c = 0; c < chunks.length; c++) {
+        const chunk = chunks[c];
+        const isLast = c === chunks.length - 1;
+
+        // How many stripped script chars this chunk covers
+        const targetStrippedChars = isLast
+            ? scriptStripped.length - scriptStrippedPos
+            : Math.round((chunk.whisperCharEnd - chunk.whisperCharStart) * ratio);
+
+        if (targetStrippedChars <= 0 && !isLast) continue;
+
+        // Walk through cleanScript consuming targetStrippedChars non-space characters
+        let consumed = 0;
+        let endPos = scriptPos;
+        while (endPos < cleanScript.length && (consumed < targetStrippedChars || isLast && endPos < cleanScript.length)) {
+            if (cleanScript[endPos] !== ' ') consumed++;
+            endPos++;
+            if (!isLast && consumed >= targetStrippedChars) break;
         }
-    );
 
-    if (!res.ok) {
-        const error = await res.text();
-        throw new Error(`Gemini API Error: ${error}`);
+        const phraseText = cleanScript.substring(scriptPos, endPos).trim();
+        if (phraseText.length > 0) {
+            subtitles.push({
+                text: phraseText,
+                start: chunk.startTime,
+                end: chunk.endTime,
+            });
+        }
+
+        scriptPos = endPos;
+        scriptStrippedPos += consumed;
     }
 
-    const data = await res.json();
-    const rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    // ── Post-processing ──
+    if (subtitles.length === 0) return subtitles;
 
-    if (!rawJsonText) throw new Error("No response from Gemini API");
-
-    try {
-        return JSON.parse(rawJsonText);
-    } catch (e) {
-        throw new Error("Failed to parse Gemini JSON response: " + rawJsonText);
+    for (let i = 1; i < subtitles.length; i++) {
+        // Fix overlaps
+        if (subtitles[i].start < subtitles[i - 1].end) {
+            subtitles[i].start = subtitles[i - 1].end;
+            if (subtitles[i].end <= subtitles[i].start) {
+                subtitles[i].end = subtitles[i].start + 0.3;
+            }
+        }
+        // Fill gaps: extend previous end
+        if (subtitles[i].start > subtitles[i - 1].end + 0.05) {
+            subtitles[i - 1].end = subtitles[i].start;
+        }
     }
+
+    // Ensure last subtitle ends at audio duration
+    if (audioDuration && subtitles.length > 0) {
+        const last = subtitles[subtitles.length - 1];
+        if (last.end < audioDuration) last.end = audioDuration;
+    }
+
+    return subtitles;
+}
+
+/**
+ * Legacy Gemini-based subtitle refinement (kept as fallback).
+ */
+export async function refineSubtitles(originalScript: string, whisperSegments: any[], audioDuration?: number): Promise<any[]> {
+    const settings = useSettingsStore.getState();
+    const { aiProvider, geminiApiKey, kieApiKey, wavespeedLlmApiKey } = settings;
+
+    const prompt = `You are a precise subtitle timing tool. Align the ground-truth script with Whisper timestamps.
+
+Ground-Truth Script (use EXACTLY these words, do not change or rephrase):
+"${originalScript}"
+
+Audio Duration: ${audioDuration ? audioDuration.toFixed(2) : 'unknown'} seconds
+
+Whisper Transcript (reference for timing only):
+${JSON.stringify(whisperSegments.map(s => ({ start: s.start, end: s.end, text: s.text })))}
+
+STRICT Rules:
+1. Split the Ground-Truth Script into SHORT phrases (2-5 words MAX, never exceed 5 words per phrase). Use ONLY the exact original words. Each phrase must fit on ONE line of a subtitle display.
+2. Each phrase's "start" MUST equal the previous phrase's "end" (NO gaps between subtitles).
+3. Timestamps must be strictly increasing: phrase[n].start < phrase[n].end <= phrase[n+1].start.
+4. The first phrase starts at the Whisper data's earliest start time.
+5. The last phrase's "end" must equal the Audio Duration.
+6. Match timing by finding the closest Whisper segment for each phrase. Subtitles must appear AT or SLIGHTLY AFTER the speech begins, never before.
+7. Return ONLY a valid JSON array: [{"text":"...","start":0.0,"end":1.5}, ...]
+8. Do NOT add any markdown, explanation, or extra text.`;
+
+    let rawJsonText: string | undefined;
+
+    if (aiProvider === 'kie' && kieApiKey) {
+        const res = await fetch('/api/ai/kie-gemini', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${kieApiKey}` },
+            body: JSON.stringify({ stream: false, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1 } }),
+        });
+        if (!res.ok) throw new Error(`KIE Error: ${await res.text()}`);
+        const data = await res.json();
+        const parts = data.candidates?.[0]?.content?.parts;
+        if (Array.isArray(parts)) rawJsonText = parts.filter((p: any) => p.text).map((p: any) => p.text).join('').trim();
+    } else if (aiProvider === 'wavespeed' && wavespeedLlmApiKey) {
+        const res = await fetch('/api/ai/wavespeed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${wavespeedLlmApiKey}` },
+            body: JSON.stringify({ model: 'google/gemini-3-flash', messages: [{ role: 'user', content: prompt }], max_tokens: 65536, response_format: { type: 'json_object' } }),
+        });
+        if (!res.ok) throw new Error(`WaveSpeed Error: ${await res.text()}`);
+        const data = await res.json();
+        if (data.error) throw new Error(`WaveSpeed Error: ${JSON.stringify(data.error).substring(0, 200)}`);
+        rawJsonText = data.choices?.[0]?.message?.content?.trim();
+    } else {
+        if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key');
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } }),
+        });
+        if (!res.ok) throw new Error(`Gemini Error: ${await res.text()}`);
+        const data = await res.json();
+        rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    }
+
+    if (!rawJsonText) throw new Error("No response from AI provider");
+    let subtitles: { text: string; start: number; end: number }[];
+    try { subtitles = JSON.parse(rawJsonText); } catch { throw new Error("Failed to parse JSON: " + rawJsonText.substring(0, 200)); }
+    if (!Array.isArray(subtitles) || subtitles.length === 0) return subtitles;
+
+    subtitles.sort((a, b) => a.start - b.start);
+    for (let i = 0; i < subtitles.length; i++) {
+        if (subtitles[i].end <= subtitles[i].start) subtitles[i].end = subtitles[i].start + 0.5;
+        if (i > 0) {
+            if (subtitles[i].start < subtitles[i - 1].end) { subtitles[i].start = subtitles[i - 1].end; if (subtitles[i].end <= subtitles[i].start) subtitles[i].end = subtitles[i].start + 0.3; }
+            if (subtitles[i].start > subtitles[i - 1].end + 0.05) subtitles[i - 1].end = subtitles[i].start;
+        }
+    }
+    if (audioDuration && subtitles.length > 0) { const last = subtitles[subtitles.length - 1]; if (last.end < audioDuration) last.end = audioDuration; }
+    return subtitles;
 }
 
 // ── Fashion Image Generation ──────────────────────────────────────────────
