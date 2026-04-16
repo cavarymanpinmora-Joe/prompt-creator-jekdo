@@ -313,9 +313,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     // Path 1: Whisper timestamps available — render phrase by phrase (most accurate)
                     const phrases = subtitles[index];
                     phrases.forEach((phrase, pIdx) => {
-                        // Scale Whisper timestamps by voiceSpeed; preRoll must also be scaled
-                        const rawStart = (phrase.start - preRoll) / voiceSpeed;
-                        let   rawEnd   = (phrase.end   - preRoll) / voiceSpeed;
+                        // Subtitle timestamps from alignScriptWithWords are relative to audio start.
+                        // Scale by voiceSpeed to match actual playback tempo.
+                        // Add small delay so subtitles appear AFTER speech begins, not before.
+                        const SUBTITLE_DELAY = 0.15; // slight delay matches natural reading
+                        const rawStart = (phrase.start / voiceSpeed) + SUBTITLE_DELAY;
+                        let   rawEnd   = (phrase.end   / voiceSpeed) + SUBTITLE_DELAY;
                         // Safety net: if last phrase ends >1.5s before scene boundary, extend to fill gap
                         if (pIdx === phrases.length - 1 && (duration - rawEnd) > 1.5) {
                             rawEnd = duration;
@@ -323,7 +326,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         // Clamp to scene boundary so subtitles never bleed into the next scene
                         const pStart = this.formatAssTime(currentTime + Math.max(0, Math.min(rawStart, duration)));
                         const pEnd   = this.formatAssTime(currentTime + Math.max(0.05, Math.min(rawEnd, duration)));
-                        const cleanText = this._normalizeThai(phrase.text).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
+                        // Strip ALL dots/periods (single or multiple) from subtitle display
+                        const cleanText = this._normalizeThai(phrase.text).replace(/\.+/g, '').trim().replace(/\r?\n/g, '\\N');
                         assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });
                 } else if (scene.subtitleLines && Array.isArray(scene.subtitleLines) && scene.subtitleLines.length > 0) {
@@ -337,13 +341,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         const lineEnd   = currentTime + (lineIdx + 1) * perLineDuration;
                         const pStart = this.formatAssTime(Math.max(currentTime, lineStart));
                         const pEnd   = this.formatAssTime(Math.min(currentTime + sceneDuration, lineEnd));
-                        const cleanText = this._normalizeThai(lineText).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
+                        const cleanText = this._normalizeThai(lineText).replace(/\.+/g, '').trim().replace(/\r?\n/g, '\\N');
                         if (cleanText) assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });
                     console.log(`[SubtitleV2] Scene ${index}: distributed ${lines.length} SUB lines over ${sceneDuration.toFixed(2)}s`);
                 } else {
                     // Path 3: Fallback — show full scene.text for entire scene duration
-                    const cleanText = this._normalizeThai(scene.text).replace(/\.{2,}/g, '').trim().replace(/\r?\n/g, '\\N');
+                    const cleanText = this._normalizeThai(scene.text).replace(/\.+/g, '').trim().replace(/\r?\n/g, '\\N');
                     assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
                 }
             }

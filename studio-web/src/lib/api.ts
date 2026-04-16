@@ -792,7 +792,11 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
             throw new Error(`KIE Gemini 3.1 Pro Error ${res.status}: ${err.substring(0, 300)}`);
         }
         const data = await res.json();
-        return data.choices?.[0]?.message?.content ?? '';
+        // OpenAI-compatible format may include thinking in content — strip it
+        let content = data.choices?.[0]?.message?.content ?? '';
+        // Some models wrap thinking in <thinking>...</thinking> or similar blocks
+        content = content.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
+        return content;
     }
 
     // ── Gemini 3 Flash via KIE (Gemini-native format) ──
@@ -822,9 +826,13 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
         }
         const data = await res.json();
         // Gemini format: candidates[0].content.parts[].text
+        // IMPORTANT: Filter out thinking/thought parts — only keep actual response text
         const parts = data.candidates?.[0]?.content?.parts;
         if (Array.isArray(parts)) {
-            return parts.filter((p: any) => p.text).map((p: any) => p.text).join('\n') || '';
+            return parts
+                .filter((p: any) => p.text && !p.thought)
+                .map((p: any) => p.text)
+                .join('\n') || '';
         }
         return '';
     }
@@ -1395,7 +1403,9 @@ export async function transcribeAudio(audioBlob: Blob): Promise<{ segments: any[
 
 /**
  * Primary: Align script text with Whisper word-level timestamps (no LLM needed).
- * Uses proportional character mapping to assign accurate timing from audio analysis.
+ * Splits script at natural Thai text boundaries (newlines, commas, ellipsis)
+ * to prevent cutting Thai words mid-character. Uses Whisper word timestamps
+ * as timing anchors for accurate speech synchronization.
  */
 export function alignScriptWithWords(
     originalScript: string,
@@ -1404,80 +1414,115 @@ export function alignScriptWithWords(
 ): { text: string; start: number; end: number }[] {
     if (!whisperWords || whisperWords.length === 0) return [];
 
-    // Clean script: collapse newlines/spaces into single spaces
-    const cleanScript = originalScript.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (cleanScript.length === 0) return [];
+    const scriptTrimmed = originalScript.replace(/\r\n/g, '\n').trim();
+    if (!scriptTrimmed) return [];
 
-    // Strip whitespace for character counting
-    const scriptStripped = cleanScript.replace(/\s/g, '');
-    const whisperStripped = whisperWords.map(w => w.word.replace(/\s/g, '')).join('');
+    // ── Step 1: Split script at natural Thai text boundaries ──
+    // Thai script uses: newlines (1 line = 1 thought), commas, ellipsis (...)
+    // This NEVER cuts in the middle of a Thai word.
+    const rawSegments: string[] = [];
+    for (const line of scriptTrimmed.split(/\n+/)) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        // Further split long lines at commas and ellipsis (keep the delimiter with the preceding text)
+        const parts = trimmed.split(/(?<=,)\s*|(?<=\.{2,})\s*/g);
+        for (const part of parts) {
+            const p = part.trim();
+            if (p) rawSegments.push(p);
+        }
+    }
 
-    if (scriptStripped.length === 0 || whisperStripped.length === 0) return [];
+    if (rawSegments.length === 0) return [];
 
-    // Character ratio: how many script chars per whisper char
-    const ratio = scriptStripped.length / whisperStripped.length;
+    // ── Step 2: Group into subtitle-sized chunks (target 12-30 chars) ──
+    const TARGET_MAX = 30;
+    const TARGET_MIN = 10;
+    const grouped: string[] = [];
+    let buffer = '';
 
-    // Build word boundary map: for each Whisper word, track cumulative stripped char count
-    const wordBoundaries: { cumChars: number; start: number; end: number }[] = [];
-    let cumChars = 0;
+    for (const seg of rawSegments) {
+        if (buffer && (buffer.length + 1 + seg.length) > TARGET_MAX) {
+            grouped.push(buffer);
+            buffer = seg;
+        } else {
+            buffer = buffer ? `${buffer} ${seg}` : seg;
+        }
+    }
+    if (buffer) grouped.push(buffer);
+
+    // Merge tiny trailing chunk into previous
+    if (grouped.length > 1 && grouped[grouped.length - 1].replace(/\s/g, '').length < TARGET_MIN) {
+        const last = grouped.pop()!;
+        grouped[grouped.length - 1] += ' ' + last;
+    }
+
+    if (grouped.length === 0) return [];
+
+    // ── Step 2.5: Clean subtitle text — strip dots/periods ──
+    for (let i = 0; i < grouped.length; i++) {
+        grouped[i] = grouped[i].replace(/\.+/g, '').trim();
+    }
+    // Remove empty entries after cleanup
+    const cleanGrouped = grouped.filter(g => g.length > 0);
+    if (cleanGrouped.length === 0) return [];
+
+    // ── Step 3: Assign timestamps using Whisper word timestamps as anchors ──
+    // Build cumulative character map from Whisper words for timing lookup
+    const whisperCumChars: { cumChars: number; start: number; end: number }[] = [];
+    let wCum = 0;
     for (const w of whisperWords) {
         const wLen = w.word.replace(/\s/g, '').length;
-        cumChars += wLen;
-        wordBoundaries.push({ cumChars, start: w.start, end: w.end });
+        wCum += wLen;
+        whisperCumChars.push({ cumChars: wCum, start: w.start, end: w.end });
+    }
+    const totalWhisperChars = wCum;
+
+    // Total script chars for proportional mapping
+    const totalScriptChars = cleanGrouped.reduce((sum, g) => sum + g.replace(/\s/g, '').length, 0);
+    if (totalScriptChars === 0) return [];
+
+    // Ratio: script chars per whisper char
+    const ratio = totalWhisperChars > 0 ? totalScriptChars / totalWhisperChars : 1;
+
+    // For each subtitle phrase, find the corresponding Whisper word timestamp
+    function findWhisperTime(scriptCharPos: number, useEnd: boolean): number {
+        // Map script char position to whisper char position
+        const whisperCharPos = ratio > 0 ? scriptCharPos / ratio : 0;
+        // Find the closest Whisper word boundary
+        for (let i = 0; i < whisperCumChars.length; i++) {
+            if (whisperCumChars[i].cumChars >= whisperCharPos) {
+                return useEnd ? whisperCumChars[i].end : whisperCumChars[i].start;
+            }
+        }
+        // Past all words — use last word's end
+        return whisperCumChars.length > 0
+            ? whisperCumChars[whisperCumChars.length - 1].end
+            : (audioDuration || 5);
     }
 
-    // Group Whisper words into chunks of ~3-5 words
-    const WORDS_PER_PHRASE = 4;
-    const chunks: { startTime: number; endTime: number; whisperCharStart: number; whisperCharEnd: number }[] = [];
-    for (let i = 0; i < whisperWords.length; i += WORDS_PER_PHRASE) {
-        const end = Math.min(i + WORDS_PER_PHRASE, whisperWords.length);
-        chunks.push({
-            startTime: whisperWords[i].start,
-            endTime: whisperWords[end - 1].end,
-            whisperCharStart: i === 0 ? 0 : wordBoundaries[i - 1].cumChars,
-            whisperCharEnd: wordBoundaries[end - 1].cumChars,
-        });
-    }
-
-    // Map each chunk to a portion of the script text (proportional)
+    let cumScriptChars = 0;
     const subtitles: { text: string; start: number; end: number }[] = [];
-    let scriptPos = 0; // position in cleanScript (with spaces)
-    let scriptStrippedPos = 0; // position in stripped script
 
-    for (let c = 0; c < chunks.length; c++) {
-        const chunk = chunks[c];
-        const isLast = c === chunks.length - 1;
+    for (let i = 0; i < cleanGrouped.length; i++) {
+        const phrase = cleanGrouped[i];
+        const phraseChars = phrase.replace(/\s/g, '').length;
+        const isLast = i === cleanGrouped.length - 1;
 
-        // How many stripped script chars this chunk covers
-        const targetStrippedChars = isLast
-            ? scriptStripped.length - scriptStrippedPos
-            : Math.round((chunk.whisperCharEnd - chunk.whisperCharStart) * ratio);
+        const startTime = findWhisperTime(cumScriptChars, false);
+        cumScriptChars += phraseChars;
+        let endTime = isLast && audioDuration
+            ? audioDuration
+            : findWhisperTime(cumScriptChars, true);
 
-        if (targetStrippedChars <= 0 && !isLast) continue;
-
-        // Walk through cleanScript consuming targetStrippedChars non-space characters
-        let consumed = 0;
-        let endPos = scriptPos;
-        while (endPos < cleanScript.length && (consumed < targetStrippedChars || isLast && endPos < cleanScript.length)) {
-            if (cleanScript[endPos] !== ' ') consumed++;
-            endPos++;
-            if (!isLast && consumed >= targetStrippedChars) break;
+        // Ensure minimum duration per subtitle (at least 0.5s)
+        if (endTime - startTime < 0.5) {
+            endTime = startTime + 0.5;
         }
 
-        const phraseText = cleanScript.substring(scriptPos, endPos).trim();
-        if (phraseText.length > 0) {
-            subtitles.push({
-                text: phraseText,
-                start: chunk.startTime,
-                end: chunk.endTime,
-            });
-        }
-
-        scriptPos = endPos;
-        scriptStrippedPos += consumed;
+        subtitles.push({ text: phrase, start: startTime, end: endTime });
     }
 
-    // ── Post-processing ──
+    // ── Step 4: Post-processing ──
     if (subtitles.length === 0) return subtitles;
 
     for (let i = 1; i < subtitles.length; i++) {

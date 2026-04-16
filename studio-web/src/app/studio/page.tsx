@@ -209,12 +209,25 @@ function parseIdeasFromText(raw: string): { ideas: IdeaCard[]; seriesThinking: s
 }
 
 function parseIdeasResponse(raw: string): { ideas: IdeaCard[]; seriesThinking: string } {
-    const cleaned = raw
+    let cleaned = raw
         .replace(/^```(?:json)?\s*/i, "")
         .replace(/\s*```\s*$/i, "")
         .replace(/[\u201C\u201D]/g, '"')
         .replace(/[\u2018\u2019]/g, "'")
+        // Strip AI thinking/reasoning blocks that some models include
+        .replace(/<thinking>[\s\S]*?<\/thinking>/gi, "")
+        .replace(/<reasoning>[\s\S]*?<\/reasoning>/gi, "")
+        .replace(/\*\*.*?thinking.*?\*\*/gi, "")
         .trim();
+
+    // If response starts with text (reasoning) before JSON, strip everything before first { or [
+    const jsonStart = Math.min(
+        cleaned.indexOf('{') === -1 ? Infinity : cleaned.indexOf('{'),
+        cleaned.indexOf('[') === -1 ? Infinity : cleaned.indexOf('[')
+    );
+    if (jsonStart > 0 && jsonStart < Infinity) {
+        cleaned = cleaned.substring(jsonStart);
+    }
 
     const candidates = [
         extractJsonBlock(cleaned),
