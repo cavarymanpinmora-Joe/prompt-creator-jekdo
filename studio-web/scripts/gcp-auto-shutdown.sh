@@ -1,10 +1,11 @@
 #!/bin/bash
 # ── GCP Auto-Shutdown Script ──
 # วางไฟล์นี้บนเครื่อง GCP Render Server: /opt/auto-shutdown.sh
-# แล้วตั้ง cron: */5 * * * * /opt/auto-shutdown.sh
+# แล้วตั้ง cron: */2 * * * * /opt/auto-shutdown.sh >> /var/log/auto-shutdown.log 2>&1
 #
-# ทำงาน: เช็ค render server ทุก 5 นาที
-#   - ถ้าไม่มีงาน active นาน 15 นาทีติดต่อกัน → ปิดเครื่องอัตโนมัติ
+# ทำงาน: เช็ค render queue ทุก 2 นาที
+#   - ถ้ามีงาน active/waiting → reset timer (ไม่ปิด)
+#   - ถ้าไม่มีงานนาน 8 นาทีติดต่อกัน → ปิดเครื่องอัตโนมัติ
 #   - Safety net ป้องกันลืมปิดเครื่อง (ประหยัดค่า GCP)
 
 RENDER_SERVER="http://localhost:3001"
@@ -18,20 +19,27 @@ if ! curl -s --max-time 5 "${RENDER_SERVER}/health" > /dev/null 2>&1; then
     exit 0
 fi
 
-# Check for active jobs
-ACTIVE_JOBS=$(curl -s --max-time 5 "${RENDER_SERVER}/status" 2>/dev/null | grep -c '"active"\|"waiting"\|"uploading"' || echo "0")
+# Check queue status via /queue-status endpoint (returns {"busy":N,"idle":true/false})
+QUEUE_RESPONSE=$(curl -s --max-time 5 "${RENDER_SERVER}/queue-status" 2>/dev/null)
+BUSY_COUNT=$(echo "$QUEUE_RESPONSE" | grep -oP '"busy"\s*:\s*\K[0-9]+' || echo "-1")
 
-if [ "$ACTIVE_JOBS" -gt 0 ]; then
-    # Has active jobs — reset idle timer
+# If we couldn't parse the response, skip this check (don't shutdown on error)
+if [ "$BUSY_COUNT" = "-1" ]; then
+    echo "$(date): Could not reach /queue-status, skip check"
+    exit 0
+fi
+
+if [ "$BUSY_COUNT" -gt 0 ]; then
+    # Has active/waiting jobs — reset idle timer
     rm -f "$IDLE_FILE"
-    echo "$(date): ${ACTIVE_JOBS} active jobs, server busy"
+    echo "$(date): ${BUSY_COUNT} jobs in queue, server busy"
     exit 0
 fi
 
 # No active jobs — track idle time
 if [ ! -f "$IDLE_FILE" ]; then
     date +%s > "$IDLE_FILE"
-    echo "$(date): No active jobs, starting idle timer"
+    echo "$(date): Queue empty, starting idle timer"
     exit 0
 fi
 

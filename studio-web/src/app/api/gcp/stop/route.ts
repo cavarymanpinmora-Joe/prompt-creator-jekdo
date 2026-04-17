@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { readFileSync } from 'fs';
 
 export const maxDuration = 30;
 
@@ -7,11 +8,16 @@ export async function POST() {
         const projectId = process.env.GCP_PROJECT_ID;
         const zone = process.env.GCP_ZONE;
         const instanceName = process.env.GCP_INSTANCE_NAME;
-        const serviceAccountKey = process.env.GCP_SERVICE_ACCOUNT_KEY;
+        // Read service account key from file or env var
+        let serviceAccountKey = process.env.GCP_SERVICE_ACCOUNT_KEY;
+        const keyFilePath = process.env.GCP_SERVICE_ACCOUNT_KEY_FILE;
+        if (!serviceAccountKey && keyFilePath) {
+            serviceAccountKey = readFileSync(keyFilePath, 'utf-8');
+        }
 
         if (!projectId || !zone || !instanceName || !serviceAccountKey) {
             return NextResponse.json(
-                { error: 'GCP credentials not configured. Set GCP_PROJECT_ID, GCP_ZONE, GCP_INSTANCE_NAME, GCP_SERVICE_ACCOUNT_KEY in .env.local' },
+                { error: 'GCP credentials not configured. Set GCP_PROJECT_ID, GCP_ZONE, GCP_INSTANCE_NAME, and GCP_SERVICE_ACCOUNT_KEY or GCP_SERVICE_ACCOUNT_KEY_FILE in .env.local' },
                 { status: 500 }
             );
         }
@@ -36,6 +42,7 @@ export async function POST() {
         const data = await res.json();
         return NextResponse.json({ success: true, operation: data.name, status: data.status });
     } catch (e: unknown) {
+        console.error('[GCP STOP ERROR]', e instanceof Error ? e.message : String(e));
         return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
     }
 }

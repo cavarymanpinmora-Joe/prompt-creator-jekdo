@@ -345,8 +345,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         if (cleanText) assContent += `Dialogue: 0,${pStart},${pEnd},Default,,0,0,0,,${cleanText}\n`;
                     });
                     console.log(`[SubtitleV2] Scene ${index}: distributed ${lines.length} SUB lines over ${sceneDuration.toFixed(2)}s`);
+                } else if (subtitles && Array.isArray(subtitles[index])) {
+                    // Path 3: Subtitles array exists but is empty — user cleared subtitles, skip rendering
                 } else {
-                    // Path 3: Fallback — show full scene.text for entire scene duration
+                    // Path 4: No subtitles data at all — fallback, show full scene.text for entire scene duration
                     const cleanText = this._normalizeThai(scene.text).replace(/\.+/g, '').trim().replace(/\r?\n/g, '\\N');
                     assContent += `Dialogue: 0,${startStr},${endStr},Default,,0,0,0,,${cleanText}\n`;
                 }
@@ -617,9 +619,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     finalVideoMap = '[sfAfterOverlay]';
                 }
 
-                // --- Story Flow Layer 3: OST + Subtitles (topmost — visible over B-Roll & Overlay) ---
-                if (renderConfig.enableSubs) {
-                    // OST on top
+                // --- Story Flow Layer 3a: OST (always rendered — independent of subtitles) ---
+                {
                     const tempOstPath = path.join(this.workDir, 'temp_ost_sf.ass');
                     try {
                         this.generateOstAssFile(tempOstPath, renderConfig, SCENE_GAP_SECONDS);
@@ -630,18 +631,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     } catch (err) {
                         console.error('[Story Flow] OST generation failed:', err);
                     }
-                    // Subtitles on top of OST (only if enableSubs)
-                    if (renderConfig.enableSubs) {
-                        const tempSubPath = path.join(this.workDir, 'temp_subs_sf.ass');
-                        try {
-                            this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
-                            const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
-                            const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                            complexFilters.push(`${finalVideoMap}ass='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[sfWithSubs]`);
-                            finalVideoMap = '[sfWithSubs]';
-                        } catch (err) {
-                            console.error('[Story Flow] Subtitle generation failed:', err);
-                        }
+                }
+
+                // --- Story Flow Layer 3b: Subtitles (only if enableSubs) ---
+                if (renderConfig.enableSubs) {
+                    const tempSubPath = path.join(this.workDir, 'temp_subs_sf.ass');
+                    try {
+                        this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
+                        const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                        const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
+                        complexFilters.push(`${finalVideoMap}ass='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[sfWithSubs]`);
+                        finalVideoMap = '[sfWithSubs]';
+                    } catch (err) {
+                        console.error('[Story Flow] Subtitle generation failed:', err);
                     }
                 }
 
@@ -650,8 +652,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             // DNA COVER LOOP — Original logic (UNTOUCHED)
             // ═══════════════════════════════════════════════════════════
 
-                // --- On-Screen Text (burned BEFORE B-Roll — shows only on DNA Cover) ---
-                if (renderConfig.enableSubs) {
+                // --- On-Screen Text (always rendered — independent of subtitles) ---
+                {
                     const tempOstPath = path.join(this.workDir, 'temp_ost.ass');
                     try {
                         this.generateOstAssFile(tempOstPath, renderConfig, SCENE_GAP_SECONDS);

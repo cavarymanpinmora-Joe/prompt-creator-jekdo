@@ -267,6 +267,23 @@ app.get('/download-zip/:jobId', (req, res) => {
 });
 
 // ──────────────────────────────────────────────
+// GET /queue-status — Overall queue status (for auto-shutdown script)
+// ──────────────────────────────────────────────
+app.get('/queue-status', async (req, res) => {
+    try {
+        const [active, waiting, delayed] = await Promise.all([
+            renderQueue.getActiveCount(),
+            renderQueue.getWaitingCount(),
+            renderQueue.getDelayedCount(),
+        ]);
+        const busy = active + waiting + delayed;
+        res.json({ active, waiting, delayed, busy, idle: busy === 0 });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ──────────────────────────────────────────────
 // GET /health — Health check
 // ──────────────────────────────────────────────
 app.get('/health', (req, res) => {

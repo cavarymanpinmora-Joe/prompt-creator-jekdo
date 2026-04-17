@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import {
     Download, Loader2, ArrowLeft, FileArchive, CheckCircle,
     Upload, Settings2, Wand2, Music, RefreshCw, Video, Clapperboard, Image as ImageIcon,
-    Power, PowerOff
+    Power, PowerOff, Trash2
 } from "lucide-react";
 import { useStudioStore, usePersonaStore, useSettingsStore, useRenderQueueStore } from "@/lib/store";
 import JSZip from "jszip";
@@ -332,21 +332,54 @@ export default function ExportPage() {
                 if (!chunk.audioBlob) continue;
                 // Skip scenes that already have subtitles (unless forceRegenerate)
                 if (!forceRegenerate && chunk.subtitles && chunk.subtitles.length > 0) continue;
-                const whisperResult = await transcribeAudio(chunk.audioBlob);
+
+                // Retry logic for Groq transient errors (429 rate limit, 500 server error, network)
+                const MAX_RETRIES = 5;
+                const RETRY_DELAYS = [3000, 5000, 5000, 8000, 10000]; // escalating delays
+                let whisperResult: any = null;
+                for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+                    try {
+                        whisperResult = await transcribeAudio(chunk.audioBlob);
+                        break; // success
+                    } catch (err: any) {
+                        const msg = err?.message?.toLowerCase() || '';
+                        const isTransient = msg.includes('429') || msg.includes('rate')
+                            || msg.includes('500') || msg.includes('internal server')
+                            || msg.includes('503') || msg.includes('timeout')
+                            || msg.includes('fetch') || msg.includes('network');
+                        if (isTransient && attempt < MAX_RETRIES - 1) {
+                            const delay = RETRY_DELAYS[attempt] || 5000;
+                            console.log(`[Subtitle] Groq error on scene ${i + 1}: ${err.message?.substring(0, 80)} — retrying in ${delay / 1000}s (attempt ${attempt + 1}/${MAX_RETRIES})`);
+                            await new Promise(r => setTimeout(r, delay));
+                        } else {
+                            throw err; // non-transient error or final attempt
+                        }
+                    }
+                }
+                if (!whisperResult) continue;
+
                 const audioDuration = whisperResult.segments.length > 0 ? Math.max(...whisperResult.segments.map((s: any) => s.end)) : undefined;
 
                 let subtitles: any[];
-                // Primary: use Whisper word-level timestamps (no LLM needed)
-                if (whisperResult.words && whisperResult.words.length > 0) {
+                // Primary: use Whisper SEGMENTS (sentence-level) for timing — much more reliable for Thai
+                if (whisperResult.segments && whisperResult.segments.length > 0) {
+                    subtitles = alignScriptWithWords(chunk.text, whisperResult.segments, audioDuration);
+                } else if (whisperResult.words && whisperResult.words.length > 0) {
+                    // Fallback: use word-level timestamps if segments unavailable
                     subtitles = alignScriptWithWords(chunk.text, whisperResult.words, audioDuration);
                 } else {
-                    // Fallback: use Gemini-based alignment if word timestamps unavailable
+                    // Last resort: use Gemini-based alignment
                     subtitles = await refineSubtitles(chunk.text, whisperResult.segments, audioDuration);
                 }
 
                 useStudioStore.getState().updateChunk(i, { subtitles });
                 processed++;
                 setSubsProgress(Math.round((processed / totalToProcess) * 100));
+
+                // Delay between scenes to avoid Groq rate limit
+                if (processed < totalToProcess) {
+                    await new Promise(r => setTimeout(r, 2000));
+                }
             }
             setSubsProgress(100);
             setTimeout(() => setSubsProgress(0), 4000);
@@ -1203,10 +1236,10 @@ export default function ExportPage() {
                                 className={`flex-1 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-all ${generatingSubs ? 'bg-orange-500/20 text-orange-400' : audioCount === 0 ? 'bg-white/5 text-white/30' : 'bg-orange-500 hover:bg-orange-600 text-white'}`}>
                                 {generatingSubs ? <><Loader2 size={13} className="animate-spin" /> {subsProgress > 0 ? `${subsProgress}%` : "กำลังดึงเวลา..."}</> : <><Wand2 size={13} /> สร้างซับไตเติ้ล</>}
                             </button>
-                            <button onClick={() => { if (window.confirm('สร้างซับไตเติ้ลใหม่ทั้งหมด? (ข้อมูลซับเก่าจะถูกลบ)')) handleGenerateSubtitles(true); }} disabled={generatingSubs || audioCount === 0}
-                                className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition-all border ${generatingSubs || audioCount === 0 ? 'bg-white/5 text-white/30 border-white/5' : 'bg-black/30 border-orange-500/30 text-orange-400 hover:bg-orange-500/10 hover:text-orange-300'}`}
-                                title="สร้างซับใหม่ทั้งหมด (ลบของเก่า)">
-                                <RefreshCw size={13} />
+                            <button onClick={() => { if (window.confirm('ล้างซับไตเติ้ลทั้งหมด?')) { const chunks = useStudioStore.getState().parsedChunks; chunks.forEach((_, i) => updateChunk(i, { subtitles: [] })); setSubsProgress(0); } }} disabled={generatingSubs}
+                                className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition-all border ${generatingSubs ? 'bg-white/5 text-white/30 border-white/5' : 'bg-black/30 border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300'}`}
+                                title="ล้างซับไตเติ้ลทั้งหมด">
+                                <Trash2 size={13} />
                             </button>
                         </div>
                         {subsProgress === 100 && <p className="text-[10px] text-green-400 text-center mt-1 flex items-center justify-center gap-1"><CheckCircle size={10} /> เสร็จสมบูรณ์</p>}

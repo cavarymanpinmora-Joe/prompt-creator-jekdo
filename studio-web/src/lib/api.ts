@@ -1402,41 +1402,37 @@ export async function transcribeAudio(audioBlob: Blob): Promise<{ segments: any[
 }
 
 /**
- * Primary: Align script text with Whisper word-level timestamps (no LLM needed).
- * Splits script at natural Thai text boundaries (newlines, commas, ellipsis)
- * to prevent cutting Thai words mid-character. Uses Whisper word timestamps
- * as timing anchors for accurate speech synchronization.
+ * Align script text with Whisper timestamps (no LLM needed).
+ * Splits script at natural Thai text boundaries (newlines, commas, ellipsis).
+ * Uses Whisper SEGMENTS (sentence-level) for timing — much more reliable
+ * for Thai than word-level timestamps.
  */
 export function alignScriptWithWords(
     originalScript: string,
-    whisperWords: { word: string; start: number; end: number }[],
+    whisperTimestamps: { start: number; end: number; text?: string; word?: string }[],
     audioDuration?: number
 ): { text: string; start: number; end: number }[] {
-    if (!whisperWords || whisperWords.length === 0) return [];
+    if (!whisperTimestamps || whisperTimestamps.length === 0) return [];
 
     const scriptTrimmed = originalScript.replace(/\r\n/g, '\n').trim();
     if (!scriptTrimmed) return [];
 
     // ── Step 1: Split script at natural Thai text boundaries ──
-    // Thai script uses: newlines (1 line = 1 thought), commas, ellipsis (...)
-    // This NEVER cuts in the middle of a Thai word.
     const rawSegments: string[] = [];
     for (const line of scriptTrimmed.split(/\n+/)) {
         const trimmed = line.trim();
         if (!trimmed) continue;
-        // Further split long lines at commas and ellipsis (keep the delimiter with the preceding text)
         const parts = trimmed.split(/(?<=,)\s*|(?<=\.{2,})\s*/g);
         for (const part of parts) {
             const p = part.trim();
             if (p) rawSegments.push(p);
         }
     }
-
     if (rawSegments.length === 0) return [];
 
-    // ── Step 2: Group into subtitle-sized chunks (target 12-30 chars) ──
-    const TARGET_MAX = 30;
-    const TARGET_MIN = 10;
+    // ── Step 2: Group into subtitle-sized chunks ──
+    const TARGET_MAX = 50;
+    const TARGET_MIN = 15;
     const grouped: string[] = [];
     let buffer = '';
 
@@ -1455,85 +1451,80 @@ export function alignScriptWithWords(
         const last = grouped.pop()!;
         grouped[grouped.length - 1] += ' ' + last;
     }
-
     if (grouped.length === 0) return [];
 
     // ── Step 2.5: Clean subtitle text — strip dots/periods ──
     for (let i = 0; i < grouped.length; i++) {
         grouped[i] = grouped[i].replace(/\.+/g, '').trim();
     }
-    // Remove empty entries after cleanup
     const cleanGrouped = grouped.filter(g => g.length > 0);
     if (cleanGrouped.length === 0) return [];
 
-    // ── Step 3: Assign timestamps using Whisper word timestamps as anchors ──
-    // Build cumulative character map from Whisper words for timing lookup
-    const whisperCumChars: { cumChars: number; start: number; end: number }[] = [];
-    let wCum = 0;
-    for (const w of whisperWords) {
-        const wLen = w.word.replace(/\s/g, '').length;
-        wCum += wLen;
-        whisperCumChars.push({ cumChars: wCum, start: w.start, end: w.end });
-    }
-    const totalWhisperChars = wCum;
+    // ── Step 3: Segment-anchored timing ──
+    // Use Whisper segments as timing anchors at sentence level.
+    // Map original script phrases to Whisper segments by character proportion,
+    // then use the segment's actual start/end time for accurate speech sync.
+    const segs = whisperTimestamps;
+    const speechEnd = audioDuration || segs[segs.length - 1].end;
 
-    // Total script chars for proportional mapping
+    // Build timing map: each Whisper segment has a char count and time range
+    const segCharCounts = segs.map(s => (s.text || s.word || '').replace(/\s/g, '').length);
+    const totalWhisperChars = segCharCounts.reduce((a, b) => a + b, 0);
     const totalScriptChars = cleanGrouped.reduce((sum, g) => sum + g.replace(/\s/g, '').length, 0);
     if (totalScriptChars === 0) return [];
 
-    // Ratio: script chars per whisper char
-    const ratio = totalWhisperChars > 0 ? totalScriptChars / totalWhisperChars : 1;
-
-    // For each subtitle phrase, find the corresponding Whisper word timestamp
-    function findWhisperTime(scriptCharPos: number, useEnd: boolean): number {
-        // Map script char position to whisper char position
-        const whisperCharPos = ratio > 0 ? scriptCharPos / ratio : 0;
-        // Find the closest Whisper word boundary
-        for (let i = 0; i < whisperCumChars.length; i++) {
-            if (whisperCumChars[i].cumChars >= whisperCharPos) {
-                return useEnd ? whisperCumChars[i].end : whisperCumChars[i].start;
-            }
-        }
-        // Past all words — use last word's end
-        return whisperCumChars.length > 0
-            ? whisperCumChars[whisperCumChars.length - 1].end
-            : (audioDuration || 5);
+    // Create time breakpoints from Whisper segments
+    // Each breakpoint: at what fraction of total text does this segment start/end?
+    // Then map script phrases onto these breakpoints for timing
+    const breakpoints: { fracStart: number; fracEnd: number; timeStart: number; timeEnd: number }[] = [];
+    let cumWhisperChars = 0;
+    for (let i = 0; i < segs.length; i++) {
+        const fracStart = totalWhisperChars > 0 ? cumWhisperChars / totalWhisperChars : i / segs.length;
+        cumWhisperChars += segCharCounts[i];
+        const fracEnd = totalWhisperChars > 0 ? cumWhisperChars / totalWhisperChars : (i + 1) / segs.length;
+        breakpoints.push({
+            fracStart,
+            fracEnd,
+            timeStart: segs[i].start,
+            timeEnd: i < segs.length - 1 ? segs[i + 1].start : speechEnd,
+        });
     }
 
-    let cumScriptChars = 0;
+    // Helper: given a fraction (0-1) of total text, find the interpolated time
+    function fracToTime(frac: number): number {
+        if (frac <= 0) return segs[0].start;
+        if (frac >= 1) return speechEnd;
+        for (const bp of breakpoints) {
+            if (frac >= bp.fracStart && frac <= bp.fracEnd) {
+                const localFrac = bp.fracEnd > bp.fracStart
+                    ? (frac - bp.fracStart) / (bp.fracEnd - bp.fracStart)
+                    : 0;
+                return bp.timeStart + localFrac * (bp.timeEnd - bp.timeStart);
+            }
+        }
+        // Fallback: linear interpolation
+        return segs[0].start + frac * (speechEnd - segs[0].start);
+    }
+
+    // Map each script phrase to a time range using the breakpoints
     const subtitles: { text: string; start: number; end: number }[] = [];
+    let cumScriptChars = 0;
 
-    for (let i = 0; i < cleanGrouped.length; i++) {
-        const phrase = cleanGrouped[i];
+    for (const phrase of cleanGrouped) {
         const phraseChars = phrase.replace(/\s/g, '').length;
-        const isLast = i === cleanGrouped.length - 1;
-
-        const startTime = findWhisperTime(cumScriptChars, false);
+        const startFrac = cumScriptChars / totalScriptChars;
         cumScriptChars += phraseChars;
-        let endTime = isLast && audioDuration
-            ? audioDuration
-            : findWhisperTime(cumScriptChars, true);
+        const endFrac = cumScriptChars / totalScriptChars;
 
-        // Ensure minimum duration per subtitle (at least 0.5s)
-        if (endTime - startTime < 0.5) {
-            endTime = startTime + 0.5;
-        }
-
-        subtitles.push({ text: phrase, start: startTime, end: endTime });
+        subtitles.push({
+            text: phrase,
+            start: fracToTime(startFrac),
+            end: fracToTime(endFrac),
+        });
     }
 
-    // ── Step 4: Post-processing ──
-    if (subtitles.length === 0) return subtitles;
-
+    // ── Step 4: Fill tiny gaps & ensure continuity ──
     for (let i = 1; i < subtitles.length; i++) {
-        // Fix overlaps
-        if (subtitles[i].start < subtitles[i - 1].end) {
-            subtitles[i].start = subtitles[i - 1].end;
-            if (subtitles[i].end <= subtitles[i].start) {
-                subtitles[i].end = subtitles[i].start + 0.3;
-            }
-        }
-        // Fill gaps: extend previous end
         if (subtitles[i].start > subtitles[i - 1].end + 0.05) {
             subtitles[i - 1].end = subtitles[i].start;
         }

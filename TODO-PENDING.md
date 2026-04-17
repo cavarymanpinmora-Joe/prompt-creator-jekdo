@@ -74,4 +74,4 @@ sudo crontab -e
 ---
 
 ## 📋 ค้างอีก (Medium Priority)
-- Export DNA / Import DNA buttons ถูกเอาออก → เช็คว่าต้องย้ายไปไว้ที่ไหน
+- ~~Export DNA / Import DNA buttons ถูกเอาออก → เช็คว่าต้องย้ายไปไว้ที่ไหน~~ (ยกเลิก ไม่ได้ใช้แล้ว)
