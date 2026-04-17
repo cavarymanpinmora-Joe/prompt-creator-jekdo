@@ -1460,67 +1460,70 @@ export function alignScriptWithWords(
     const cleanGrouped = grouped.filter(g => g.length > 0);
     if (cleanGrouped.length === 0) return [];
 
-    // ── Step 3: Segment-anchored timing ──
-    // Use Whisper segments as timing anchors at sentence level.
-    // Map original script phrases to Whisper segments by character proportion,
-    // then use the segment's actual start/end time for accurate speech sync.
+    // ── Step 3: Direct segment assignment ──
+    // Assign each phrase to a Whisper segment, then distribute timing
+    // WITHIN that segment only. This prevents error accumulation across segments.
+    // Timing resets at every segment boundary → max error = 1 segment (~2-3s).
     const segs = whisperTimestamps;
     const speechEnd = audioDuration || segs[segs.length - 1].end;
 
-    // Build timing map: each Whisper segment has a char count and time range
-    const segCharCounts = segs.map(s => (s.text || s.word || '').replace(/\s/g, '').length);
-    const totalWhisperChars = segCharCounts.reduce((a, b) => a + b, 0);
-    const totalScriptChars = cleanGrouped.reduce((sum, g) => sum + g.replace(/\s/g, '').length, 0);
-    if (totalScriptChars === 0) return [];
+    // Build segment ranges with char budgets
+    const segRanges = segs.map((s, i) => ({
+        start: s.start,
+        end: i < segs.length - 1 ? segs[i + 1].start : speechEnd,
+        chars: Math.max(1, (s.text || s.word || '').replace(/\s/g, '').length),
+    }));
+    const totalSegChars = segRanges.reduce((sum, r) => sum + r.chars, 0);
+    const totalPhraseChars = cleanGrouped.reduce((sum, g) => sum + g.replace(/\s/g, '').length, 0);
+    if (totalPhraseChars === 0) return [];
 
-    // Create time breakpoints from Whisper segments
-    // Each breakpoint: at what fraction of total text does this segment start/end?
-    // Then map script phrases onto these breakpoints for timing
-    const breakpoints: { fracStart: number; fracEnd: number; timeStart: number; timeEnd: number }[] = [];
-    let cumWhisperChars = 0;
-    for (let i = 0; i < segs.length; i++) {
-        const fracStart = totalWhisperChars > 0 ? cumWhisperChars / totalWhisperChars : i / segs.length;
-        cumWhisperChars += segCharCounts[i];
-        const fracEnd = totalWhisperChars > 0 ? cumWhisperChars / totalWhisperChars : (i + 1) / segs.length;
-        breakpoints.push({
-            fracStart,
-            fracEnd,
-            timeStart: segs[i].start,
-            timeEnd: i < segs.length - 1 ? segs[i + 1].start : speechEnd,
-        });
-    }
+    // Assign phrases to segments sequentially by character budget
+    // Each segment gets a proportion of phrases matching its share of Whisper text
+    const segPhrases: string[][] = segRanges.map(() => []);
+    let phraseIdx = 0;
+    let usedChars = 0;
+    let targetChars = 0;
 
-    // Helper: given a fraction (0-1) of total text, find the interpolated time
-    function fracToTime(frac: number): number {
-        if (frac <= 0) return segs[0].start;
-        if (frac >= 1) return speechEnd;
-        for (const bp of breakpoints) {
-            if (frac >= bp.fracStart && frac <= bp.fracEnd) {
-                const localFrac = bp.fracEnd > bp.fracStart
-                    ? (frac - bp.fracStart) / (bp.fracEnd - bp.fracStart)
-                    : 0;
-                return bp.timeStart + localFrac * (bp.timeEnd - bp.timeStart);
+    for (let si = 0; si < segRanges.length; si++) {
+        const segProportion = segRanges[si].chars / totalSegChars;
+        targetChars += segProportion * totalPhraseChars;
+
+        while (phraseIdx < cleanGrouped.length) {
+            const pChars = cleanGrouped[phraseIdx].replace(/\s/g, '').length;
+            // Include phrase if: last segment (take all), or within budget, or segment empty
+            if (si === segRanges.length - 1 || usedChars + pChars <= targetChars + 1 || segPhrases[si].length === 0) {
+                segPhrases[si].push(cleanGrouped[phraseIdx]);
+                usedChars += pChars;
+                phraseIdx++;
+            } else {
+                break;
             }
         }
-        // Fallback: linear interpolation
-        return segs[0].start + frac * (speechEnd - segs[0].start);
     }
 
-    // Map each script phrase to a time range using the breakpoints
+    // Build subtitles: distribute phrases within their assigned segment
     const subtitles: { text: string; start: number; end: number }[] = [];
-    let cumScriptChars = 0;
 
-    for (const phrase of cleanGrouped) {
-        const phraseChars = phrase.replace(/\s/g, '').length;
-        const startFrac = cumScriptChars / totalScriptChars;
-        cumScriptChars += phraseChars;
-        const endFrac = cumScriptChars / totalScriptChars;
+    for (let si = 0; si < segRanges.length; si++) {
+        const seg = segRanges[si];
+        const phs = segPhrases[si];
+        if (phs.length === 0) continue;
 
-        subtitles.push({
-            text: phrase,
-            start: fracToTime(startFrac),
-            end: fracToTime(endFrac),
-        });
+        const segDur = seg.end - seg.start;
+        // Proportional by char count within this segment only
+        const phChars = phs.map(p => Math.max(1, p.replace(/\s/g, '').length));
+        const totalPhChars = phChars.reduce((a, b) => a + b, 0);
+        let cumFrac = 0;
+
+        for (let pi = 0; pi < phs.length; pi++) {
+            const startFrac = cumFrac;
+            cumFrac += phChars[pi] / totalPhChars;
+            subtitles.push({
+                text: phs[pi],
+                start: seg.start + startFrac * segDur,
+                end: seg.start + cumFrac * segDur,
+            });
+        }
     }
 
     // ── Step 4: Fill tiny gaps & ensure continuity ──

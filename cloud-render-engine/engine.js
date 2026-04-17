@@ -313,12 +313,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     // Path 1: Whisper timestamps available — render phrase by phrase (most accurate)
                     const phrases = subtitles[index];
                     phrases.forEach((phrase, pIdx) => {
-                        // Subtitle timestamps from alignScriptWithWords are relative to audio start.
+                        // Subtitle timestamps from alignScriptWithWords are segment-anchored.
                         // Scale by voiceSpeed to match actual playback tempo.
-                        // Add small delay so subtitles appear AFTER speech begins, not before.
-                        const SUBTITLE_DELAY = 0.15; // slight delay matches natural reading
-                        const rawStart = (phrase.start / voiceSpeed) + SUBTITLE_DELAY;
-                        let   rawEnd   = (phrase.end   / voiceSpeed) + SUBTITLE_DELAY;
+                        const rawStart = (phrase.start / voiceSpeed);
+                        let   rawEnd   = (phrase.end   / voiceSpeed);
                         // Safety net: if last phrase ends >1.5s before scene boundary, extend to fill gap
                         if (pIdx === phrases.length - 1 && (duration - rawEnd) > 1.5) {
                             rawEnd = duration;
