@@ -630,16 +630,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     } catch (err) {
                         console.error('[Story Flow] OST generation failed:', err);
                     }
-                    // Subtitles on top of OST
-                    const tempSubPath = path.join(this.workDir, 'temp_subs_sf.ass');
-                    try {
-                        this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
-                        const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
-                        const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
-                        complexFilters.push(`${finalVideoMap}ass='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[sfWithSubs]`);
-                        finalVideoMap = '[sfWithSubs]';
-                    } catch (err) {
-                        console.error('[Story Flow] Subtitle generation failed:', err);
+                    // Subtitles on top of OST (only if enableSubs)
+                    if (renderConfig.enableSubs) {
+                        const tempSubPath = path.join(this.workDir, 'temp_subs_sf.ass');
+                        try {
+                            this.generateSubtitleAssFile(tempSubPath, renderConfig, subtitles, SCENE_GAP_SECONDS);
+                            const escapedSub = tempSubPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+                            const fontsDir = path.join(__dirname, 'fonts').replace(/\\/g, '/').replace(/:/g, '\\:');
+                            complexFilters.push(`${finalVideoMap}ass='${escapedSub}':fontsdir='${fontsDir}':shaping=complex[sfWithSubs]`);
+                            finalVideoMap = '[sfWithSubs]';
+                        } catch (err) {
+                            console.error('[Story Flow] Subtitle generation failed:', err);
+                        }
                     }
                 }
 
@@ -704,7 +706,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                                         matchFound = true;
                                     }
                                 }
-                            } else if (cueIdx > 0) {
+                            }
+                            // Fallback: estimate timing from triggerText position in narration text
+                            if (!matchFound && cue.triggerText && scene.text) {
+                                const cleanNarration = scene.text.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
+                                const cleanTrigger = cue.triggerText.replace(/[\s.,!?;:"'\[\]()\n]+/g, '');
+                                if (cleanNarration.length > 0 && cleanTrigger.length >= 3) {
+                                    const fragment = cleanTrigger.substring(0, Math.min(cleanTrigger.length, 30));
+                                    const pos = cleanNarration.indexOf(fragment);
+                                    if (pos >= 0) {
+                                        const ratio = pos / cleanNarration.length;
+                                        bRollStart = Math.max(coverDuration, ratio * actualDuration);
+                                        matchFound = true;
+                                        console.log(`[B-Roll] Scene ${index} Cue ${cueIdx}: TEXT-POSITION fallback ratio=${ratio.toFixed(2)} → ${bRollStart.toFixed(1)}s`);
+                                    }
+                                }
+                            }
+                            if (!matchFound && cueIdx > 0) {
                                 bRollStart = coverDuration + (cueIdx * bRollDuration);
                             }
                             console.log(`[B-Roll] Scene ${index} Cue ${cueIdx}: triggerText="${(cue.triggerText || '').substring(0, 30)}" → ${matchFound ? `MATCHED at ${bRollStart.toFixed(1)}s` : `FALLBACK at ${bRollStart.toFixed(1)}s`}`);

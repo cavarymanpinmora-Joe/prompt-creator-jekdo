@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRenderQueueStore, useSettingsStore } from "@/lib/store";
 import {
     Download, Activity, Trash2, FileArchive, Loader2,
-    CheckCircle2, XCircle, Clock, Cpu, RefreshCw, Ban, Timer
+    CheckCircle2, XCircle, Clock, Cpu, RefreshCw, Ban, Timer, Power
 } from "lucide-react";
 
 function formatDuration(ms: number): string {
@@ -133,9 +133,11 @@ function ActiveJobCard({
 
 export default function StatusPage() {
     const { jobs, updateJob, removeJob, clearCompleted } = useRenderQueueStore();
-    const { cloudRenderApi } = useSettingsStore();
+    const { cloudRenderApi, autoShutdownEnabled, setSettings } = useSettingsStore();
     const [now, setNow] = useState(Date.now());
     const [cancelling, setCancelling] = useState<string | null>(null);
+    const [shutdownTriggered, setShutdownTriggered] = useState(false);
+    const [shutdownCountdown, setShutdownCountdown] = useState(0);
     const CLOUD_RENDER_API = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
         ? '/api/render-proxy'
         : cloudRenderApi;
@@ -156,13 +158,36 @@ export default function StatusPage() {
         }
     }
 
+    // Auto-shutdown: countdown + trigger
+    useEffect(() => {
+        if (shutdownCountdown <= 0) return;
+        const timer = setInterval(() => {
+            setShutdownCountdown(prev => {
+                if (prev <= 1) {
+                    // Fire shutdown
+                    fetch('/api/gcp/stop', { method: 'POST' }).catch(() => {});
+                    setShutdownTriggered(true);
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [shutdownCountdown > 0]);
+
     // Polling + live clock
     useEffect(() => {
+        let hadActiveJobs = false;
         const clockInterval = setInterval(() => setNow(Date.now()), 1000);
         const pollInterval = setInterval(async () => {
-            const activeJobs = useRenderQueueStore.getState().jobs.filter(
+            const allJobs = useRenderQueueStore.getState().jobs;
+            const activeJobs = allJobs.filter(
                 j => j.status !== 'completed' && j.status !== 'failed'
             );
+
+            // Track if we had active jobs before
+            if (activeJobs.length > 0) hadActiveJobs = true;
+
             for (const job of activeJobs) {
                 try {
                     const res = await fetch(`${CLOUD_RENDER_API}/status/${job.jobId}`);
@@ -188,6 +213,15 @@ export default function StatusPage() {
                         useRenderQueueStore.getState().updateJob(job.jobId, patch);
                     }
                 } catch { /* silent */ }
+            }
+
+            // Auto-shutdown: all jobs just finished
+            const { autoShutdownEnabled: autoOn } = useSettingsStore.getState();
+            const updatedJobs = useRenderQueueStore.getState().jobs;
+            const stillActive = updatedJobs.filter(j => j.status !== 'completed' && j.status !== 'failed');
+            if (autoOn && hadActiveJobs && stillActive.length === 0 && updatedJobs.length > 0) {
+                hadActiveJobs = false;
+                setShutdownCountdown(480); // 8 minute countdown before shutdown
             }
         }, 5000);
         return () => { clearInterval(clockInterval); clearInterval(pollInterval); };
@@ -220,6 +254,21 @@ export default function StatusPage() {
                         <RefreshCw size={10} className={pendingJobs.length > 0 ? "animate-spin text-blue-400" : ""} />
                         Auto polling 5s
                     </div>
+                    {/* Auto-Shutdown Toggle */}
+                    <button
+                        onClick={() => {
+                            setSettings({ autoShutdownEnabled: !autoShutdownEnabled });
+                            if (!autoShutdownEnabled === false) { setShutdownCountdown(0); setShutdownTriggered(false); }
+                        }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${autoShutdownEnabled
+                            ? 'bg-amber-600/20 hover:bg-amber-600/30 border-amber-500/40 text-amber-300'
+                            : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/40 hover:text-white/60'
+                            }`}
+                        title={autoShutdownEnabled ? 'Auto-shutdown: ON — ปิดเครื่อง 60 วินาทีหลัง render เสร็จทุกงาน' : 'Auto-shutdown: OFF'}
+                    >
+                        <Power size={12} />
+                        Auto Off {autoShutdownEnabled ? '✓' : ''}
+                    </button>
                     {doneJobs.length > 0 && (
                         <button onClick={clearCompleted}
                             className="px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs text-white/50 hover:text-white flex items-center gap-1.5 transition-colors">
@@ -228,6 +277,38 @@ export default function StatusPage() {
                     )}
                 </div>
             </div>
+
+            {/* Auto-Shutdown Countdown Banner */}
+            {shutdownCountdown > 0 && (
+                <div className="mb-4 p-4 rounded-xl border border-amber-500/40 bg-amber-950/30 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center">
+                            <Power size={20} className="text-amber-400" />
+                        </div>
+                        <div>
+                            <p className="text-sm font-bold text-amber-300">Auto-Shutdown ใน {shutdownCountdown >= 60 ? `${Math.floor(shutdownCountdown / 60)} นาที ${shutdownCountdown % 60} วิ` : `${shutdownCountdown} วินาที`}</p>
+                            <p className="text-[11px] text-amber-400/60">งาน Render เสร็จทั้งหมดแล้ว — เครื่องจะปิดอัตโนมัติ</p>
+                        </div>
+                    </div>
+                    <button
+                        onClick={() => { setShutdownCountdown(0); }}
+                        className="px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/20 rounded-lg text-xs font-bold text-white transition-colors"
+                    >
+                        ยกเลิก
+                    </button>
+                </div>
+            )}
+            {shutdownTriggered && shutdownCountdown === 0 && (
+                <div className="mb-4 p-4 rounded-xl border border-red-500/40 bg-red-950/30 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center">
+                        <Power size={20} className="text-red-400" />
+                    </div>
+                    <div>
+                        <p className="text-sm font-bold text-red-300">กำลังปิดเครื่อง Render Server...</p>
+                        <p className="text-[11px] text-red-400/60">ส่งคำสั่ง shutdown ไปยัง GCP แล้ว เครื่องจะปิดภายใน 1-2 นาที</p>
+                    </div>
+                </div>
+            )}
 
             {jobs.length === 0 ? (
                 /* ── Empty State ── */

@@ -155,6 +155,7 @@ interface SettingsState {
     groqApiKey: string;
     // Cloud Render
     cloudRenderApi: string;
+    autoShutdownEnabled: boolean;
     // Host Gender
     hostGender: 'male' | 'female';
     // TTS Custom Rules (editable by user)
@@ -187,6 +188,7 @@ export const useSettingsStore = create<SettingsState>()(
             wavespeedImageModel: 'wavespeed-ai/z-image/turbo',
             groqApiKey: '',
             cloudRenderApi: 'http://34.87.147.12:3001',
+            autoShutdownEnabled: false,
             hostGender: 'male',
             ttsCustomRules: `[TTS Formatting (Technical Instruction)]
 1. "Strict 1-Line = 1-Thought": บังคับเคาะบรรทัดใหม่ (Enter) ทุกครั้งที่จบ 1 ประโยค หรือ 1 จังหวะหายใจ 1 บรรทัดต้องสั้นกระชับ ห้ามเขียนข้อความติดกันเป็นเรียงความ

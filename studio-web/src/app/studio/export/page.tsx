@@ -852,7 +852,7 @@ export default function ExportPage() {
                 resolutionHeight: shortMode ? 1920 : resolutionHeight,
                 enableZoom: false,
                 orientation: shortMode ? 'vertical' : orientation,
-                enableSubs: true,
+                enableSubs: parsedChunks.some(c => c.subtitles && c.subtitles.length > 0),
                 subtitleFontFamily: subtitleFont || 'Kanit',
                 subtitleFontSize: subtitleFontSize || 36,
                 subtitleY: subtitleY || 85,
