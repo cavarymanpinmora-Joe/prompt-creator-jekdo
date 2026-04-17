@@ -1414,132 +1414,175 @@ export function alignScriptWithWords(
 ): { text: string; start: number; end: number }[] {
     if (!whisperTimestamps || whisperTimestamps.length === 0) return [];
 
+    // ── CHARACTER ALIGNMENT: เทียบตัวอักษรทีละตัว (ไม่พังเป็นลูกโซ่) ──
+    // 1. รวม Whisper words เป็นสตริง + สร้าง map ตัวอักษร→word index→timing
+    // 2. เทียบ script กับ Whisper ทีละตัวอักษร (เหมือน diff)
+    //    - ตรงกัน → จับคู่ + เดินหน้าทั้งคู่
+    //    - ไม่ตรง → ลอง skip ฝั่งใดฝั่งนึง (max 15 ตัว)
+    //    - self-correct เมื่อเจอตัวที่ตรงกันอีก → ไม่มี drift สะสม
+    // 3. ตัดบทต้นฉบับเป็นวลี → ดึง timing จาก mapping
+
     const scriptTrimmed = originalScript.replace(/\r\n/g, '\n').trim();
     if (!scriptTrimmed) return [];
 
-    // ── Step 1: Split script at natural Thai text boundaries ──
-    const rawSegments: string[] = [];
+    const words = whisperTimestamps.filter(w => (w.word || w.text || '').trim());
+    if (words.length === 0) return [];
+    const speechEnd = audioDuration || words[words.length - 1].end;
+
+    // ── Step 1: Build char→word index map from Whisper ──
+    const wordTexts = words.map(w => (w.word || w.text || '').replace(/\s/g, ''));
+    const whisperConcat = wordTexts.join('');
+    const charToWordIdx: number[] = [];
+    for (let wi = 0; wi < wordTexts.length; wi++) {
+        for (let ci = 0; ci < wordTexts[wi].length; ci++) {
+            charToWordIdx.push(wi);
+        }
+    }
+    if (charToWordIdx.length === 0) return [];
+
+    // ── Step 2: Align script chars → Whisper chars ──
+    const scriptClean = scriptTrimmed.replace(/\s/g, '').replace(/\.+/g, '');
+    const mapping = _alignChars(scriptClean, whisperConcat);
+
+    // ── Step 3: Split original script into subtitle phrases ──
+    const rawParts: string[] = [];
     for (const line of scriptTrimmed.split(/\n+/)) {
         const trimmed = line.trim();
         if (!trimmed) continue;
         const parts = trimmed.split(/(?<=,)\s*|(?<=\.{2,})\s*/g);
         for (const part of parts) {
-            const p = part.trim();
-            if (p) rawSegments.push(p);
+            const p = part.replace(/\.+/g, '').trim();
+            if (p) rawParts.push(p);
         }
     }
-    if (rawSegments.length === 0) return [];
+    if (rawParts.length === 0) return [];
 
-    // ── Step 2: Group into subtitle-sized chunks ──
     const TARGET_MAX = 50;
     const TARGET_MIN = 15;
-    const grouped: string[] = [];
-    let buffer = '';
-
-    for (const seg of rawSegments) {
-        if (buffer && (buffer.length + 1 + seg.length) > TARGET_MAX) {
-            grouped.push(buffer);
-            buffer = seg;
+    const phrases: string[] = [];
+    let buf = '';
+    for (const seg of rawParts) {
+        if (buf && (buf.length + 1 + seg.length) > TARGET_MAX) {
+            phrases.push(buf);
+            buf = seg;
         } else {
-            buffer = buffer ? `${buffer} ${seg}` : seg;
+            buf = buf ? `${buf} ${seg}` : seg;
         }
     }
-    if (buffer) grouped.push(buffer);
-
-    // Merge tiny trailing chunk into previous
-    if (grouped.length > 1 && grouped[grouped.length - 1].replace(/\s/g, '').length < TARGET_MIN) {
-        const last = grouped.pop()!;
-        grouped[grouped.length - 1] += ' ' + last;
+    if (buf) phrases.push(buf);
+    if (phrases.length > 1 && phrases[phrases.length - 1].replace(/\s/g, '').length < TARGET_MIN) {
+        const last = phrases.pop()!;
+        phrases[phrases.length - 1] += ' ' + last;
     }
-    if (grouped.length === 0) return [];
+    const cleanPhrases = phrases.filter(p => p.length > 0);
+    if (cleanPhrases.length === 0) return [];
 
-    // ── Step 2.5: Clean subtitle text — strip dots/periods ──
-    for (let i = 0; i < grouped.length; i++) {
-        grouped[i] = grouped[i].replace(/\.+/g, '').trim();
-    }
-    const cleanGrouped = grouped.filter(g => g.length > 0);
-    if (cleanGrouped.length === 0) return [];
-
-    // ── Step 3: Direct segment assignment ──
-    // Assign each phrase to a Whisper segment, then distribute timing
-    // WITHIN that segment only. This prevents error accumulation across segments.
-    // Timing resets at every segment boundary → max error = 1 segment (~2-3s).
-    const segs = whisperTimestamps;
-    const speechEnd = audioDuration || segs[segs.length - 1].end;
-
-    // Build segment ranges with char budgets
-    const segRanges = segs.map((s, i) => ({
-        start: s.start,
-        end: i < segs.length - 1 ? segs[i + 1].start : speechEnd,
-        chars: Math.max(1, (s.text || s.word || '').replace(/\s/g, '').length),
-    }));
-    const totalSegChars = segRanges.reduce((sum, r) => sum + r.chars, 0);
-    const totalPhraseChars = cleanGrouped.reduce((sum, g) => sum + g.replace(/\s/g, '').length, 0);
-    if (totalPhraseChars === 0) return [];
-
-    // Assign phrases to segments sequentially by character budget
-    // Each segment gets a proportion of phrases matching its share of Whisper text
-    const segPhrases: string[][] = segRanges.map(() => []);
-    let phraseIdx = 0;
-    let usedChars = 0;
-    let targetChars = 0;
-
-    for (let si = 0; si < segRanges.length; si++) {
-        const segProportion = segRanges[si].chars / totalSegChars;
-        targetChars += segProportion * totalPhraseChars;
-
-        while (phraseIdx < cleanGrouped.length) {
-            const pChars = cleanGrouped[phraseIdx].replace(/\s/g, '').length;
-            // Include phrase if: last segment (take all), or within budget, or segment empty
-            if (si === segRanges.length - 1 || usedChars + pChars <= targetChars + 1 || segPhrases[si].length === 0) {
-                segPhrases[si].push(cleanGrouped[phraseIdx]);
-                usedChars += pChars;
-                phraseIdx++;
-            } else {
-                break;
-            }
-        }
-    }
-
-    // Build subtitles: distribute phrases within their assigned segment
+    // ── Step 4: Map each phrase to word timing via char alignment ──
     const subtitles: { text: string; start: number; end: number }[] = [];
+    let scriptCharPos = 0;
 
-    for (let si = 0; si < segRanges.length; si++) {
-        const seg = segRanges[si];
-        const phs = segPhrases[si];
-        if (phs.length === 0) continue;
+    for (const phrase of cleanPhrases) {
+        const pClean = phrase.replace(/\s/g, '').replace(/\.+/g, '');
+        if (!pClean) continue;
 
-        const segDur = seg.end - seg.start;
-        // Proportional by char count within this segment only
-        const phChars = phs.map(p => Math.max(1, p.replace(/\s/g, '').length));
-        const totalPhChars = phChars.reduce((a, b) => a + b, 0);
-        let cumFrac = 0;
+        const startCharPos = scriptCharPos;
+        const endCharPos = scriptCharPos + pClean.length - 1;
+        scriptCharPos += pClean.length;
 
-        for (let pi = 0; pi < phs.length; pi++) {
-            const startFrac = cumFrac;
-            cumFrac += phChars[pi] / totalPhChars;
-            subtitles.push({
-                text: phs[pi],
-                start: seg.start + startFrac * segDur,
-                end: seg.start + cumFrac * segDur,
-            });
-        }
+        // Look up Whisper positions from alignment mapping
+        const wStart = mapping[Math.min(startCharPos, mapping.length - 1)];
+        const wEnd = mapping[Math.min(endCharPos, mapping.length - 1)];
+
+        const startWordIdx = charToWordIdx[Math.min(wStart, charToWordIdx.length - 1)];
+        const endWordIdx = charToWordIdx[Math.min(wEnd, charToWordIdx.length - 1)];
+
+        subtitles.push({
+            text: phrase,
+            start: words[startWordIdx].start,
+            end: words[endWordIdx].end,
+        });
     }
 
-    // ── Step 4: Fill tiny gaps & ensure continuity ──
+    // ── Step 5: Fill tiny gaps & ensure continuity ──
     for (let i = 1; i < subtitles.length; i++) {
-        if (subtitles[i].start > subtitles[i - 1].end + 0.05) {
+        if (subtitles[i].start - subtitles[i - 1].end < 0.5) {
             subtitles[i - 1].end = subtitles[i].start;
         }
     }
-
-    // Ensure last subtitle ends at audio duration
     if (audioDuration && subtitles.length > 0) {
         const last = subtitles[subtitles.length - 1];
-        if (last.end < audioDuration) last.end = audioDuration;
+        if (audioDuration - last.end < 1.0) last.end = audioDuration;
     }
 
+    console.log('[Subtitle] Char-aligned', subtitles.length, 'phrases,',
+        words.length, 'words, script:', scriptClean.length, 'chars, whisper:', whisperConcat.length, 'chars');
     return subtitles;
+}
+
+/**
+ * Character-by-character alignment between script and Whisper text.
+ * Returns mapping: scriptPos → whisperPos for each character.
+ * Handles insertions/deletions/mismatches without cascading failure.
+ */
+function _alignChars(scriptClean: string, whisperConcat: string): number[] {
+    const mapping: number[] = new Array(scriptClean.length).fill(0);
+    const LOOK_AHEAD = 15; // max chars to skip when looking for a match
+    let si = 0; // script cursor
+    let wi = 0; // whisper cursor
+
+    while (si < scriptClean.length && wi < whisperConcat.length) {
+        if (scriptClean[si] === whisperConcat[wi]) {
+            // Match — advance both
+            mapping[si] = wi;
+            si++;
+            wi++;
+            continue;
+        }
+
+        // Mismatch — try to find match by looking ahead in whisper (Whisper has extra chars)
+        let found = false;
+        for (let look = 1; look <= LOOK_AHEAD && wi + look < whisperConcat.length; look++) {
+            if (scriptClean[si] === whisperConcat[wi + look]) {
+                wi += look;
+                mapping[si] = wi;
+                si++;
+                wi++;
+                found = true;
+                break;
+            }
+        }
+        if (found) continue;
+
+        // Try to find match by looking ahead in script (script has extra chars)
+        for (let look = 1; look <= LOOK_AHEAD && si + look < scriptClean.length; look++) {
+            if (scriptClean[si + look] === whisperConcat[wi]) {
+                // Fill skipped script chars with current whisper position
+                for (let k = si; k < si + look; k++) {
+                    mapping[k] = wi;
+                }
+                si += look;
+                mapping[si] = wi;
+                si++;
+                wi++;
+                found = true;
+                break;
+            }
+        }
+        if (found) continue;
+
+        // No match nearby — advance both (treat as substitution)
+        mapping[si] = wi;
+        si++;
+        wi++;
+    }
+
+    // Fill remaining script chars (script longer than whisper)
+    const lastWi = Math.max(0, whisperConcat.length - 1);
+    for (let i = si; i < scriptClean.length; i++) {
+        mapping[i] = lastWi;
+    }
+
+    return mapping;
 }
 
 /**
@@ -1549,57 +1592,56 @@ export async function refineSubtitles(originalScript: string, whisperSegments: a
     const settings = useSettingsStore.getState();
     const { aiProvider, geminiApiKey, kieApiKey, wavespeedLlmApiKey } = settings;
 
-    const prompt = `You are a precise subtitle timing tool. Align the ground-truth script with Whisper timestamps.
+    const prompt = `You are a precise Thai subtitle timing tool. Align the ground-truth Thai script with Whisper word-level timestamps.
 
-Ground-Truth Script (use EXACTLY these words, do not change or rephrase):
+Ground-Truth Script (use EXACTLY these words, do not change, add, or remove any text):
 "${originalScript}"
 
 Audio Duration: ${audioDuration ? audioDuration.toFixed(2) : 'unknown'} seconds
 
-Whisper Transcript (reference for timing only):
-${JSON.stringify(whisperSegments.map(s => ({ start: s.start, end: s.end, text: s.text })))}
+Whisper Timing Reference (each entry shows when speech occurs):
+${JSON.stringify(whisperSegments.map(s => ({ start: +s.start.toFixed(2), end: +s.end.toFixed(2), text: s.text })))}
 
 STRICT Rules:
-1. Split the Ground-Truth Script into SHORT phrases (2-5 words MAX, never exceed 5 words per phrase). Use ONLY the exact original words. Each phrase must fit on ONE line of a subtitle display.
-2. Each phrase's "start" MUST equal the previous phrase's "end" (NO gaps between subtitles).
-3. Timestamps must be strictly increasing: phrase[n].start < phrase[n].end <= phrase[n+1].start.
-4. The first phrase starts at the Whisper data's earliest start time.
-5. The last phrase's "end" must equal the Audio Duration.
-6. Match timing by finding the closest Whisper segment for each phrase. Subtitles must appear AT or SLIGHTLY AFTER the speech begins, never before.
-7. Return ONLY a valid JSON array: [{"text":"...","start":0.0,"end":1.5}, ...]
-8. Do NOT add any markdown, explanation, or extra text.`;
+1. Split the Ground-Truth Script into SHORT phrases (15-50 Thai characters per phrase, max 50). Use ONLY the exact original words — do NOT use Whisper text.
+2. Each phrase's "start" MUST equal the previous phrase's "end" (NO gaps).
+3. Timestamps must be strictly increasing.
+4. The first phrase starts at the earliest Whisper start time.
+5. The last phrase's "end" must equal ${audioDuration ? audioDuration.toFixed(2) : 'the audio duration'}.
+6. CRITICAL: Match each phrase to the Whisper timing entry whose TEXT content best matches that phrase. Thai text in Script and Whisper may differ slightly — match by meaning/position.
+7. Subtitle must appear EXACTLY when speech begins — perfectly synchronized, not delayed.
+8. Return ONLY a valid JSON array: [{"text":"...","start":0.00,"end":1.50}, ...]
+9. Do NOT add any markdown, explanation, or extra text — ONLY the JSON array.`;
 
     let rawJsonText: string | undefined;
 
-    if (aiProvider === 'kie' && kieApiKey) {
+    // ใช้ตาม provider ที่ user เลือกใน Settings
+    if (aiProvider === 'kie') {
+        if (!kieApiKey) throw new Error('กรุณาใส่ Kie API Key ใน Settings');
+        console.log('[Subtitle] Calling Kie Gemini...');
         const res = await fetch('/api/ai/kie-gemini', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${kieApiKey}` },
             body: JSON.stringify({ stream: false, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1 } }),
         });
-        if (!res.ok) throw new Error(`KIE Error: ${await res.text()}`);
+        if (!res.ok) throw new Error(`KIE ${res.status}: ${(await res.text()).substring(0, 200)}`);
         const data = await res.json();
         const parts = data.candidates?.[0]?.content?.parts;
         if (Array.isArray(parts)) rawJsonText = parts.filter((p: any) => p.text).map((p: any) => p.text).join('').trim();
-    } else if (aiProvider === 'wavespeed' && wavespeedLlmApiKey) {
+    } else if (aiProvider === 'wavespeed') {
+        if (!wavespeedLlmApiKey) throw new Error('กรุณาใส่ WaveSpeed API Key ใน Settings');
+        console.log('[Subtitle] Calling WaveSpeed Gemini...');
         const res = await fetch('/api/ai/wavespeed', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${wavespeedLlmApiKey}` },
-            body: JSON.stringify({ model: 'google/gemini-3-flash', messages: [{ role: 'user', content: prompt }], max_tokens: 65536, response_format: { type: 'json_object' } }),
+            body: JSON.stringify({ model: 'google/gemini-3-flash-preview', messages: [{ role: 'user', content: prompt }], max_tokens: 65536, response_format: { type: 'json_object' } }),
         });
-        if (!res.ok) throw new Error(`WaveSpeed Error: ${await res.text()}`);
+        if (!res.ok) throw new Error(`WaveSpeed ${res.status}: ${(await res.text()).substring(0, 200)}`);
         const data = await res.json();
-        if (data.error) throw new Error(`WaveSpeed Error: ${JSON.stringify(data.error).substring(0, 200)}`);
+        if (data.error) throw new Error(`WaveSpeed: ${JSON.stringify(data.error).substring(0, 200)}`);
         rawJsonText = data.choices?.[0]?.message?.content?.trim();
     } else {
-        if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key');
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } }),
-        });
-        if (!res.ok) throw new Error(`Gemini Error: ${await res.text()}`);
-        const data = await res.json();
-        rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        throw new Error(`Provider "${aiProvider}" ไม่รองรับสำหรับ subtitle — กรุณาเลือก Kie หรือ WaveSpeed`);
     }
 
     if (!rawJsonText) throw new Error("No response from AI provider");
@@ -1608,6 +1650,39 @@ STRICT Rules:
     if (!Array.isArray(subtitles) || subtitles.length === 0) return subtitles;
 
     subtitles.sort((a, b) => a.start - b.start);
+
+    // Clean "..." and dots from subtitle text
+    for (const sub of subtitles) {
+        sub.text = sub.text.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim();
+    }
+    // Remove empty subtitles
+    subtitles = subtitles.filter(s => s.text.length > 0);
+
+    // Pre-roll table: เริ่ม 0.4s, เพิ่ม 0.2s ทุก 5 วินาที
+    //  0-4s → 0.4s    5-9s → 0.6s    10-14s → 0.8s    15-19s → 1.0s
+    // 20-24s → 1.2s   25-29s → 1.4s   30-34s → 1.6s    35-39s → 1.8s
+    // 40-44s → 2.0s   45-49s → 2.2s   50-54s → 2.4s    55-59s → 2.6s
+    // 60-64s → 2.8s   65s+ → 3.0s
+    const PRE_ROLL_TABLE: [number, number][] = [
+        [ 0, 0.4], [ 5, 0.6], [10, 0.8], [15, 1.0],
+        [20, 1.2], [25, 1.4], [30, 1.6], [35, 1.8],
+        [40, 2.0], [45, 2.2], [50, 2.4], [55, 2.6],
+        [60, 2.8], [65, 3.0],
+    ];
+    const getPreRoll = (t: number): number => {
+        let preRoll = PRE_ROLL_TABLE[0][1];
+        for (const [threshold, val] of PRE_ROLL_TABLE) {
+            if (t >= threshold) preRoll = val;
+            else break;
+        }
+        return preRoll;
+    };
+    for (let i = 0; i < subtitles.length; i++) {
+        const preRoll = getPreRoll(subtitles[i].start);
+        subtitles[i].start = Math.max(0, subtitles[i].start - preRoll);
+        subtitles[i].end = Math.max(subtitles[i].start + 0.3, subtitles[i].end - preRoll);
+    }
+
     for (let i = 0; i < subtitles.length; i++) {
         if (subtitles[i].end <= subtitles[i].start) subtitles[i].end = subtitles[i].start + 0.5;
         if (i > 0) {

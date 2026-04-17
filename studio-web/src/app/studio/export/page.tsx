@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import {
     Download, Loader2, ArrowLeft, FileArchive, CheckCircle,
     Upload, Settings2, Wand2, Music, RefreshCw, Video, Clapperboard, Image as ImageIcon,
-    Power, PowerOff, Trash2
+    Power, PowerOff, Trash2, Play, Square, SkipForward
 } from "lucide-react";
 import { useStudioStore, usePersonaStore, useSettingsStore, useRenderQueueStore } from "@/lib/store";
 import JSZip from "jszip";
@@ -185,6 +185,9 @@ export default function ExportPage() {
     const [activeTab, setActiveTab] = useState<"director" | "render">("director");
     const [importingZip, setImportingZip] = useState(false);
     const [serverAction, setServerAction] = useState<"" | "starting" | "stopping">("");
+    const [subPreview, setSubPreview] = useState<{ playing: boolean; sceneIdx: number; currentText: string; currentTime: number } | null>(null);
+    const subPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
+    const subPreviewTimerRef = useRef<number | null>(null);
 
     // Use proxy on Vercel to avoid Mixed Content (HTTPS -> HTTP) blocking
     const CLOUD_RENDER_API = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
@@ -358,27 +361,49 @@ export default function ExportPage() {
                 }
                 if (!whisperResult) continue;
 
-                const audioDuration = whisperResult.segments.length > 0 ? Math.max(...whisperResult.segments.map((s: any) => s.end)) : undefined;
+                const audioDuration = whisperResult.segments.length > 0
+                    ? Math.max(...whisperResult.segments.map((s: any) => s.end))
+                    : whisperResult.words?.length > 0
+                        ? Math.max(...whisperResult.words.map((w: any) => w.end))
+                        : undefined;
 
                 let subtitles: any[];
-                // Primary: use Whisper SEGMENTS (sentence-level) for timing — much more reliable for Thai
-                if (whisperResult.segments && whisperResult.segments.length > 0) {
-                    subtitles = alignScriptWithWords(chunk.text, whisperResult.segments, audioDuration);
-                } else if (whisperResult.words && whisperResult.words.length > 0) {
-                    // Fallback: use word-level timestamps if segments unavailable
-                    subtitles = alignScriptWithWords(chunk.text, whisperResult.words, audioDuration);
+                // Primary: Gemini alignment — best for Thai (understands text + timing)
+                // Group Whisper words into ~25 chunks for fine timing reference
+                const rawWords = whisperResult.words || [];
+                const rawSegs = whisperResult.segments || [];
+                let timingRef: any[];
+
+                if (rawWords.length > 0) {
+                    // Group words into ~25 chunks (~2-3s each) for manageable prompt
+                    const TARGET_CHUNKS = 15;
+                    const wordsPerChunk = Math.max(1, Math.ceil(rawWords.length / TARGET_CHUNKS));
+                    timingRef = [];
+                    for (let w = 0; w < rawWords.length; w += wordsPerChunk) {
+                        const group = rawWords.slice(w, w + wordsPerChunk);
+                        timingRef.push({
+                            start: group[0].start,
+                            end: group[group.length - 1].end,
+                            text: group.map((g: any) => g.word || g.text || '').join(''),
+                        });
+                    }
                 } else {
-                    // Last resort: use Gemini-based alignment
-                    subtitles = await refineSubtitles(chunk.text, whisperResult.segments, audioDuration);
+                    timingRef = rawSegs;
+                }
+
+                if (timingRef.length > 0) {
+                    subtitles = await refineSubtitles(chunk.text, timingRef, audioDuration);
+                } else {
+                    subtitles = alignScriptWithWords(chunk.text, rawSegs, audioDuration);
                 }
 
                 useStudioStore.getState().updateChunk(i, { subtitles });
                 processed++;
                 setSubsProgress(Math.round((processed / totalToProcess) * 100));
 
-                // Delay between scenes to avoid Groq rate limit
+                // Delay between scenes to avoid Groq + Gemini rate limits
                 if (processed < totalToProcess) {
-                    await new Promise(r => setTimeout(r, 2000));
+                    await new Promise(r => setTimeout(r, 5000));
                 }
             }
             setSubsProgress(100);
@@ -1243,6 +1268,72 @@ export default function ExportPage() {
                             </button>
                         </div>
                         {subsProgress === 100 && <p className="text-[10px] text-green-400 text-center mt-1 flex items-center justify-center gap-1"><CheckCircle size={10} /> เสร็จสมบูรณ์</p>}
+
+                        {/* Subtitle Preview Player */}
+                        {parsedChunks.some(c => c.subtitles && c.subtitles.length > 0 && c.audioBlob) && (
+                            <div className="mt-2 p-2 rounded-lg bg-black/40 border border-cyan-500/20">
+                                <div className="flex items-center gap-2 mb-1">
+                                    <p className="text-[10px] text-cyan-400 font-medium flex-1">ทดสอบซับไตเติ้ล (เสียง+ข้อความ)</p>
+                                    {subPreview?.playing ? (
+                                        <button onClick={() => {
+                                            subPreviewAudioRef.current?.pause();
+                                            if (subPreviewTimerRef.current) cancelAnimationFrame(subPreviewTimerRef.current);
+                                            setSubPreview(null);
+                                        }} className="px-2 py-1 rounded bg-red-500/20 text-red-400 text-[10px] flex items-center gap-1 hover:bg-red-500/30">
+                                            <Square size={10} /> หยุด
+                                        </button>
+                                    ) : null}
+                                </div>
+                                {/* Scene selector buttons */}
+                                <div className="flex flex-wrap gap-1 mb-1">
+                                    {parsedChunks.map((chunk, idx) => {
+                                        const hasSubs = chunk.subtitles && chunk.subtitles.length > 0 && chunk.audioBlob;
+                                        if (!hasSubs) return null;
+                                        const isActive = subPreview?.playing && subPreview.sceneIdx === idx;
+                                        return (
+                                            <button key={idx} onClick={() => {
+                                                // Stop previous
+                                                subPreviewAudioRef.current?.pause();
+                                                if (subPreviewTimerRef.current) cancelAnimationFrame(subPreviewTimerRef.current);
+                                                // Play this scene
+                                                const audio = new Audio(URL.createObjectURL(chunk.audioBlob!));
+                                                subPreviewAudioRef.current = audio;
+                                                setSubPreview({ playing: true, sceneIdx: idx, currentText: '...', currentTime: 0 });
+                                                audio.play();
+                                                const subs = chunk.subtitles!;
+                                                const tick = () => {
+                                                    const t = audio.currentTime;
+                                                    const active = subs.find(s => t >= s.start && t < s.end);
+                                                    setSubPreview(prev => prev ? { ...prev, currentText: active?.text || '', currentTime: t } : null);
+                                                    if (!audio.paused && !audio.ended) {
+                                                        subPreviewTimerRef.current = requestAnimationFrame(tick);
+                                                    } else if (audio.ended) {
+                                                        setSubPreview(null);
+                                                    }
+                                                };
+                                                subPreviewTimerRef.current = requestAnimationFrame(tick);
+                                            }}
+                                            className={`px-2 py-1 rounded text-[10px] font-medium flex items-center gap-1 transition-all ${
+                                                isActive ? 'bg-cyan-500/30 text-cyan-300 border border-cyan-500/50' : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white/70 border border-white/10'
+                                            }`}>
+                                                <Play size={9} /> ฉาก {idx + 1}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                {/* Live subtitle display */}
+                                {subPreview?.playing && (
+                                    <div className="bg-black/60 rounded-lg p-3 text-center min-h-[48px] flex flex-col items-center justify-center border border-white/10">
+                                        <p className="text-white text-sm font-medium leading-relaxed">
+                                            {subPreview.currentText || <span className="text-white/20">...</span>}
+                                        </p>
+                                        <p className="text-[9px] text-white/30 mt-1 font-mono">
+                                            ฉาก {subPreview.sceneIdx + 1} | {subPreview.currentTime.toFixed(1)}s
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {/* Media Assets */}
