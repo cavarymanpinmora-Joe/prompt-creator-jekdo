@@ -1373,7 +1373,396 @@ ${script.substring(0, 1500)}...
 
 // ── Whisper Transcription & Subtitle Alignment ────────────────────────────
 
-export async function transcribeAudio(audioBlob: Blob): Promise<any[]> {
+/**
+ * Detect silence points in an audio blob using Web Audio API.
+ * Returns array of { start, end } in seconds where amplitude < threshold.
+ */
+async function detectSilencePoints(
+    audioBlob: Blob,
+    silenceThreshold = 0.02,
+    minSilenceMs = 300
+): Promise<{ start: number; end: number }[]> {
+    const arrayBuffer = await audioBlob.arrayBuffer();
+    const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    let audioBuffer: AudioBuffer;
+    try {
+        audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    } finally {
+        await audioCtx.close();
+    }
+
+    const channelData = audioBuffer.getChannelData(0);
+    const sampleRate = audioBuffer.sampleRate;
+    const minSilenceSamples = Math.floor((minSilenceMs / 1000) * sampleRate);
+    const silencePoints: { start: number; end: number }[] = [];
+
+    let silenceStart = -1;
+    for (let i = 0; i < channelData.length; i++) {
+        const amplitude = Math.abs(channelData[i]);
+        if (amplitude < silenceThreshold) {
+            if (silenceStart === -1) silenceStart = i;
+        } else {
+            if (silenceStart !== -1) {
+                const silenceLen = i - silenceStart;
+                if (silenceLen >= minSilenceSamples) {
+                    silencePoints.push({
+                        start: silenceStart / sampleRate,
+                        end: i / sampleRate,
+                    });
+                }
+                silenceStart = -1;
+            }
+        }
+    }
+    // Handle trailing silence
+    if (silenceStart !== -1) {
+        const silenceLen = channelData.length - silenceStart;
+        if (silenceLen >= minSilenceSamples) {
+            silencePoints.push({
+                start: silenceStart / sampleRate,
+                end: channelData.length / sampleRate,
+            });
+        }
+    }
+    return silencePoints;
+}
+
+/**
+ * Split an audio blob into chunks ≤ maxChunkSeconds, cutting at silence points.
+ * Returns array of { blob, offsetSec } where offsetSec is the start time of each chunk
+ * relative to the original audio.
+ */
+async function splitAudioAtSilence(
+    audioBlob: Blob,
+    maxChunkSeconds = 25
+): Promise<{ blob: Blob; offsetSec: number; durationSec: number }[]> {
+    const arrayBuffer = await audioBlob.arrayBuffer();
+    const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    let audioBuffer: AudioBuffer;
+    try {
+        audioBuffer = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
+    } finally {
+        await audioCtx.close();
+    }
+
+    const totalDuration = audioBuffer.duration;
+
+    // If audio is short enough, return as-is
+    if (totalDuration <= maxChunkSeconds) {
+        return [{ blob: audioBlob, offsetSec: 0, durationSec: totalDuration }];
+    }
+
+    // Find silence midpoints as candidate cut points
+    const silencePoints = await detectSilencePoints(audioBlob, 0.02, 300);
+    const silenceMids = silencePoints.map(s => (s.start + s.end) / 2);
+
+    // Build cut points: start with 0, add silence mids that are near multiples of maxChunk
+    const cutPoints: number[] = [0];
+    let cursor = 0;
+    while (cursor < totalDuration) {
+        const targetCut = cursor + maxChunkSeconds;
+        if (targetCut >= totalDuration) break;
+
+        // Find the nearest silence mid within [targetCut - 8s, targetCut + 5s]
+        const window = silenceMids.filter(t => t > cursor + 5 && t >= targetCut - 8 && t <= targetCut + 5);
+        if (window.length > 0) {
+            // Pick the one closest to targetCut
+            const best = window.reduce((a, b) => Math.abs(a - targetCut) < Math.abs(b - targetCut) ? a : b);
+            cutPoints.push(best);
+            cursor = best;
+        } else {
+            // No silence found — hard cut at targetCut
+            cutPoints.push(targetCut);
+            cursor = targetCut;
+        }
+    }
+    cutPoints.push(totalDuration);
+
+    // Slice AudioBuffer into sub-buffers and encode to WAV blob
+    const sampleRate = audioBuffer.sampleRate;
+    const numChannels = audioBuffer.numberOfChannels;
+    const chunks: { blob: Blob; offsetSec: number; durationSec: number }[] = [];
+
+    for (let i = 0; i < cutPoints.length - 1; i++) {
+        const startSec = cutPoints[i];
+        const endSec = cutPoints[i + 1];
+        const startSample = Math.floor(startSec * sampleRate);
+        const endSample = Math.min(Math.ceil(endSec * sampleRate), audioBuffer.length);
+        const frameCount = endSample - startSample;
+        if (frameCount <= 0) continue;
+
+        // Build a PCM WAV blob
+        const bitsPerSample = 16;
+        const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+        const blockAlign = numChannels * (bitsPerSample / 8);
+        const dataBytes = frameCount * numChannels * (bitsPerSample / 8);
+        const wavBuffer = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(wavBuffer);
+        const writeStr = (o: number, s: string) => { for (let c = 0; c < s.length; c++) view.setUint8(o + c, s.charCodeAt(c)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);           // PCM
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, byteRate, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, bitsPerSample, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataBytes, true);
+
+        let offset = 44;
+        for (let s = startSample; s < endSample; s++) {
+            for (let ch = 0; ch < numChannels; ch++) {
+                const sample = Math.max(-1, Math.min(1, audioBuffer.getChannelData(ch)[s]));
+                view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+                offset += 2;
+            }
+        }
+
+        chunks.push({
+            blob: new Blob([wavBuffer], { type: 'audio/wav' }),
+            offsetSec: startSec,
+            durationSec: endSec - startSec,
+        });
+    }
+
+    console.log(`[Subtitle] Split audio into ${chunks.length} chunks (total ${totalDuration.toFixed(1)}s)`);
+    return chunks;
+}
+
+/**
+ * Call Whisper API for a single audio blob, return segments with timestamps.
+ */
+async function _callWhisperApi(
+    audioBlob: Blob,
+    apiKey: string,
+    url: string,
+    model: string
+): Promise<any[]> {
+    const createForm = (includeWordTimestamps: boolean) => {
+        const form = new FormData();
+        form.append('file', audioBlob, 'audio.wav');
+        form.append('model', model);
+        form.append('response_format', 'verbose_json');
+        form.append('language', 'th');
+        form.append('prompt', 'นี่คือเสียงพูดบรรยายภาษาไทย เสียงชัดเจน ต่อเนื่อง');
+        form.append('temperature', '0');
+        if (includeWordTimestamps) {
+            form.append('timestamp_granularities[]', 'segment');
+            form.append('timestamp_granularities[]', 'word');
+        }
+        return form;
+    };
+
+    const request = async (includeWordTimestamps: boolean) => {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${apiKey}` },
+            body: createForm(includeWordTimestamps),
+        });
+        if (!res.ok) {
+            return { ok: false as const, error: await res.text() };
+        }
+        return { ok: true as const, data: await res.json() };
+    };
+
+    let response = await request(true);
+    if (!response.ok && /timestamp_granularities|word/i.test(response.error || '')) {
+        response = await request(false);
+    }
+    if (!response.ok) {
+        throw new Error(`Whisper API Error: ${response.error}`);
+    }
+
+    const data = response.data;
+    const segments = Array.isArray(data.segments) ? data.segments : [];
+    const nestedWords = segments.flatMap((seg: any) => Array.isArray(seg?.words) ? seg.words : []);
+    const words = Array.isArray(data.words) && data.words.length > 0 ? data.words : nestedWords;
+    (segments as any).__words = words;
+    return segments;
+}
+
+function _subtitleDebugSnapshotSegments(segments: any[]) {
+    return (segments || []).map((seg: any, index: number) => ({
+        index,
+        start: +Number(seg?.start || 0).toFixed(3),
+        end: +Number(seg?.end || 0).toFixed(3),
+        text: String(seg?.text || '').replace(/\s+/g, ' ').trim(),
+    }));
+}
+
+function _subtitleDebugSnapshotWords(words: any[]) {
+    return (words || []).map((word: any, index: number) => ({
+        index,
+        start: +Number(word?.start || 0).toFixed(3),
+        end: +Number(word?.end || 0).toFixed(3),
+        text: String(word?.word || word?.text || '').replace(/\s+/g, ' ').trim(),
+    }));
+}
+
+function _extractWhisperWords(segments: any[]) {
+    const attachedWords = Array.isArray((segments as any)?.__words) ? (segments as any).__words : [];
+    if (attachedWords.length > 0) {
+        return attachedWords.filter((word: any) => String(word?.word || word?.text || '').trim());
+    }
+    return (segments || [])
+        .flatMap((seg: any) => Array.isArray(seg?.words) ? seg.words : [])
+        .filter((word: any) => String(word?.word || word?.text || '').trim());
+}
+
+function _segmentTextBoundaries(text: string): number[] {
+    const chars = Array.from(text);
+    const boundaries: number[] = [];
+
+    if (typeof Intl !== 'undefined' && typeof (Intl as any).Segmenter === 'function') {
+        const segmenter = new (Intl as any).Segmenter('th', { granularity: 'word' });
+        let cursor = 0;
+        for (const part of segmenter.segment(text)) {
+            const segment = String(part.segment || '');
+            cursor += Array.from(segment).length;
+            if (cursor < chars.length && segment.trim()) {
+                boundaries.push(cursor);
+            }
+        }
+    }
+
+    if (boundaries.length === 0 && /\s/.test(text)) {
+        let cursor = 0;
+        for (const token of text.split(/(\s+)/)) {
+            if (!token) continue;
+            cursor += Array.from(token).length;
+            if (cursor < chars.length && token.trim()) {
+                boundaries.push(cursor);
+            }
+        }
+    }
+
+    return Array.from(new Set(boundaries)).sort((a, b) => a - b);
+}
+
+function _splitPhraseWithinLine(text: string, targetMin = 15, targetMax = 50): string[] {
+    const normalized = text.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim();
+    const chars = Array.from(normalized);
+    if (!normalized) return [];
+    if (chars.length <= targetMax) return [normalized];
+
+    const boundaries = _segmentTextBoundaries(normalized);
+    if (boundaries.length === 0) return [normalized];
+
+    const result: string[] = [];
+    let start = 0;
+
+    while (start < chars.length) {
+        const remaining = chars.length - start;
+        if (remaining <= targetMax) {
+            const tail = normalized.slice(Array.from(normalized).slice(0, start).join('').length).trim();
+            if (tail) result.push(tail.replace(/\s{2,}/g, ' '));
+            break;
+        }
+
+        const minSplit = start + Math.min(targetMin, Math.max(8, remaining - targetMax));
+        const maxSplit = start + targetMax;
+        const target = start + Math.max(targetMin, Math.min(targetMax, Math.round(remaining / 2)));
+        const candidates = boundaries.filter(boundary => boundary >= minSplit && boundary <= maxSplit);
+        if (candidates.length === 0) {
+            const fallbackCandidates = boundaries.filter(boundary => boundary > start && boundary <= maxSplit);
+            if (fallbackCandidates.length === 0) return [normalized];
+            const fallbackSplit = fallbackCandidates[fallbackCandidates.length - 1];
+            const fallbackText = chars.slice(start, fallbackSplit).join('').trim();
+            if (!fallbackText) return [normalized];
+            result.push(fallbackText);
+            start = fallbackSplit;
+            continue;
+        }
+
+        const splitAt = candidates.reduce((best, current) =>
+            Math.abs(current - target) < Math.abs(best - target) ? current : best,
+        candidates[0]);
+
+        const piece = chars.slice(start, splitAt).join('').trim();
+        if (!piece) return [normalized];
+        result.push(piece);
+        start = splitAt;
+    }
+
+    if (result.length > 1) {
+        const last = result[result.length - 1];
+        const lastLen = Array.from(last.replace(/\s/g, '')).length;
+        if (lastLen < 8) {
+            result.splice(result.length - 2, 2, `${result[result.length - 2]} ${last}`.replace(/\s{2,}/g, ' ').trim());
+        }
+    }
+
+    return result.filter(part => part.length > 0);
+}
+
+function _buildSubtitlePhrases(scriptTrimmed: string, targetMin = 15, targetMax = 50): string[] {
+    const phrases: string[] = [];
+
+    for (const line of scriptTrimmed.split(/\n+/)) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+
+        const parts = trimmed
+            .split(/(?<=,)\s*|(?<=\.{2,})\s*/g)
+            .map(part => part.replace(/\.+/g, '').replace(/\s{2,}/g, ' ').trim())
+            .filter(part => part.length > 0);
+
+        if (parts.length === 0) continue;
+
+        const linePhrases: string[] = [];
+        let buffer = '';
+        for (const part of parts) {
+            if (buffer && (buffer.length + 1 + part.length) > targetMax) {
+                linePhrases.push(..._splitPhraseWithinLine(buffer, targetMin, targetMax));
+                buffer = part;
+            } else {
+                buffer = buffer ? `${buffer} ${part}` : part;
+            }
+        }
+        if (buffer) {
+            linePhrases.push(..._splitPhraseWithinLine(buffer, targetMin, targetMax));
+        }
+
+        if (linePhrases.length > 1) {
+            const last = linePhrases[linePhrases.length - 1];
+            const lastLen = Array.from(last.replace(/\s/g, '')).length;
+            if (lastLen < targetMin) {
+                linePhrases.splice(linePhrases.length - 2, 2, `${linePhrases[linePhrases.length - 2]} ${last}`.replace(/\s{2,}/g, ' ').trim());
+            }
+        }
+
+        phrases.push(...linePhrases.filter(part => part.length > 0));
+    }
+
+    return phrases;
+}
+
+function _pushSubtitleDebug(stage: string, payload: Record<string, any>) {
+    if (typeof window === 'undefined') return;
+    const entry = {
+        ts: new Date().toISOString(),
+        stage,
+        ...payload,
+    };
+    const store = ((window as any).__subtitleDebug = (window as any).__subtitleDebug || []);
+    store.push(entry);
+    if (store.length > 200) store.splice(0, store.length - 200);
+    console.log(`[SubtitleDebug] ${stage}`, entry);
+}
+
+/**
+ * Transcribe audio using Whisper (Groq or OpenAI).
+ * Automatically splits long audio at silence points (≤20s chunks)
+ * to prevent 30-second window drift.
+ */
+export async function transcribeAudio(
+    audioBlob: Blob,
+    debugContext?: { runId?: string; sceneIndex?: number; sceneText?: string }
+): Promise<any[]> {
     const { whisperProvider, groqApiKey, openaiApiKey } = useSettingsStore.getState();
     const isOpenAI = whisperProvider === 'openai';
 
@@ -1384,35 +1773,85 @@ export async function transcribeAudio(audioBlob: Blob): Promise<any[]> {
         throw new Error('กรุณาใส่ Groq API Key ในหน้า Settings เพื่อใช้งาน Whisper');
     }
 
-    const form = new FormData();
-    form.append('file', audioBlob, 'audio.wav');
-    form.append('model', isOpenAI ? 'whisper-1' : 'whisper-large-v3');
-    form.append('response_format', 'verbose_json');
-    // บังคับภาษาไทยเพื่อลดปัญหาการข้ามเสียงช่วงแรก
-    form.append('language', 'th');
-    form.append('prompt', 'นี่คือเสียงพูดบรรยายภาษาไทย เสียงชัดเจน');
-
-    const url = isOpenAI 
+    const apiUrl = isOpenAI
         ? 'https://api.openai.com/v1/audio/transcriptions'
         : 'https://api.groq.com/openai/v1/audio/transcriptions';
-        
     const apiKey = isOpenAI ? openaiApiKey : groqApiKey;
+    const model = isOpenAI ? 'whisper-1' : 'whisper-large-v3';
 
-    const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'Authorization': `Bearer ${apiKey}`
-        },
-        body: form
+    // Split long audio at silence points to prevent drift before ~25s
+    const chunks = await splitAudioAtSilence(audioBlob, 20);
+    _pushSubtitleDebug('transcribe_chunks', {
+        runId: debugContext?.runId || null,
+        sceneIndex: debugContext?.sceneIndex ?? null,
+        provider: whisperProvider,
+        model,
+        chunkCount: chunks.length,
+        chunkRanges: chunks.map((chunk, index) => ({
+            index,
+            offsetSec: +chunk.offsetSec.toFixed(3),
+            durationSec: +chunk.durationSec.toFixed(3),
+        })),
+        sceneText: (debugContext?.sceneText || '').slice(0, 120),
     });
 
-    if (!res.ok) {
-        const error = await res.text();
-        throw new Error(`${isOpenAI ? 'OpenAI' : 'Groq'} API Error: ${error}`);
+    const allSegments: any[] = [];
+    const allWords: any[] = [];
+    for (let i = 0; i < chunks.length; i++) {
+        const chunk = chunks[i];
+        console.log(`[Subtitle] Transcribing chunk ${i + 1}/${chunks.length} (offset ${chunk.offsetSec.toFixed(1)}s)`);
+
+        const segments = await _callWhisperApi(chunk.blob, apiKey, apiUrl, model);
+        const rawSegments = _subtitleDebugSnapshotSegments(segments);
+        const words = _extractWhisperWords(segments);
+        const rawWords = _subtitleDebugSnapshotWords(words);
+
+        // Adjust timestamps by adding the chunk's offset
+        for (const seg of segments) {
+            seg.start = +(seg.start + chunk.offsetSec).toFixed(3);
+            seg.end = +(seg.end + chunk.offsetSec).toFixed(3);
+        }
+        for (const word of words) {
+            word.start = +(Number(word.start || 0) + chunk.offsetSec).toFixed(3);
+            word.end = +(Number(word.end || 0) + chunk.offsetSec).toFixed(3);
+        }
+        (segments as any).__words = words;
+        _pushSubtitleDebug('transcribe_chunk_result', {
+            runId: debugContext?.runId || null,
+            sceneIndex: debugContext?.sceneIndex ?? null,
+            provider: whisperProvider,
+            model,
+            chunkIndex: i,
+            chunkOffsetSec: +chunk.offsetSec.toFixed(3),
+            rawSegments,
+            adjustedSegments: _subtitleDebugSnapshotSegments(segments),
+            rawWordCount: rawWords.length,
+            adjustedWordCount: words.length,
+            rawWordsPreview: rawWords.slice(0, 24),
+            adjustedWordsPreview: _subtitleDebugSnapshotWords(words).slice(0, 24),
+        });
+        allSegments.push(...segments);
+        allWords.push(...words);
+
+        // Small delay between API calls to avoid rate limits
+        if (i < chunks.length - 1) {
+            await new Promise(r => setTimeout(r, 500));
+        }
     }
 
-    const data = await res.json();
-    return data.segments;
+    console.log(`[Subtitle] Total segments: ${allSegments.length} from ${chunks.length} chunk(s)`);
+    (allSegments as any).__words = allWords;
+    _pushSubtitleDebug('transcribe_complete', {
+        runId: debugContext?.runId || null,
+        sceneIndex: debugContext?.sceneIndex ?? null,
+        provider: whisperProvider,
+        model,
+        totalSegments: allSegments.length,
+        totalWords: allWords.length,
+        mergedSegments: _subtitleDebugSnapshotSegments(allSegments),
+        mergedWordsPreview: _subtitleDebugSnapshotWords(allWords).slice(0, 40),
+    });
+    return allSegments;
 }
 
 /**
@@ -1459,36 +1898,7 @@ export function alignScriptWithWords(
     const mapping = _alignChars(scriptClean, whisperConcat);
 
     // ── Step 3: Split original script into subtitle phrases ──
-    const rawParts: string[] = [];
-    for (const line of scriptTrimmed.split(/\n+/)) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        const parts = trimmed.split(/(?<=,)\s*|(?<=\.{2,})\s*/g);
-        for (const part of parts) {
-            const p = part.replace(/\.+/g, '').trim();
-            if (p) rawParts.push(p);
-        }
-    }
-    if (rawParts.length === 0) return [];
-
-    const TARGET_MAX = 50;
-    const TARGET_MIN = 15;
-    const phrases: string[] = [];
-    let buf = '';
-    for (const seg of rawParts) {
-        if (buf && (buf.length + 1 + seg.length) > TARGET_MAX) {
-            phrases.push(buf);
-            buf = seg;
-        } else {
-            buf = buf ? `${buf} ${seg}` : seg;
-        }
-    }
-    if (buf) phrases.push(buf);
-    if (phrases.length > 1 && phrases[phrases.length - 1].replace(/\s/g, '').length < TARGET_MIN) {
-        const last = phrases.pop()!;
-        phrases[phrases.length - 1] += ' ' + last;
-    }
-    const cleanPhrases = phrases.filter(p => p.length > 0);
+    const cleanPhrases = _buildSubtitlePhrases(scriptTrimmed);
     if (cleanPhrases.length === 0) return [];
 
     // ── Step 4: Map each phrase to word timing via char alignment ──
@@ -1598,6 +2008,394 @@ function _alignChars(scriptClean: string, whisperConcat: string): number[] {
 
     return mapping;
 }
+
+/**
+ * Segment-Proportional Subtitle Alignment (ไม่ใช้ LLM เลย)
+ *
+ * วิธีทำงาน:
+ * 1. Normalize ทั้ง script และ Whisper text (ลบ space/จุด)
+ * 2. Map script chars → Whisper segments ตามสัดส่วนตัวอักษร
+ * 3. ตัด script เป็นวลี (15-50 ตัวอักษร)
+ * 4. คำนวณ timing ของแต่ละวลีจาก segment ที่มัน belong to
+ *    → ไม่มี drift สะสม เพราะ timing anchor กับ segment boundary
+ */
+export function alignSegmentProportional(
+    originalScript: string,
+    whisperSegments: { start: number; end: number; text: string }[],
+    audioDuration?: number
+): { text: string; start: number; end: number }[] {
+    if (!whisperSegments || whisperSegments.length === 0) return [];
+
+    const scriptTrimmed = originalScript.replace(/\r\n/g, '\n').trim();
+    if (!scriptTrimmed) return [];
+
+    const norm = (s: string) => s.replace(/\s/g, '').replace(/\.+/g, '');
+    const scriptClean = norm(scriptTrimmed);
+    if (!scriptClean) return [];
+
+    // ── Step 1: Build segment → script char mapping ──
+    // Map each script char to a segment based on proportional text length
+    const segNormTexts = whisperSegments.map(s => norm(s.text || ''));
+    const whisperTotalChars = segNormTexts.reduce((sum, t) => sum + t.length, 0);
+    if (whisperTotalChars === 0) return [];
+
+    // Each segment "owns" a proportional slice of the script
+    const segRanges: { segIdx: number; scriptStart: number; scriptEnd: number; timeStart: number; timeEnd: number }[] = [];
+    let sCursor = 0;
+    for (let i = 0; i < whisperSegments.length; i++) {
+        const proportion = segNormTexts[i].length / whisperTotalChars;
+        const scriptChars = Math.round(proportion * scriptClean.length);
+        const scriptStart = sCursor;
+        const scriptEnd = (i === whisperSegments.length - 1)
+            ? scriptClean.length  // last segment takes remaining
+            : Math.min(sCursor + scriptChars, scriptClean.length);
+
+        segRanges.push({
+            segIdx: i,
+            scriptStart,
+            scriptEnd,
+            timeStart: whisperSegments[i].start,
+            timeEnd: whisperSegments[i].end,
+        });
+        sCursor = scriptEnd;
+    }
+
+    // ── Step 2: Split script into subtitle phrases ──
+    const cleanPhrases = _buildSubtitlePhrases(scriptTrimmed);
+    if (cleanPhrases.length === 0) return [];
+
+    // ── Step 3: Assign timing to each phrase via segment-proportional distribution ──
+    const locateSegRange = (charPos: number) => {
+        const bounded = Math.max(0, Math.min(Math.max(0, scriptClean.length - 1), charPos));
+        for (const sr of segRanges) {
+            if (bounded >= sr.scriptStart && bounded < Math.max(sr.scriptEnd, sr.scriptStart + 1)) {
+                return sr;
+            }
+        }
+        return segRanges[segRanges.length - 1];
+    };
+
+    const subtitles: { text: string; start: number; end: number }[] = [];
+    let charCursor = 0;
+
+    for (const phrase of cleanPhrases) {
+        const pClean = norm(phrase);
+        if (!pClean) continue;
+
+        const phraseStart = charCursor;
+        const phraseEnd = Math.min(scriptClean.length, charCursor + pClean.length);
+        charCursor = phraseEnd;
+
+        const startSeg = locateSegRange(phraseStart);
+        const endSeg = locateSegRange(Math.max(phraseStart, phraseEnd - 1));
+
+        const startSegScriptLen = Math.max(1, startSeg.scriptEnd - startSeg.scriptStart);
+        const endSegScriptLen = Math.max(1, endSeg.scriptEnd - endSeg.scriptStart);
+        const startSegDuration = Math.max(0.3, startSeg.timeEnd - startSeg.timeStart);
+        const endSegDuration = Math.max(0.3, endSeg.timeEnd - endSeg.timeStart);
+
+        const startFrac = Math.max(0, Math.min(1, (phraseStart - startSeg.scriptStart) / startSegScriptLen));
+        const endFrac = Math.max(0, Math.min(1, (phraseEnd - endSeg.scriptStart) / endSegScriptLen));
+
+        const startTime = startSeg.timeStart + startFrac * startSegDuration;
+        const endTime = endSeg.timeStart + endFrac * endSegDuration;
+
+        subtitles.push({
+            text: phrase.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim(),
+            start: +startTime.toFixed(3),
+            end: +Math.max(startTime + 0.35, endTime).toFixed(3),
+        });
+    }
+
+    // ── Step 4: Ensure continuity & no gaps ──
+    for (let i = 0; i < subtitles.length; i++) {
+        if (subtitles[i].end <= subtitles[i].start) {
+            subtitles[i].end = subtitles[i].start + 0.3;
+        }
+        if (i > 0) {
+            // Fill small gaps
+            if (subtitles[i].start > subtitles[i - 1].end && subtitles[i].start - subtitles[i - 1].end < 0.3) {
+                subtitles[i - 1].end = subtitles[i].start;
+            }
+            // Fix overlaps
+            if (subtitles[i].start < subtitles[i - 1].end) {
+                subtitles[i].start = subtitles[i - 1].end;
+                if (subtitles[i].end <= subtitles[i].start) {
+                    subtitles[i].end = subtitles[i].start + 0.3;
+                }
+            }
+        }
+    }
+
+    // Extend last subtitle to audio duration if close
+    const totalEnd = audioDuration || whisperSegments[whisperSegments.length - 1].end;
+    if (subtitles.length > 0) {
+        const last = subtitles[subtitles.length - 1];
+        if (totalEnd - last.end < 1.0) last.end = totalEnd;
+    }
+
+    console.log(`[Subtitle] Segment-proportional: ${subtitles.length} phrases from ${whisperSegments.length} segments`);
+    return subtitles;
+}
+
+function _splitLongSubtitleEntries(
+    subtitles: { text: string; start: number; end: number }[],
+    maxChars = 26
+): { text: string; start: number; end: number }[] {
+    const cleanText = (text: string) => text.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim();
+    const cleanLen = (text: string) => Array.from(text.replace(/\s/g, '')).length;
+    const buildBoundaries = (text: string): number[] => {
+        const chars = Array.from(text);
+        const boundaries: number[] = [];
+
+        if (typeof Intl !== 'undefined' && typeof (Intl as any).Segmenter === 'function') {
+            const segmenter = new (Intl as any).Segmenter('th', { granularity: 'word' });
+            let cursor = 0;
+            for (const part of segmenter.segment(text)) {
+                const segment = String(part.segment || '');
+                cursor += Array.from(segment).length;
+                if (cursor < chars.length && segment.trim()) {
+                    boundaries.push(cursor);
+                }
+            }
+        }
+
+        if (boundaries.length === 0 && /\s/.test(text)) {
+            let cursor = 0;
+            for (const token of text.split(/(\s+)/)) {
+                if (!token) continue;
+                cursor += Array.from(token).length;
+                if (cursor < chars.length && token.trim()) {
+                    boundaries.push(cursor);
+                }
+            }
+        }
+
+        return Array.from(new Set(boundaries)).sort((a, b) => a - b);
+    };
+
+    const splitText = (text: string): string[] => {
+        const normalized = cleanText(text);
+        const chars = Array.from(normalized);
+        if (chars.length <= maxChars) return [normalized];
+
+        const boundaries = buildBoundaries(normalized);
+        if (boundaries.length === 0) return [normalized];
+
+        const parts: string[] = [];
+
+        let start = 0;
+        while (start < chars.length) {
+            const remaining = chars.length - start;
+            if (remaining <= maxChars) {
+                const tail = cleanText(chars.slice(start).join(''));
+                if (tail) parts.push(tail);
+                break;
+            }
+
+            const minSplit = start + 8;
+            const maxSplit = start + maxChars;
+            const target = start + Math.max(8, Math.min(maxChars, Math.round(remaining / 2)));
+            const candidates = boundaries.filter(boundary => boundary >= minSplit && boundary <= maxSplit);
+            if (candidates.length === 0) return [normalized];
+
+            const splitAt = candidates.reduce((best, current) =>
+                Math.abs(current - target) < Math.abs(best - target) ? current : best,
+            candidates[0]);
+
+            const piece = cleanText(chars.slice(start, splitAt).join(''));
+            if (!piece) return [normalized];
+            parts.push(piece);
+            start = splitAt;
+        }
+
+        if (parts.length > 1 && cleanLen(parts[parts.length - 1]) < 8) {
+            const merged = cleanText(parts[parts.length - 2] + parts[parts.length - 1]);
+            if (merged) {
+                parts.splice(parts.length - 2, 2, merged);
+            }
+        }
+
+        return parts.length > 0 ? parts : [normalized];
+    };
+
+    const result: { text: string; start: number; end: number }[] = [];
+    for (const sub of subtitles) {
+        const text = cleanText(sub.text || '');
+        if (!text) continue;
+
+        const pieces = splitText(text);
+        const totalDuration = Math.max(0, sub.end - sub.start);
+        if (pieces.length <= 1 || totalDuration < pieces.length * 0.45) {
+            result.push({ text, start: sub.start, end: sub.end });
+            continue;
+        }
+
+        const totalChars = Math.max(1, pieces.reduce((sum, piece) => sum + Math.max(1, cleanLen(piece)), 0));
+        let cursor = sub.start;
+
+        for (let i = 0; i < pieces.length; i++) {
+            const pieceChars = Math.max(1, cleanLen(pieces[i]));
+            const duration = i === pieces.length - 1
+                ? Math.max(0, sub.end - cursor)
+                : totalDuration * (pieceChars / totalChars);
+            const end = i === pieces.length - 1 ? sub.end : cursor + duration;
+
+            result.push({
+                text: pieces[i],
+                start: +cursor.toFixed(3),
+                end: +Math.max(cursor + 0.2, end).toFixed(3),
+            });
+            cursor = end;
+        }
+
+        if (result.length > 0) {
+            result[result.length - 1].end = +sub.end.toFixed(3);
+        }
+    }
+
+    return result;
+}
+
+ function _assessSubtitleTimingQuality(
+    subtitles: { text: string; start: number; end: number }[],
+    audioDuration?: number
+ ): { suspicious: boolean; score: number; reasons: string[] } {
+    if (!subtitles || subtitles.length === 0) {
+        return { suspicious: true, score: 0, reasons: ['empty_subtitles'] };
+    }
+
+    const clean = (s: string) => s.replace(/\s/g, '').replace(/\.+/g, '');
+    let totalDuration = 0;
+    let microCount = 0;
+    let fastReadCount = 0;
+    let invalidCount = 0;
+
+    for (const sub of subtitles) {
+        const duration = Math.max(0, sub.end - sub.start);
+        const charCount = clean(sub.text || '').length;
+        totalDuration += duration;
+
+        if (duration <= 0) invalidCount++;
+        if (duration < 0.18) microCount++;
+        if (charCount >= 8 && (duration < 0.45 || (duration > 0 && charCount / duration > 35))) {
+            fastReadCount++;
+        }
+    }
+
+    const coverage = audioDuration && audioDuration > 0 ? totalDuration / audioDuration : 1;
+    const reasons: string[] = [];
+    if (invalidCount > 0) reasons.push('invalid_duration');
+    if (microCount > 0) reasons.push('micro_subtitles');
+    if (fastReadCount / subtitles.length > 0.2) reasons.push('too_fast_to_read');
+    if (coverage < 0.35) reasons.push('low_timing_coverage');
+
+    const score = Math.max(
+        0,
+        Math.round(
+            100
+            - invalidCount * 30
+            - microCount * 15
+            - fastReadCount * 8
+            - Math.max(0, Math.round((0.45 - coverage) * 100))
+        )
+    );
+
+    return {
+        suspicious: reasons.length > 0,
+        score,
+        reasons,
+    };
+ }
+
+ export async function generateSubtitlesWithFallback(
+    originalScript: string,
+    whisperSegments: any[],
+    audioDuration?: number,
+    debugContext?: { runId?: string; sceneIndex?: number; sceneText?: string }
+ ): Promise<{ text: string; start: number; end: number }[]> {
+    const candidates: {
+        name: string;
+        subtitles: { text: string; start: number; end: number }[];
+        score: number;
+        suspicious: boolean;
+        reasons: string[];
+    }[] = [];
+
+    const finish = (selectedName: string, subtitles: { text: string; start: number; end: number }[]) => {
+        _pushSubtitleDebug('subtitle_generation', {
+            runId: debugContext?.runId || null,
+            sceneIndex: debugContext?.sceneIndex ?? null,
+            audioDuration: audioDuration ?? null,
+            scriptPreview: originalScript.slice(0, 160),
+            whisperSegments: _subtitleDebugSnapshotSegments(whisperSegments),
+            whisperWordCount: whisperWords.length,
+            candidates: candidates.map(candidate => ({
+                name: candidate.name,
+                score: candidate.score,
+                suspicious: candidate.suspicious,
+                reasons: candidate.reasons,
+                subtitles: candidate.subtitles.map((sub, index) => ({
+                    index,
+                    text: sub.text,
+                    start: +sub.start.toFixed(3),
+                    end: +sub.end.toFixed(3),
+                })),
+            })),
+            selectedName,
+        });
+        return subtitles;
+    };
+
+    const whisperWords = _extractWhisperWords(whisperSegments);
+    const settings = useSettingsStore.getState();
+    const llmAvailable =
+        (settings.aiProvider === 'kie' && !!settings.kieApiKey)
+        || (settings.aiProvider === 'wavespeed' && !!settings.wavespeedLlmApiKey);
+
+    const pushCandidate = (name: string, subtitles: { text: string; start: number; end: number }[]) => {
+        const processed = _splitLongSubtitleEntries(subtitles);
+        const report = _assessSubtitleTimingQuality(processed, audioDuration);
+        candidates.push({
+            name,
+            subtitles: processed,
+            score: report.score,
+            suspicious: report.suspicious,
+            reasons: report.reasons,
+        });
+        console.log(`[Subtitle] ${name} quality score=${report.score}`, report.reasons);
+        return report;
+    };
+
+    if (llmAvailable) {
+        try {
+            const refined = await refineSubtitles(originalScript, whisperSegments, audioDuration);
+            pushCandidate('llm_refine', refined);
+            if (candidates[candidates.length - 1]?.subtitles?.length > 0) {
+                return finish('llm_refine', candidates[candidates.length - 1].subtitles);
+            }
+            console.warn('[Subtitle] LLM refine returned no usable subtitles, falling back to deterministic alignment');
+        } catch (error) {
+            console.warn('[Subtitle] LLM refine primary failed, falling back to deterministic alignment:', error);
+        }
+    }
+
+    const proportional = alignSegmentProportional(originalScript, whisperSegments, audioDuration);
+    const proportionalReport = pushCandidate('segment_proportional', proportional);
+    if (!proportionalReport.suspicious) return finish('segment_proportional', candidates[candidates.length - 1].subtitles);
+
+    const charAligned = alignScriptWithWords(
+        originalScript,
+        whisperWords.length > 0 ? whisperWords : whisperSegments,
+        audioDuration
+    );
+    const charReport = pushCandidate('char_aligned', charAligned);
+    if (!charReport.suspicious) return finish('char_aligned', candidates[candidates.length - 1].subtitles);
+
+    candidates.sort((a, b) => b.score - a.score);
+    console.warn('[Subtitle] Using best available fallback:', candidates[0]?.name, candidates[0]?.reasons || []);
+    return finish(candidates[0]?.name || 'none', candidates[0]?.subtitles || []);
+ }
 
 /**
  * Legacy Gemini-based subtitle refinement (kept as fallback).

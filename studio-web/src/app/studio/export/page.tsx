@@ -309,8 +309,17 @@ export default function ExportPage() {
     async function handleGenerateSubtitles(forceRegenerate = false) {
         setGeneratingSubs(true); setError("");
         try {
-            const { transcribeAudio, refineSubtitles } = await import('@/lib/api');
+            const { transcribeAudio, generateSubtitlesWithFallback } = await import('@/lib/api');
             const latestChunks = useStudioStore.getState().parsedChunks;
+            const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            if (typeof window !== 'undefined') {
+                (window as any).__subtitleDebugLastRunId = runId;
+                console.log('[SubtitleDebug] run_start', {
+                    runId,
+                    forceRegenerate,
+                    sceneCount: latestChunks.length,
+                });
+            }
 
             // If forceRegenerate, clear all existing subtitles first
             if (forceRegenerate) {
@@ -333,18 +342,29 @@ export default function ExportPage() {
             for (let i = 0; i < latestChunks.length; i++) {
                 const chunk = latestChunks[i];
                 if (!chunk.audioBlob) continue;
-                // Skip scenes that already have subtitles (unless forceRegenerate)
                 if (!forceRegenerate && chunk.subtitles && chunk.subtitles.length > 0) continue;
 
-                const whisperSegments = await transcribeAudio(chunk.audioBlob);
-                const refined = await refineSubtitles(chunk.text, whisperSegments);
-                useStudioStore.getState().updateChunk(i, { subtitles: refined });
+                // VAD-chunked Whisper → segment-proportional alignment (ไม่ใช้ LLM)
+                const whisperSegments = await transcribeAudio(chunk.audioBlob, {
+                    runId,
+                    sceneIndex: i,
+                    sceneText: chunk.text,
+                });
+                const audioDuration = whisperSegments.length > 0
+                    ? Math.max(...whisperSegments.map((s: any) => s.end))
+                    : undefined;
+                const subtitles = await generateSubtitlesWithFallback(chunk.text, whisperSegments, audioDuration, {
+                    runId,
+                    sceneIndex: i,
+                    sceneText: chunk.text,
+                });
+                useStudioStore.getState().updateChunk(i, { subtitles });
                 processed++;
                 setSubsProgress(Math.round((processed / totalToProcess) * 100));
 
-                // Delay between scenes to avoid Groq + Gemini rate limits
+                // Short delay between scenes for Groq rate limit
                 if (processed < totalToProcess) {
-                    await new Promise(r => setTimeout(r, 2000));
+                    await new Promise(r => setTimeout(r, 1500));
                 }
             }
             setSubsProgress(100);
