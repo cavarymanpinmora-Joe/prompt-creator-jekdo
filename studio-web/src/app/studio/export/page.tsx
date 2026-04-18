@@ -309,7 +309,7 @@ export default function ExportPage() {
     async function handleGenerateSubtitles(forceRegenerate = false) {
         setGeneratingSubs(true); setError("");
         try {
-            const { transcribeAudio, alignScriptWithWords, refineSubtitles } = await import('@/lib/api');
+            const { transcribeAudio, refineSubtitles } = await import('@/lib/api');
             const latestChunks = useStudioStore.getState().parsedChunks;
 
             // If forceRegenerate, clear all existing subtitles first
@@ -336,74 +336,15 @@ export default function ExportPage() {
                 // Skip scenes that already have subtitles (unless forceRegenerate)
                 if (!forceRegenerate && chunk.subtitles && chunk.subtitles.length > 0) continue;
 
-                // Retry logic for Groq transient errors (429 rate limit, 500 server error, network)
-                const MAX_RETRIES = 5;
-                const RETRY_DELAYS = [3000, 5000, 5000, 8000, 10000]; // escalating delays
-                let whisperResult: any = null;
-                for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-                    try {
-                        whisperResult = await transcribeAudio(chunk.audioBlob);
-                        break; // success
-                    } catch (err: any) {
-                        const msg = err?.message?.toLowerCase() || '';
-                        const isTransient = msg.includes('429') || msg.includes('rate')
-                            || msg.includes('500') || msg.includes('internal server')
-                            || msg.includes('503') || msg.includes('timeout')
-                            || msg.includes('fetch') || msg.includes('network');
-                        if (isTransient && attempt < MAX_RETRIES - 1) {
-                            const delay = RETRY_DELAYS[attempt] || 5000;
-                            console.log(`[Subtitle] Groq error on scene ${i + 1}: ${err.message?.substring(0, 80)} — retrying in ${delay / 1000}s (attempt ${attempt + 1}/${MAX_RETRIES})`);
-                            await new Promise(r => setTimeout(r, delay));
-                        } else {
-                            throw err; // non-transient error or final attempt
-                        }
-                    }
-                }
-                if (!whisperResult) continue;
-
-                const audioDuration = whisperResult.segments.length > 0
-                    ? Math.max(...whisperResult.segments.map((s: any) => s.end))
-                    : whisperResult.words?.length > 0
-                        ? Math.max(...whisperResult.words.map((w: any) => w.end))
-                        : undefined;
-
-                let subtitles: any[];
-                // Primary: Gemini alignment — best for Thai (understands text + timing)
-                // Group Whisper words into ~25 chunks for fine timing reference
-                const rawWords = whisperResult.words || [];
-                const rawSegs = whisperResult.segments || [];
-                let timingRef: any[];
-
-                if (rawWords.length > 0) {
-                    // Group words into ~25 chunks (~2-3s each) for manageable prompt
-                    const TARGET_CHUNKS = 15;
-                    const wordsPerChunk = Math.max(1, Math.ceil(rawWords.length / TARGET_CHUNKS));
-                    timingRef = [];
-                    for (let w = 0; w < rawWords.length; w += wordsPerChunk) {
-                        const group = rawWords.slice(w, w + wordsPerChunk);
-                        timingRef.push({
-                            start: group[0].start,
-                            end: group[group.length - 1].end,
-                            text: group.map((g: any) => g.word || g.text || '').join(''),
-                        });
-                    }
-                } else {
-                    timingRef = rawSegs;
-                }
-
-                if (timingRef.length > 0) {
-                    subtitles = await refineSubtitles(chunk.text, timingRef, audioDuration);
-                } else {
-                    subtitles = alignScriptWithWords(chunk.text, rawSegs, audioDuration);
-                }
-
-                useStudioStore.getState().updateChunk(i, { subtitles });
+                const whisperSegments = await transcribeAudio(chunk.audioBlob);
+                const refined = await refineSubtitles(chunk.text, whisperSegments);
+                useStudioStore.getState().updateChunk(i, { subtitles: refined });
                 processed++;
                 setSubsProgress(Math.round((processed / totalToProcess) * 100));
 
                 // Delay between scenes to avoid Groq + Gemini rate limits
                 if (processed < totalToProcess) {
-                    await new Promise(r => setTimeout(r, 5000));
+                    await new Promise(r => setTimeout(r, 2000));
                 }
             }
             setSubsProgress(100);

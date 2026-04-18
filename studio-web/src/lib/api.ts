@@ -1373,32 +1373,46 @@ ${script.substring(0, 1500)}...
 
 // ── Whisper Transcription & Subtitle Alignment ────────────────────────────
 
-export async function transcribeAudio(audioBlob: Blob): Promise<{ segments: any[]; words: any[] }> {
-    const groqApiKey = useSettingsStore.getState().groqApiKey;
-    if (!groqApiKey) throw new Error('กรุณาใส่ Groq API Key ใน Settings');
+export async function transcribeAudio(audioBlob: Blob): Promise<any[]> {
+    const { whisperProvider, groqApiKey, openaiApiKey } = useSettingsStore.getState();
+    const isOpenAI = whisperProvider === 'openai';
+
+    if (isOpenAI && !openaiApiKey) {
+        throw new Error('กรุณาใส่ OpenAI API Key ในหน้า Settings เพื่อใช้งาน Whisper');
+    }
+    if (!isOpenAI && !groqApiKey) {
+        throw new Error('กรุณาใส่ Groq API Key ในหน้า Settings เพื่อใช้งาน Whisper');
+    }
 
     const form = new FormData();
     form.append('file', audioBlob, 'audio.wav');
-    form.append('model', 'whisper-large-v3');
+    form.append('model', isOpenAI ? 'whisper-1' : 'whisper-large-v3');
     form.append('response_format', 'verbose_json');
-    form.append('timestamp_granularities[]', 'word');
-    form.append('timestamp_granularities[]', 'segment');
+    // บังคับภาษาไทยเพื่อลดปัญหาการข้ามเสียงช่วงแรก
+    form.append('language', 'th');
+    form.append('prompt', 'นี่คือเสียงพูดบรรยายภาษาไทย เสียงชัดเจน');
 
-    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+    const url = isOpenAI 
+        ? 'https://api.openai.com/v1/audio/transcriptions'
+        : 'https://api.groq.com/openai/v1/audio/transcriptions';
+        
+    const apiKey = isOpenAI ? openaiApiKey : groqApiKey;
+
+    const res = await fetch(url, {
         method: 'POST',
         headers: {
-            'Authorization': `Bearer ${groqApiKey}`
+            'Authorization': `Bearer ${apiKey}`
         },
         body: form
     });
 
     if (!res.ok) {
         const error = await res.text();
-        throw new Error(`Groq API Error: ${error}`);
+        throw new Error(`${isOpenAI ? 'OpenAI' : 'Groq'} API Error: ${error}`);
     }
 
     const data = await res.json();
-    return { segments: data.segments || [], words: data.words || [] };
+    return data.segments;
 }
 
 /**

@@ -386,7 +386,56 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                         )}
                     </section>
 
-                    {/* ─ Section 4: Cloud Render ─ */}
+                    {/* ─ Section 4: Whisper (Subtitle) ─ */}
+                    <section className="p-6 rounded-2xl bg-[#1e293b]/50 border border-slate-800 text-sm mb-4">
+                        <h3 className="text-lg font-bold text-teal-400 mb-5 flex items-center gap-2">
+                            <span className="text-xl">📝</span> ระบบแปลงเสียงเป็นข้อความ (Whisper)
+                        </h3>
+
+                        <label className="block text-slate-400 mb-3">เลือกแบบ Provider</label>
+                        <div className="flex gap-4 mb-5 flex-wrap sm:flex-nowrap">
+                            {(["groq", "openai"] as const).map((p) => (
+                                <button
+                                    key={p}
+                                    onClick={() => s.setSettings({ whisperProvider: p })}
+                                    className={`flex-1 min-w-[120px] py-3 px-4 rounded-xl font-medium border transition-all flex items-center justify-center sm:justify-start gap-3 ${s.whisperProvider === p
+                                        ? "bg-[#111827] border-teal-500 text-white"
+                                        : "bg-[#111827] border-slate-800 text-slate-400 hover:bg-slate-800"
+                                        }`}
+                                >
+                                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${s.whisperProvider === p ? 'border-teal-500' : 'border-slate-600'}`}>
+                                        {s.whisperProvider === p && <div className="w-2 h-2 rounded-full bg-teal-500" />}
+                                    </div>
+                                    {p === "groq" ? "🚀 Groq (ฟรี)" : "🌟 OpenAI (เสถียรสุด)"}
+                                </button>
+                            ))}
+                        </div>
+
+                        {s.whisperProvider === "groq" && (
+                            <div className="mt-4 p-4 rounded-xl bg-[#111827] border border-slate-800">
+                                <label className="block text-slate-300 mb-2 font-medium flex items-center gap-2">Groq API Key</label>
+                                <input
+                                    type="password"
+                                    value={s.groqApiKey}
+                                    onChange={(e) => s.setSettings({ groqApiKey: e.target.value })}
+                                    placeholder="วาง API Key จาก groq.com"
+                                    className="w-full bg-[#0d1117] border border-slate-700 rounded-xl px-4 py-3 placeholder:text-slate-600 focus:outline-none focus:border-teal-500/50"
+                                />
+                                <p className="text-xs text-slate-500 mt-2">รุ่น whisper-large-v3 (วิเคราะห์เร็วมาก 1-2 วินาทีเสร็จ)</p>
+                            </div>
+                        )}
+
+                        {s.whisperProvider === "openai" && (
+                            <div className="mt-4 p-4 rounded-xl bg-[#111827] border border-slate-800">
+                                <label className="block text-slate-300 mb-2 font-medium flex items-center gap-2">OpenAI API Key <span className="text-xs text-slate-500 font-normal">(ใช้ร่วมกับกล่องบนสุดได้เลย)</span></label>
+                                <p className="text-sm text-slate-400">
+                                    ระบบจะดึง OpenAI Key จากการตั้งค่าอันบนสุดมาใช้โดยอัตโนมัติ 
+                                </p>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* ─ Section 5: Cloud Render ─ */}
                     <section className="p-6 rounded-2xl bg-[#1e1e2d] border border-slate-800 text-sm">
                         <h3 className="text-lg font-bold text-indigo-400 mb-5 flex items-center gap-2">
                             <span className="text-xl">🖥️</span> เครื่องเรนเดอร์ (Cloud Render)
@@ -438,6 +487,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     googleImageModel: state.googleImageModel,
                                     wavespeedApiKey: state.wavespeedApiKey,
                                     wavespeedImageModel: state.wavespeedImageModel,
+                                    whisperProvider: state.whisperProvider,
                                     groqApiKey: state.groqApiKey,
                                     cloudRenderApi: state.cloudRenderApi,
                                     hostGender: state.hostGender,

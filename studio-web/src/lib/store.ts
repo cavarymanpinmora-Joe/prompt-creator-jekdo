@@ -152,6 +152,7 @@ interface SettingsState {
     wavespeedApiKey: string;
     wavespeedImageModel: string;
     // Whisper Engine
+    whisperProvider: 'groq' | 'openai';
     groqApiKey: string;
     // Cloud Render
     cloudRenderApi: string;
@@ -186,6 +187,7 @@ export const useSettingsStore = create<SettingsState>()(
             googleImageModel: 'gemini-3.1-flash-image-preview',
             wavespeedApiKey: '',
             wavespeedImageModel: 'wavespeed-ai/z-image/turbo',
+            whisperProvider: 'groq',
             groqApiKey: '',
             cloudRenderApi: 'http://34.87.147.12:3001',
             autoShutdownEnabled: true,
@@ -225,6 +227,10 @@ export const useSettingsStore = create<SettingsState>()(
 
                 if (merged.googleImageModel === 'nano-banana-2' || merged.googleImageModel === 'gpt-image' || !merged.googleImageModel) {
                     merged.googleImageModel = 'gemini-3.1-flash-image-preview';
+                }
+
+                if (!merged.whisperProvider) {
+                    merged.whisperProvider = 'groq';
                 }
 
                 return merged;
