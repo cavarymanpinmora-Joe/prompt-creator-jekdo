@@ -25,7 +25,7 @@ const NAV_GROUPS = [
     },
 ];
 
-const INACTIVITY_LOGOUT_MS = 40 * 60 * 1000;
+const INACTIVITY_LOGOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 export default function Sidebar() {
     const pathname = usePathname();
