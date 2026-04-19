@@ -188,6 +188,7 @@ export default function ExportPage() {
     const [subPreview, setSubPreview] = useState<{ playing: boolean; sceneIdx: number; currentText: string; currentTime: number } | null>(null);
     const subPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
     const subPreviewTimerRef = useRef<number | null>(null);
+    const abortSubsRef = useRef<AbortController | null>(null);
 
     // Use proxy on Vercel to avoid Mixed Content (HTTPS -> HTTP) blocking
     const CLOUD_RENDER_API = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
@@ -308,6 +309,8 @@ export default function ExportPage() {
 
     async function handleGenerateSubtitles(forceRegenerate = false) {
         setGeneratingSubs(true); setError("");
+        abortSubsRef.current = new AbortController();
+        const signal = abortSubsRef.current.signal;
         try {
             const { transcribeAudio, generateSubtitlesWithFallback } = await import('@/lib/api');
             const latestChunks = useStudioStore.getState().parsedChunks;
@@ -340,6 +343,7 @@ export default function ExportPage() {
             }
             let processed = 0;
             for (let i = 0; i < latestChunks.length; i++) {
+                if (signal.aborted) throw new Error("ยกเลิกการสร้างโดยผู้ใช้แล้ว");
                 const chunk = latestChunks[i];
                 if (!chunk.audioBlob) continue;
                 if (!forceRegenerate && chunk.subtitles && chunk.subtitles.length > 0) continue;
@@ -349,7 +353,7 @@ export default function ExportPage() {
                     runId,
                     sceneIndex: i,
                     sceneText: chunk.text,
-                });
+                }, signal);
                 const audioDuration = whisperSegments.length > 0
                     ? Math.max(...whisperSegments.map((s: any) => s.end))
                     : undefined;
@@ -357,7 +361,7 @@ export default function ExportPage() {
                     runId,
                     sceneIndex: i,
                     sceneText: chunk.text,
-                });
+                }, signal);
                 useStudioStore.getState().updateChunk(i, { subtitles });
                 processed++;
                 setSubsProgress(Math.round((processed / totalToProcess) * 100));
@@ -1222,6 +1226,13 @@ export default function ExportPage() {
                                 className={`flex-1 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-all ${generatingSubs ? 'bg-orange-500/20 text-orange-400' : audioCount === 0 ? 'bg-white/5 text-white/30' : 'bg-orange-500 hover:bg-orange-600 text-white'}`}>
                                 {generatingSubs ? <><Loader2 size={13} className="animate-spin" /> {subsProgress > 0 ? `${subsProgress}%` : "กำลังดึงเวลา..."}</> : <><Wand2 size={13} /> สร้างซับไตเติ้ล</>}
                             </button>
+                            {generatingSubs && (
+                                <button onClick={() => { if (abortSubsRef.current) { abortSubsRef.current.abort(); abortSubsRef.current = null; } }}
+                                    className="px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-center transition-all bg-red-500/20 text-red-500 hover:bg-red-500/40 border border-red-500/30"
+                                    title="ยกเลิกการสร้าง">
+                                    ยกเลิก
+                                </button>
+                            )}
                             <button onClick={() => { if (window.confirm('ล้างซับไตเติ้ลทั้งหมด?')) { const chunks = useStudioStore.getState().parsedChunks; chunks.forEach((_, i) => updateChunk(i, { subtitles: [] })); setSubsProgress(0); } }} disabled={generatingSubs}
                                 className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition-all border ${generatingSubs ? 'bg-white/5 text-white/30 border-white/5' : 'bg-black/30 border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300'}`}
                                 title="ล้างซับไตเติ้ลทั้งหมด">

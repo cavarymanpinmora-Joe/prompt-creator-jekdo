@@ -1540,7 +1540,8 @@ async function _callWhisperApi(
     audioBlob: Blob,
     apiKey: string,
     url: string,
-    model: string
+    model: string,
+    abortSignal?: AbortSignal
 ): Promise<any[]> {
     const createForm = (includeWordTimestamps: boolean) => {
         const form = new FormData();
@@ -1562,6 +1563,7 @@ async function _callWhisperApi(
             method: 'POST',
             headers: { 'Authorization': `Bearer ${apiKey}` },
             body: createForm(includeWordTimestamps),
+            signal: abortSignal
         });
         if (!res.ok) {
             return { ok: false as const, error: await res.text() };
@@ -1761,7 +1763,8 @@ function _pushSubtitleDebug(stage: string, payload: Record<string, any>) {
  */
 export async function transcribeAudio(
     audioBlob: Blob,
-    debugContext?: { runId?: string; sceneIndex?: number; sceneText?: string }
+    debugContext?: { runId?: string; sceneIndex?: number; sceneText?: string },
+    abortSignal?: AbortSignal
 ): Promise<any[]> {
     const { whisperProvider, groqApiKey, openaiApiKey } = useSettingsStore.getState();
     const isOpenAI = whisperProvider === 'openai';
@@ -1801,7 +1804,7 @@ export async function transcribeAudio(
         const chunk = chunks[i];
         console.log(`[Subtitle] Transcribing chunk ${i + 1}/${chunks.length} (offset ${chunk.offsetSec.toFixed(1)}s)`);
 
-        const segments = await _callWhisperApi(chunk.blob, apiKey, apiUrl, model);
+        const segments = await _callWhisperApi(chunk.blob, apiKey, apiUrl, model, abortSignal);
         const rawSegments = _subtitleDebugSnapshotSegments(segments);
         const words = _extractWhisperWords(segments);
         const rawWords = _subtitleDebugSnapshotWords(words);
@@ -2140,7 +2143,7 @@ export function alignSegmentProportional(
 
 function _splitLongSubtitleEntries(
     subtitles: { text: string; start: number; end: number }[],
-    maxChars = 26
+    maxChars = 55
 ): { text: string; start: number; end: number }[] {
     const cleanText = (text: string) => text.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim();
     const cleanLen = (text: string) => Array.from(text.replace(/\s/g, '')).length;
@@ -2312,7 +2315,8 @@ function _splitLongSubtitleEntries(
     originalScript: string,
     whisperSegments: any[],
     audioDuration?: number,
-    debugContext?: { runId?: string; sceneIndex?: number; sceneText?: string }
+    debugContext?: { runId?: string; sceneIndex?: number; sceneText?: string },
+    abortSignal?: AbortSignal
  ): Promise<{ text: string; start: number; end: number }[]> {
     const candidates: {
         name: string;
@@ -2369,7 +2373,7 @@ function _splitLongSubtitleEntries(
 
     if (llmAvailable) {
         try {
-            const refined = await refineSubtitles(originalScript, whisperSegments, audioDuration);
+            const refined = await refineSubtitles(originalScript, whisperSegments, audioDuration, abortSignal);
             pushCandidate('llm_refine', refined);
             if (candidates[candidates.length - 1]?.subtitles?.length > 0) {
                 return finish('llm_refine', candidates[candidates.length - 1].subtitles);
@@ -2400,7 +2404,7 @@ function _splitLongSubtitleEntries(
 /**
  * Legacy Gemini-based subtitle refinement (kept as fallback).
  */
-export async function refineSubtitles(originalScript: string, whisperSegments: any[], audioDuration?: number): Promise<any[]> {
+export async function refineSubtitles(originalScript: string, whisperSegments: any[], audioDuration?: number, abortSignal?: AbortSignal): Promise<any[]> {
     const settings = useSettingsStore.getState();
     const { aiProvider, geminiApiKey, kieApiKey, wavespeedLlmApiKey } = settings;
 
@@ -2415,7 +2419,7 @@ Whisper Timing Reference (each entry shows when speech occurs):
 ${JSON.stringify(whisperSegments.map(s => ({ start: +s.start.toFixed(2), end: +s.end.toFixed(2), text: s.text })))}
 
 STRICT Rules:
-1. Split the Ground-Truth Script into SHORT phrases (15-50 Thai characters per phrase, max 50). Use ONLY the exact original words — do NOT use Whisper text.
+1. Split the Ground-Truth Script into MEDIUM-LONG phrases (30-80 Thai characters per phrase, max 80). Use ONLY the exact original words — do NOT use Whisper text.
 2. Each phrase's "start" MUST equal the previous phrase's "end" (NO gaps).
 3. Timestamps must be strictly increasing.
 4. The first phrase starts at the earliest Whisper start time.
@@ -2435,6 +2439,7 @@ STRICT Rules:
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${kieApiKey}` },
             body: JSON.stringify({ stream: false, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1 } }),
+            signal: abortSignal
         });
         if (!res.ok) throw new Error(`KIE ${res.status}: ${(await res.text()).substring(0, 200)}`);
         const data = await res.json();
@@ -2447,6 +2452,7 @@ STRICT Rules:
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${wavespeedLlmApiKey}` },
             body: JSON.stringify({ model: 'google/gemini-3-flash-preview', messages: [{ role: 'user', content: prompt }], max_tokens: 65536, response_format: { type: 'json_object' } }),
+            signal: abortSignal
         });
         if (!res.ok) throw new Error(`WaveSpeed ${res.status}: ${(await res.text()).substring(0, 200)}`);
         const data = await res.json();
@@ -2470,29 +2476,11 @@ STRICT Rules:
     // Remove empty subtitles
     subtitles = subtitles.filter(s => s.text.length > 0);
 
-    // Pre-roll table: เริ่ม 0.4s, เพิ่ม 0.2s ทุก 5 วินาที
-    //  0-4s → 0.4s    5-9s → 0.6s    10-14s → 0.8s    15-19s → 1.0s
-    // 20-24s → 1.2s   25-29s → 1.4s   30-34s → 1.6s    35-39s → 1.8s
-    // 40-44s → 2.0s   45-49s → 2.2s   50-54s → 2.4s    55-59s → 2.6s
-    // 60-64s → 2.8s   65s+ → 3.0s
-    const PRE_ROLL_TABLE: [number, number][] = [
-        [ 0, 0.4], [ 5, 0.6], [10, 0.8], [15, 1.0],
-        [20, 1.2], [25, 1.4], [30, 1.6], [35, 1.8],
-        [40, 2.0], [45, 2.2], [50, 2.4], [55, 2.6],
-        [60, 2.8], [65, 3.0],
-    ];
-    const getPreRoll = (t: number): number => {
-        let preRoll = PRE_ROLL_TABLE[0][1];
-        for (const [threshold, val] of PRE_ROLL_TABLE) {
-            if (t >= threshold) preRoll = val;
-            else break;
-        }
-        return preRoll;
-    };
+    // Flat Pre-roll offset: 0.4s (คงที่เท่ากันทั้งคลิปตามที่คุณต้องการ)
+    const PRE_ROLL = 0.4;
     for (let i = 0; i < subtitles.length; i++) {
-        const preRoll = getPreRoll(subtitles[i].start);
-        subtitles[i].start = Math.max(0, subtitles[i].start - preRoll);
-        subtitles[i].end = Math.max(subtitles[i].start + 0.3, subtitles[i].end - preRoll);
+        subtitles[i].start = Math.max(0, subtitles[i].start - PRE_ROLL);
+        subtitles[i].end = Math.max(subtitles[i].start + 0.3, subtitles[i].end - PRE_ROLL);
     }
 
     for (let i = 0; i < subtitles.length; i++) {
