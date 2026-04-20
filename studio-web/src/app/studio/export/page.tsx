@@ -1594,7 +1594,7 @@ export default function ExportPage() {
                                             textAlign: 'center',
                                             animation: ost.glowEffect ? 'breathingGlow 2s ease-in-out infinite' : 'none',
                                         }}
-                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
+                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md group-hover:border-violet-400 transition-colors"
                                     >
                                         {parsedChunks[selectedChunkIndex]?.cue || 'On-Screen Text'}
                                     </div>
@@ -1626,7 +1626,7 @@ export default function ExportPage() {
                                             textAlign: 'center',
                                             animation: ost2.glowEffect ? 'breathingGlow 2s ease-in-out infinite' : 'none',
                                         }}
-                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
+                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md group-hover:border-violet-400 transition-colors"
                                     >
                                         {parsedChunks[0]?.cue2}
                                     </div>
@@ -1658,7 +1658,7 @@ export default function ExportPage() {
                                             textAlign: 'center',
                                             animation: ost3.glowEffect ? 'breathingGlow 2s ease-in-out infinite' : 'none',
                                         }}
-                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md bg-black/10 backdrop-blur-sm group-hover:border-violet-400 transition-colors"
+                                        className="font-bold px-3 py-1.5 border border-dashed border-white/60 rounded-md group-hover:border-violet-400 transition-colors"
                                     >
                                         {parsedChunks[0]?.cue3}
                                     </div>
@@ -1680,7 +1680,7 @@ export default function ExportPage() {
                                     className="text-center group flex justify-center"
                                 >
                                     <span style={{ fontFamily: `"${subtitleFont}", sans-serif`, fontSize: `${subtitleFontSize}px` }}
-                                        className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow backdrop-blur-sm border border-transparent group-hover:border-white/30 transition-colors">
+                                        className="text-white/70 bg-black/50 px-3 py-1 rounded-md text-shadow border border-transparent group-hover:border-white/30 transition-colors">
                                         ซับไตเติ้ล ตัวอย่าง / Subtitle Preview
                                     </span>
                                 </div>

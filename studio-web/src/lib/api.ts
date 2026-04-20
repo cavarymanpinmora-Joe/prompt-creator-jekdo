@@ -602,6 +602,7 @@ Negative Prompt: "(กำหนดรายการสิ่งที่ห้�
 export function buildFashionPrompt(params: {
     productCategory: string;
     bottomPairing?: string;
+    customBottom?: string;
     scene?: string;
     mood?: string;
     accessories?: string[];
@@ -612,6 +613,7 @@ export function buildFashionPrompt(params: {
     const {
         productCategory,
         bottomPairing,
+        customBottom,
         scene,
         mood,
         accessories = [],
@@ -632,6 +634,11 @@ export function buildFashionPrompt(params: {
         '\u0e43\u0e19\u0e1a\u0e49\u0e32\u0e19\u0e21\u0e34\u0e19\u0e34\u0e21\u0e2d\u0e25': 'minimalist modern home interior, neutral tones',
         '\u0e2a\u0e15\u0e39\u0e14\u0e34\u0e42\u0e2d\u0e02\u0e32\u0e27': 'clean white studio, soft diffused lighting, seamless backdrop',
         '\u0e15\u0e25\u0e32\u0e14\u0e19\u0e31\u0e14\u0e2a\u0e32\u0e22': 'vibrant morning weekend market, lifestyle atmosphere',
+        'สวนในโรงแรม': 'lush hotel garden, tropical plants, sunlit pathways, resort atmosphere',
+        'ลอบบี้โรงแรม': 'luxury hotel lobby, marble floors, elegant interior, sophisticated ambiance',
+        'สนามบิน': 'modern international airport terminal, glass walls, clean architecture, travel setting',
+        'ริมสระว่ายน้ำ': 'resort poolside, crystal blue water reflection, tropical luxury, golden afternoon light',
+        'ตรอกซอยวินเทจ': 'vintage street alley, old town architecture, warm brick walls, artistic urban setting',
     };
     const sceneEn = scene && sceneMap[scene] ? sceneMap[scene] : (scene || 'mountain view cafe balcony, clean airy background');
 
@@ -656,60 +663,55 @@ export function buildFashionPrompt(params: {
         ? accItems.join(', ')
         : (accessories.includes('Auto match') ? 'minimal jewelry (thin earrings, dainty necklace, small ring)' : '');
 
+    const effectiveBottom = bottomPairing === 'Custom...' ? (customBottom || '') : bottomPairing;
+
     const lines: string[] = [
         `[TASK — FASHION VIRTUAL TRY-ON]`,
         `You have been given two labeled reference images above.`,
         `- The image labeled "Reference Image 1 — PRODUCT / CLOTHING" shows the garment/outfit to wear.`,
         `- The image labeled "Reference Image 2 — MODEL / PERSON" shows the person whose identity must be preserved.`,
-        ``,
         `Your task: Generate a single photorealistic fashion photo of the PERSON from Reference Image 2, dressed in the COMPLETE OUTFIT from Reference Image 1.`,
-        ``,
         `[IDENTITY LOCK — use the PERSON from Reference Image 2]`,
         `Preserve EXACTLY: face shape, skin tone, hair color, hair length, hair style, eye shape, nose shape, lip shape, and every unique facial feature.`,
         `If dental braces are visible in Reference Image 2, they MUST appear in the output — do NOT remove or hide them.`,
         `Do NOT apply AI face smoothing, AI beautification, or over-retouching. Keep the person looking real and authentic.`,
-        ``,
         `[CLOTHING LOCK — use the OUTFIT from Reference Image 1]`,
         `The outfit MUST match Reference Image 1 with 100% fidelity.`,
         `Preserve: exact color(s), exact print/pattern, exact fabric texture, exact cut and silhouette, exact sleeve length, exact waistline, exact neckline.`,
         `Do NOT redesign, reinterpret, recolor, or simplify any part of the garment.`,
         `Do NOT add or remove any garment elements that are not visible in Reference Image 1.`,
-        ``,
         `[FRAMING]`,
         `${framing}. 9:16 portrait format. 35mm–50mm lens look. Eye-level camera angle. Center-weighted composition.`,
-        ``,
         `[POSE]`,
         `${posePromptEn || 'Natural standing pose, relaxed posture.'}`,
     ];
 
-    if (bottomPairing && bottomPairing !== 'Auto (\u0e15\u0e32\u0e21 Ref 1)' && bottomPairing !== 'Auto (AI \u0e40\u0e25\u0e37\u0e2d\u0e01)') {
-        lines.push(``, `[BOTTOM PAIRING]`, `Pair the top with: ${bottomMap[bottomPairing] || bottomPairing}.`);
+    if (effectiveBottom && effectiveBottom !== 'Auto (AI เลือก)') {
+        lines.push(`[BOTTOM PAIRING]`, `Pair the top with: ${bottomMap[effectiveBottom] || effectiveBottom}.`);
     }
 
+
     lines.push(
-        ``,
         `[SCENE & LIGHTING]`,
         `Location: ${sceneEn}.`,
         `Lighting: natural soft daylight, 9:30–11:00 AM quality, 45-degree front-side light. Face must be bright, glowing, and evenly lit. No harsh shadows under eyes or cheeks.`,
         `Background: slightly soft depth-of-field (bokeh), subject clearly separated from background. Background must not compete with the outfit.`
     );
 
-    if (moodEn) lines.push(``, `[MOOD & EXPRESSION]`, moodEn);
+    if (moodEn) lines.push(`[MOOD & EXPRESSION]`, moodEn);
 
     if (accEn || isUGC) {
-        lines.push(``, `[STYLING]`);
+        lines.push(`[STYLING]`);
         if (accEn) lines.push(`Accessories: ${accEn}.`);
         lines.push(isUGC ? `Natural makeup, casual hair — authentic UGC lifestyle look.` : `Makeup: fresh Korean glow, glossy lips, soft natural wavy hair.`);
     }
 
-    if (extraDetails?.trim()) lines.push(``, `[ADDITIONAL STYLING]`, extraDetails.trim());
+    if (extraDetails?.trim()) lines.push(`[ADDITIONAL STYLING]`, extraDetails.trim());
 
     lines.push(
-        ``,
         `[TECHNICAL SPECS]`,
         `Photorealistic commercial fashion photography. High detail. Skin texture natural. Outfit texture visible.`,
         `Output: 9:16 portrait. No watermarks. No text overlays.`,
-        ``,
         `[NEGATIVE — STRICTLY FORBIDDEN]`,
         `No cropped limbs. No face alteration or AI beautification. No removal of dental braces. No outfit redesign or color change. No added items not in Reference Image 1. No harsh shadows. No blurry subject. No duplicate body parts. No morphed face.`
     );

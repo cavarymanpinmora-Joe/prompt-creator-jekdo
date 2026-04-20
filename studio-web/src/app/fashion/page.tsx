@@ -17,14 +17,15 @@ import type {
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const PRODUCT_CATEGORIES: ProductCategory[] = [
-    'เสื้อตัวเดียว', 'ชุดเซ็ตขาสั้น', 'ชุดเซ็ตขายาว',
+    'เสื้อตัวเดียว', 'ชุดเซ็ตขาสั้น', 'ชุดเซ็ตขายาว', 'ชุดเซ็ตกระโปรง',
     'กางเกง', 'กระโปรง', 'ชุดเดรส',
 ];
 const BOTTOM_PAIRINGS: BottomPairing[] = [
-    'กางเกงยีนขาว', 'กางเกงขาสั้นสีดำ', 'กระโปรงมินิ', 'กางเกงสีครีม', 'Auto (AI เลือก)',
+    'กางเกงยีนขาว', 'กางเกงขาสั้นสีดำ', 'กระโปรงมินิ', 'กางเกงสีครีม', 'Auto (AI เลือก)', 'Custom...',
 ];
 const SCENE_PRESETS: ScenePreset[] = [
-    'คาเฟ่ balcony', 'ริมทะเล', 'ในบ้านมินิมอล', 'สตูดิโอขาว', 'ตลาดนัดสาย', 'Custom...',
+    'คาเฟ่ balcony', 'ริมทะเล', 'ในบ้านมินิมอล', 'สตูดิโอขาว', 'ตลาดนัดสาย',
+    'สวนในโรงแรม', 'ลอบบี้โรงแรม', 'สนามบิน', 'ริมสระว่ายน้ำ', 'ตรอกซอยวินเทจ', 'Custom...',
 ];
 const MOODS: Mood[] = ['สนุก/มีความสุข', 'มั่นใจ', 'สบายๆ ธรรมชาติ', 'Professional', 'Auto'];
 const ACCESSORIES: Accessory[] = ['Minimal Jewelry', 'Smartwatch', 'Bag', 'Auto match'];
@@ -107,6 +108,7 @@ interface SlotProps {
     // Shared form settings
     productCategory: ProductCategory | '';
     bottomPairing: BottomPairing | '';
+    customBottom: string;
     scene: ScenePreset | '';
     customScene: string;
     mood: Mood | '';
@@ -122,7 +124,7 @@ interface SlotProps {
     wavespeedApiKey: string;
 }
 
-function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, customScene, mood, accessories, extraDetails, pose, imageSize, isUGC, fashionImageProvider, imageApiKey, kieApiKey, wavespeedApiKey }: SlotProps) {
+function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, customBottom, scene, customScene, mood, accessories, extraDetails, pose, imageSize, isUGC, fashionImageProvider, imageApiKey, kieApiKey, wavespeedApiKey }: SlotProps) {
     const productInputRef = useRef<HTMLInputElement>(null);
     const modelInputRef = useRef<HTMLInputElement>(null);
     const directPhotoRef = useRef<HTMLInputElement>(null);
@@ -200,7 +202,7 @@ function FashionSlot({ slot, onUpdate, productCategory, bottomPairing, scene, cu
         try {
             const finalScene = scene === 'Custom...' ? customScene : scene;
             const selectedPose = FASHION_POSES.find(p => p.id === pose);
-            const prompt = buildFashionPrompt({ productCategory, bottomPairing: bottomPairing || undefined, scene: finalScene || undefined, mood: mood || undefined, accessories, extraDetails, posePromptEn: selectedPose?.promptEn || '', isUGC });
+            const prompt = buildFashionPrompt({ productCategory, bottomPairing: bottomPairing || undefined, customBottom, scene: finalScene || undefined, mood: mood || undefined, accessories, extraDetails, posePromptEn: selectedPose?.promptEn || '', isUGC });
             const refImages = [parseDataUrl(slot.productImageDataUrl), parseDataUrl(slot.modelImageDataUrl)];
             const resultUrl = await generateFashionImage({ prompt, aspect: '9:16', refImages, provider: fashionImageProvider, apiKey: imageApiKey, imageSize });
             upd({ imageJob: { status: 'done', resultUrl, error: null }, selectedImageUrl: resultUrl });
@@ -531,6 +533,7 @@ export default function FashionPage() {
     // ── Shared Form ───────────────────────────────────────────────────────────
     const [productCategory, setProductCategory] = useState<ProductCategory | ''>('');
     const [bottomPairing, setBottomPairing] = useState<BottomPairing | ''>('');
+    const [customBottom, setCustomBottom] = useState('');
     const [scene, setScene] = useState<ScenePreset | ''>('');
     const [customScene, setCustomScene] = useState('');
     const [mood, setMood] = useState<Mood | ''>('');
@@ -555,7 +558,7 @@ export default function FashionPage() {
         if (!productCategory) return alert('กรุณาเลือกประเภทสินค้า');
         const finalScene = scene === 'Custom...' ? customScene : scene;
         const selectedPose = FASHION_POSES.find(p => p.id === pose);
-        const prompt = buildFashionPrompt({ productCategory, bottomPairing: bottomPairing || undefined, scene: finalScene || undefined, mood: mood || undefined, accessories, extraDetails, posePromptEn: selectedPose?.promptEn || '', isUGC });
+        const prompt = buildFashionPrompt({ productCategory, bottomPairing: bottomPairing || undefined, customBottom, scene: finalScene || undefined, mood: mood || undefined, accessories, extraDetails, posePromptEn: selectedPose?.promptEn || '', isUGC });
         copyToClipboard(prompt, 'image');
     };
 
@@ -694,6 +697,9 @@ export default function FashionPage() {
                                         </button>
                                     ))}
                                 </div>
+                                {bottomPairing === 'Custom...' && (
+                                    <input type="text" value={customBottom} onChange={e => setCustomBottom(e.target.value)} placeholder="พิมพ์กางเกง/กระโปรงที่ต้องการ..." className="bg-white/5 border border-violet-500/30 rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-violet-400 transition-colors" />
+                                )}
                             </div>
                         )}
 
@@ -801,6 +807,7 @@ export default function FashionPage() {
                                 onUpdate={updateSlot}
                                 productCategory={productCategory}
                                 bottomPairing={bottomPairing}
+                                customBottom={customBottom}
                                 scene={scene}
                                 customScene={customScene}
                                 mood={mood}
