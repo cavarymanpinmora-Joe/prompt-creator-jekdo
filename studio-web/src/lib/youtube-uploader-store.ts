@@ -84,13 +84,13 @@ export const useYoutubeUploaderStore = create<YoutubeUploaderState>()(
             })),
             queueUpload: (id) => set((state) => ({
                 uploads: state.uploads.map((upload) => (
-                    upload.id === id ? { ...upload, status: 'queued', error: '', updatedAt: Date.now() } : upload
+                    upload.id === id ? { ...upload, status: 'queued' as const, error: '', updatedAt: Date.now() } : upload
                 )),
             })),
             markUploaded: (id) => set((state) => {
                 const updatedAt = Date.now();
                 const nextUploads = state.uploads.map((upload) => (
-                    upload.id === id ? { ...upload, status: 'uploaded', error: '', updatedAt } : upload
+                    upload.id === id ? { ...upload, status: 'uploaded' as const, error: '', updatedAt } : upload
                 ));
                 const updatedUpload = nextUploads.find((upload) => upload.id === id);
                 if (updatedUpload) {
@@ -102,7 +102,7 @@ export const useYoutubeUploaderStore = create<YoutubeUploaderState>()(
             }),
             markFailed: (id, error) => set((state) => ({
                 uploads: state.uploads.map((upload) => (
-                    upload.id === id ? { ...upload, status: 'failed', error, updatedAt: Date.now() } : upload
+                    upload.id === id ? { ...upload, status: 'failed' as const, error, updatedAt: Date.now() } : upload
                 )),
             })),
             removeUpload: (id) => set((state) => ({
