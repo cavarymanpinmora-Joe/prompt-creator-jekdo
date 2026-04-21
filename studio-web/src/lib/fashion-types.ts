@@ -171,13 +171,13 @@ export interface FashionVideoJobState {
 /**
  * WALK — Lateral tracking shot, model walks toward camera
  */
-export const VIDEO_PROMPT_WALK = `Female model from reference image. 9:16 vertical portrait. 6 seconds.
-CAMERA: Handheld Vlog/BTS style follow-cam. The camera slowly tracks backward or pans naturally as if a cameraman is walking slightly ahead of the model. Authentic, slightly imperfect organic movement.
-ACTION: Model walks forward naturally at a real-time pace (NOT slow motion). She looks around the environment naturally. During the walk, she briefly glances at the camera with a subtle, relaxed expression, then naturally looks away again. She also performs a quick, natural gesture: reaching up to gently tuck a strand of hair behind her ear. It feels like a candid, behind-the-scenes street style moment.
-EXPRESSION: Soft, relaxed, and highly realistic. Lips are softly closed with a subtle pleasant look. Eyes shift naturally with her head movement, occasionally meeting the lens briefly before looking away. No forced smiles, no stiffness. Facial features remain stable and anatomically correct throughout.
-LIGHTING: Natural, atmospheric daylight matching the environment.
-FABRIC: Fabric flows naturally with her walking momentum and slight breeze.
-NEGATIVE: slow motion, slomo, unbroken eye contact, staring intensely at camera, robotic camera, tripod, locked-on tracking, spinning, orbit camera, touching outfit, side-profile over 1s, static freeze, gait stutter, step hesitation, mid-clip pose transition, blank expression, forced smile, creepy smile, toothy grimace, opening mouth, talking, distorted face, morphing features.`;
+export const VIDEO_PROMPT_WALK = `Female model from reference image. Face and outfit locked exactly to reference. 9:16 vertical portrait. 6 seconds.
+CAMERA: Handheld Vlog/BTS style follow-cam. The camera slowly tracks backward or pans naturally as if a cameraman is walking slightly ahead of the model. Authentic organic movement.
+ACTION: Model walks forward naturally toward the camera at a real-time pace.
+EXPRESSION: Face is completely stable and identical to reference image. Neutral, relaxed, and highly realistic. No forced smiles, no stiffness. Facial features remain locked and anatomically correct throughout.
+LIGHTING: Natural, atmospheric daylight matching the environment. Bright face. Even skin tone throughout.
+FABRIC: Fabric flows naturally with her walking momentum.
+NEGATIVE: slow motion, slomo, spinning, orbit camera, touching outfit, mid-clip pose transition, forced smile, creepy smile, toothy grimace, opening mouth, talking, distorted face, morphing features, changing face, changing identity.`;
 
 /**
  * ZOOM — Product detail reveal with close-in camera choreography
