@@ -175,56 +175,21 @@ export default function StatusPage() {
         return () => clearInterval(timer);
     }, [shutdownCountdown > 0]);
 
-    // Polling + live clock
+    // Live clock (polling is handled by global RenderPollingProvider)
     useEffect(() => {
-        let hadActiveJobs = false;
         const clockInterval = setInterval(() => setNow(Date.now()), 1000);
-        const pollInterval = setInterval(async () => {
-            const allJobs = useRenderQueueStore.getState().jobs;
-            const activeJobs = allJobs.filter(
-                j => j.status !== 'completed' && j.status !== 'failed'
-            );
+        return () => clearInterval(clockInterval);
+    }, []);
 
-            // Track if we had active jobs before
-            if (activeJobs.length > 0) hadActiveJobs = true;
-
-            for (const job of activeJobs) {
-                try {
-                    const res = await fetch(`${CLOUD_RENDER_API}/status/${job.jobId}`);
-                    if (res.ok) {
-                        const data = await res.json();
-
-                        // Track startedAt เมื่อ job เปลี่ยนสถานะเป็น active ครั้งแรก
-                        const patch: Partial<import("@/lib/store").RenderJob> = {
-                            status: data.state,
-                            progress: data.progress || 0,
-                            error: data.error,
-                            gdriveUrl: data.gdriveUrl,
-                            downloadUrl: data.downloadUrl ? `${CLOUD_RENDER_API}${data.downloadUrl}` : undefined,
-                        };
-
-                        if (data.state === 'active' && !job.startedAt) {
-                            patch.startedAt = Date.now();
-                        }
-                        if ((data.state === 'completed' || data.state === 'failed') && !job.completedAt) {
-                            patch.completedAt = Date.now();
-                        }
-
-                        useRenderQueueStore.getState().updateJob(job.jobId, patch);
-                    }
-                } catch { /* silent */ }
-            }
-
-            // Auto-shutdown: all jobs just finished
-            const { autoShutdownEnabled: autoOn } = useSettingsStore.getState();
-            const updatedJobs = useRenderQueueStore.getState().jobs;
-            const stillActive = updatedJobs.filter(j => j.status !== 'completed' && j.status !== 'failed');
-            if (autoOn && hadActiveJobs && stillActive.length === 0 && updatedJobs.length > 0) {
-                hadActiveJobs = false;
+    // Listen for "render-all-done" event from global polling provider (auto-shutdown)
+    useEffect(() => {
+        function handleAllDone() {
+            if (useSettingsStore.getState().autoShutdownEnabled) {
                 setShutdownCountdown(480); // 8 minute countdown before shutdown
             }
-        }, 5000);
-        return () => { clearInterval(clockInterval); clearInterval(pollInterval); };
+        }
+        window.addEventListener('render-all-done', handleAllDone);
+        return () => window.removeEventListener('render-all-done', handleAllDone);
     }, []);
 
     // แยก active jobs (max 2) และ jobs อื่นๆ
