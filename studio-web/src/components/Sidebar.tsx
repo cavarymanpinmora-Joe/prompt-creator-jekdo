@@ -14,6 +14,7 @@ const NAV_GROUPS = [
         label: 'TOOLS',
         items: [
             { href: '/story', icon: '✨', label: 'Prompt Engine' },
+            { href: '/youtube', icon: '📺', label: 'YouTube' },
         ],
     },
     {
