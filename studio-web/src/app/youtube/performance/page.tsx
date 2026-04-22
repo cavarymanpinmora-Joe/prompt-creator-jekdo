@@ -2,7 +2,7 @@
 
 import { FormEvent, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, ChevronDown, ChevronUp, Eye, Plus, ThumbsUp, Trash2, TrendingUp } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronUp, Eye, Loader2, Plus, RefreshCw, ThumbsUp, Trash2, TrendingUp, Youtube } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
@@ -42,6 +42,43 @@ export default function YoutubePerformancePage() {
     const [error, setError] = useState('');
 
     const [expandedId, setExpandedId] = useState<string | null>(null);
+    const [syncing, setSyncing] = useState(false);
+    const [syncMsg, setSyncMsg] = useState('');
+
+    async function handleSyncFromYouTube() {
+        if (!activeWorkspace) return;
+        setSyncing(true);
+        setSyncMsg('');
+        try {
+            const res = await fetch('/api/youtube/videos?max=50');
+            const data = await res.json();
+            if (!data.connected) { setSyncMsg('YouTube ยังไม่ได้เชื่อมต่อ'); return; }
+            if (!data.videos || data.videos.length === 0) { setSyncMsg('ไม่พบวิดีโอในช่อง'); return; }
+
+            const existingTitles = new Set(workspaceEntries.map((e) => e.title));
+            let added = 0;
+            for (const v of data.videos) {
+                if (!existingTitles.has(v.title)) {
+                    addEntry({
+                        workspaceId: activeWorkspace.id,
+                        title: v.title,
+                        publishedDate: v.publishedAt ? v.publishedAt.split('T')[0] : '',
+                        views: v.views,
+                        likes: v.likes,
+                        comments: v.comments,
+                        format: v.duration && v.duration.match(/PT\d+S$/) ? 'Shorts' : 'Long-form',
+                    });
+                    added++;
+                }
+            }
+            setSyncMsg(added > 0 ? `เพิ่ม ${added} วิดีโอจาก YouTube สำเร็จ!` : 'ข้อมูลครบแล้ว ไม่มีวิดีโอใหม่');
+        } catch (err) {
+            setSyncMsg('เกิดข้อผิดพลาดในการ sync');
+            console.error(err);
+        } finally {
+            setSyncing(false);
+        }
+    }
 
     function handleAdd(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -70,8 +107,20 @@ export default function YoutubePerformancePage() {
                 <p className="text-[11px] uppercase tracking-[0.28em] text-white/25">Performance Log</p>
                 <h1 className="mt-2 text-3xl font-black text-white">Video Performance Log</h1>
                 <p className="mt-3 max-w-4xl text-sm leading-6 text-white/55">
-                    บันทึกผลลัพธ์ของทุกคลิปที่ลง — views, CTR, retention, engagement — เพื่อเรียนรู้ว่า format/หัวข้อ/pillar ไหนเวิร์กจริง เมื่อเชื่อม YouTube API จะดึงข้อมูลอัตโนมัติ
+                    บันทึกผลลัพธ์ของทุกคลิปที่ลง — views, CTR, retention, engagement — เพื่อเรียนรู้ว่า format/หัวข้อ/pillar ไหนเวิร์กจริง
                 </p>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={handleSyncFromYouTube}
+                        disabled={syncing || !activeWorkspace}
+                        className="inline-flex items-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                    >
+                        {syncing ? <Loader2 size={16} className="animate-spin" /> : <Youtube size={16} />}
+                        {syncing ? 'กำลัง Sync...' : 'Sync from YouTube'}
+                    </button>
+                    {syncMsg && <span className="text-xs text-white/50">{syncMsg}</span>}
+                </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

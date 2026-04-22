@@ -1,8 +1,8 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CalendarClock, CheckCircle2, Clock3, FileVideo, Plus, Trash2, UploadCloud } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, Clock3, FileVideo, Loader2, Plus, Trash2, UploadCloud, Youtube } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeUploaderStore, YoutubePrivacy, YoutubeUploadStatus } from '@/lib/youtube-uploader-store';
 
@@ -31,7 +31,7 @@ function formatTime(ts: number) {
 export default function YoutubeUploaderPage() {
     const { activeWorkspace } = useUserWorkspaces();
 
-    const { uploads, addDraft, updateUpload, queueUpload, removeUpload } = useYoutubeUploaderStore();
+    const { uploads, addDraft, updateUpload, queueUpload, markUploaded, markFailed, removeUpload } = useYoutubeUploaderStore();
     const workspaceUploads = uploads.filter((u) => activeWorkspace && u.workspaceId === activeWorkspace.id);
 
     const [title, setTitle] = useState('');
@@ -44,6 +44,11 @@ export default function YoutubeUploaderPage() {
     const [playlist, setPlaylist] = useState('');
     const [error, setError] = useState('');
 
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [videoFile, setVideoFile] = useState<File | null>(null);
+    const [uploadingId, setUploadingId] = useState<string | null>(null);
+    const [uploadFileMap, setUploadFileMap] = useState<Record<string, File>>({});
+
     function resetForm() {
         setTitle(''); setDescription(''); setTags('');
         setVideoPath(''); setThumbnailPath('');
@@ -55,18 +60,63 @@ export default function YoutubeUploaderPage() {
         e.preventDefault();
         if (!activeWorkspace) { setError('กรุณาสร้าง workspace ก่อนที่หน้า Channels'); return; }
         if (!title.trim()) { setError('กรุณาใส่ Title'); return; }
+        const newId = crypto.randomUUID ? crypto.randomUUID() : `yt-upload-${Date.now()}`;
         addDraft({
             workspaceId: activeWorkspace.id,
             title: title.trim(),
             description,
             tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
-            videoPath,
+            videoPath: videoFile ? videoFile.name : videoPath,
             thumbnailPath,
             privacy,
             scheduledFor,
             playlist,
         });
+        if (videoFile) {
+            const latestUploads = useYoutubeUploaderStore.getState().uploads;
+            const newest = latestUploads[0];
+            if (newest) {
+                setUploadFileMap((prev) => ({ ...prev, [newest.id]: videoFile }));
+            }
+        }
         resetForm();
+        setVideoFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+
+    async function handleUploadToYouTube(uploadId: string) {
+        const upload = uploads.find((u) => u.id === uploadId);
+        if (!upload) return;
+
+        const file = uploadFileMap[uploadId];
+        if (!file) {
+            markFailed(uploadId, 'ไม่พบไฟล์วิดีโอ กรุณาลบและสร้าง draft ใหม่พร้อมแนบไฟล์');
+            return;
+        }
+
+        setUploadingId(uploadId);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('title', upload.title);
+            formData.append('description', upload.description);
+            formData.append('tags', upload.tags.join(','));
+            formData.append('privacy', upload.privacy === 'scheduled' ? 'private' : upload.privacy);
+
+            const res = await fetch('/api/youtube/upload', { method: 'POST', body: formData });
+            const data = await res.json();
+
+            if (data.success) {
+                markUploaded(uploadId);
+                setUploadFileMap((prev) => { const next = { ...prev }; delete next[uploadId]; return next; });
+            } else {
+                markFailed(uploadId, data.error || 'Upload failed');
+            }
+        } catch (err) {
+            markFailed(uploadId, err instanceof Error ? err.message : 'Upload error');
+        } finally {
+            setUploadingId(null);
+        }
     }
 
     const draftCount = workspaceUploads.filter((u) => u.status === 'draft').length;
@@ -141,7 +191,21 @@ export default function YoutubeUploaderPage() {
                             {privacy === 'scheduled' && (
                                 <div><label className={labelClass}>Schedule Date/Time</label><input type="datetime-local" value={scheduledFor} onChange={(e) => setScheduledFor(e.target.value)} className={inputClass} /></div>
                             )}
-                            <div><label className={labelClass}>Video Path</label><input value={videoPath} onChange={(e) => setVideoPath(e.target.value)} className={inputClass} placeholder="C:\renders\output.mp4 (จะเชื่อมกับ render output ภายหลัง)" /></div>
+                            <div>
+                                <label className={labelClass}>Video File</label>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="video/*"
+                                    onChange={(e) => {
+                                        const f = e.target.files?.[0] || null;
+                                        setVideoFile(f);
+                                        if (f) setVideoPath(f.name);
+                                    }}
+                                    className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/60 file:mr-3 file:rounded-lg file:border-0 file:bg-red-500/15 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-red-200 hover:file:bg-red-500/25"
+                                />
+                                {videoFile && <p className="mt-1 text-[11px] text-white/30">{(videoFile.size / 1024 / 1024).toFixed(1)} MB</p>}
+                            </div>
                             <div><label className={labelClass}>Thumbnail Path</label><input value={thumbnailPath} onChange={(e) => setThumbnailPath(e.target.value)} className={inputClass} placeholder="C:\renders\thumb.jpg" /></div>
                             {error && <p className="text-xs text-red-300">{error}</p>}
                             <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-4 py-3 text-sm font-semibold text-white transition hover:from-blue-500 hover:to-cyan-500"><Plus size={16} />Save Draft</button>
@@ -189,6 +253,26 @@ export default function YoutubeUploaderPage() {
                                         <div className="flex shrink-0 flex-col gap-2">
                                             {upload.status === 'draft' && (
                                                 <button type="button" onClick={() => queueUpload(upload.id)} className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-[11px] font-semibold text-blue-200 transition hover:bg-blue-500/20">Queue</button>
+                                            )}
+                                            {upload.status === 'queued' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleUploadToYouTube(upload.id)}
+                                                    disabled={uploadingId === upload.id}
+                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                                                >
+                                                    {uploadingId === upload.id ? <Loader2 size={12} className="animate-spin" /> : <Youtube size={12} />}
+                                                    {uploadingId === upload.id ? 'Uploading...' : 'Upload to YouTube'}
+                                                </button>
+                                            )}
+                                            {upload.status === 'failed' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { queueUpload(upload.id); }}
+                                                    className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/20"
+                                                >
+                                                    Retry
+                                                </button>
                                             )}
                                             <button type="button" onClick={() => removeUpload(upload.id)} className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-[11px] text-red-200 transition hover:bg-red-500/20"><Trash2 size={12} /></button>
                                         </div>
