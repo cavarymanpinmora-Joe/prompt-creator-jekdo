@@ -2,7 +2,7 @@
 
 import { FormEvent, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CalendarClock, CheckCircle2, Clock3, FileVideo, Loader2, Plus, Trash2, UploadCloud, Youtube } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, Clock3, FileVideo, ImageIcon, Loader2, Plus, Trash2, UploadCloud, X, Youtube } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeUploaderStore, YoutubePrivacy, YoutubeUploadStatus } from '@/lib/youtube-uploader-store';
 
@@ -45,15 +45,23 @@ export default function YoutubeUploaderPage() {
     const [error, setError] = useState('');
 
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const thumbInputRef = useRef<HTMLInputElement>(null);
     const [videoFile, setVideoFile] = useState<File | null>(null);
+    const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+    const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
     const [uploadingId, setUploadingId] = useState<string | null>(null);
     const [uploadFileMap, setUploadFileMap] = useState<Record<string, File>>({});
+    const [thumbFileMap, setThumbFileMap] = useState<Record<string, File>>({});
+    const [thumbPreviewMap, setThumbPreviewMap] = useState<Record<string, string>>({});
 
     function resetForm() {
         setTitle(''); setDescription(''); setTags('');
         setVideoPath(''); setThumbnailPath('');
         setPrivacy('private'); setScheduledFor('');
         setPlaylist(''); setError('');
+        setThumbnailFile(null);
+        if (thumbnailPreview) URL.revokeObjectURL(thumbnailPreview);
+        setThumbnailPreview(null);
     }
 
     function handleAddDraft(e: FormEvent<HTMLFormElement>) {
@@ -72,16 +80,23 @@ export default function YoutubeUploaderPage() {
             scheduledFor,
             playlist,
         });
-        if (videoFile) {
-            const latestUploads = useYoutubeUploaderStore.getState().uploads;
-            const newest = latestUploads[0];
-            if (newest) {
+        const latestUploads = useYoutubeUploaderStore.getState().uploads;
+        const newest = latestUploads[0];
+        if (newest) {
+            if (videoFile) {
                 setUploadFileMap((prev) => ({ ...prev, [newest.id]: videoFile }));
+            }
+            if (thumbnailFile) {
+                setThumbFileMap((prev) => ({ ...prev, [newest.id]: thumbnailFile }));
+                if (thumbnailPreview) {
+                    setThumbPreviewMap((prev) => ({ ...prev, [newest.id]: thumbnailPreview }));
+                }
             }
         }
         resetForm();
         setVideoFile(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
+        if (thumbInputRef.current) thumbInputRef.current.value = '';
     }
 
     async function handleUploadToYouTube(uploadId: string) {
@@ -103,12 +118,22 @@ export default function YoutubeUploaderPage() {
             formData.append('tags', upload.tags.join(','));
             formData.append('privacy', upload.privacy === 'scheduled' ? 'private' : upload.privacy);
 
+            const thumbFile = thumbFileMap[uploadId];
+            if (thumbFile) {
+                formData.append('thumbnail', thumbFile);
+            }
+
             const res = await fetch('/api/youtube/upload', { method: 'POST', body: formData });
             const data = await res.json();
 
             if (data.success) {
                 markUploaded(uploadId);
                 setUploadFileMap((prev) => { const next = { ...prev }; delete next[uploadId]; return next; });
+                setThumbFileMap((prev) => { const next = { ...prev }; delete next[uploadId]; return next; });
+                if (thumbPreviewMap[uploadId]) {
+                    URL.revokeObjectURL(thumbPreviewMap[uploadId]);
+                    setThumbPreviewMap((prev) => { const next = { ...prev }; delete next[uploadId]; return next; });
+                }
             } else {
                 markFailed(uploadId, data.error || 'Upload failed');
             }
@@ -206,7 +231,41 @@ export default function YoutubeUploaderPage() {
                                 />
                                 {videoFile && <p className="mt-1 text-[11px] text-white/30">{(videoFile.size / 1024 / 1024).toFixed(1)} MB</p>}
                             </div>
-                            <div><label className={labelClass}>Thumbnail Path</label><input value={thumbnailPath} onChange={(e) => setThumbnailPath(e.target.value)} className={inputClass} placeholder="C:\renders\thumb.jpg" /></div>
+                            <div>
+                                <label className={labelClass}>Thumbnail</label>
+                                <input
+                                    ref={thumbInputRef}
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    onChange={(e) => {
+                                        const f = e.target.files?.[0] || null;
+                                        setThumbnailFile(f);
+                                        if (thumbnailPreview) URL.revokeObjectURL(thumbnailPreview);
+                                        setThumbnailPreview(f ? URL.createObjectURL(f) : null);
+                                        setThumbnailPath(f ? f.name : '');
+                                    }}
+                                    className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/60 file:mr-3 file:rounded-lg file:border-0 file:bg-purple-500/15 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-purple-200 hover:file:bg-purple-500/25"
+                                />
+                                {thumbnailPreview && (
+                                    <div className="relative mt-2 inline-block">
+                                        <img src={thumbnailPreview} alt="Thumbnail preview" className="h-20 w-36 rounded-lg border border-white/10 object-cover" />
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setThumbnailFile(null);
+                                                URL.revokeObjectURL(thumbnailPreview);
+                                                setThumbnailPreview(null);
+                                                setThumbnailPath('');
+                                                if (thumbInputRef.current) thumbInputRef.current.value = '';
+                                            }}
+                                            className="absolute -right-1.5 -top-1.5 rounded-full bg-red-500/80 p-0.5 text-white transition hover:bg-red-500"
+                                        >
+                                            <X size={10} />
+                                        </button>
+                                        <p className="mt-1 text-[10px] text-white/30">{(thumbnailFile!.size / 1024).toFixed(0)} KB • {thumbnailFile!.name}</p>
+                                    </div>
+                                )}
+                            </div>
                             {error && <p className="text-xs text-red-300">{error}</p>}
                             <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-4 py-3 text-sm font-semibold text-white transition hover:from-blue-500 hover:to-cyan-500"><Plus size={16} />Save Draft</button>
                         </div>
@@ -247,6 +306,12 @@ export default function YoutubeUploaderPage() {
                                                 </div>
                                             )}
                                             {upload.videoPath && <p className="mt-2 truncate text-[11px] text-white/30">Video: {upload.videoPath}</p>}
+                                            {thumbPreviewMap[upload.id] && (
+                                                <div className="mt-2 flex items-center gap-2">
+                                                    <img src={thumbPreviewMap[upload.id]} alt="thumb" className="h-10 w-[72px] rounded-md border border-white/10 object-cover" />
+                                                    <span className="text-[10px] text-purple-200/60">Thumbnail ready</span>
+                                                </div>
+                                            )}
                                             {upload.error && <p className="mt-2 text-xs text-red-300">{upload.error}</p>}
                                             <p className="mt-2 text-[10px] text-white/20">Updated: {formatTime(upload.updatedAt)}</p>
                                         </div>

@@ -13,6 +13,7 @@ export async function POST(request: Request) {
     try {
         const formData = await request.formData();
         const file = formData.get('file') as File | null;
+        const thumbnail = formData.get('thumbnail') as File | null;
         const title = formData.get('title') as string || 'Untitled';
         const description = formData.get('description') as string || '';
         const tags = formData.get('tags') as string || '';
@@ -81,14 +82,43 @@ export async function POST(request: Request) {
         }
 
         const result = await uploadRes.json();
+        const videoId = result.id;
+
+        // Thumbnail upload (if provided)
+        let thumbnailSet = false;
+        if (thumbnail && videoId) {
+            try {
+                const thumbBuffer = Buffer.from(await thumbnail.arrayBuffer());
+                const thumbRes = await fetch(
+                    `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${videoId}`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Bearer ${accessToken}`,
+                            'Content-Type': thumbnail.type || 'image/jpeg',
+                            'Content-Length': String(thumbBuffer.byteLength),
+                        },
+                        body: thumbBuffer,
+                    }
+                );
+                if (thumbRes.ok) {
+                    thumbnailSet = true;
+                } else {
+                    console.error('Thumbnail upload failed:', await thumbRes.text());
+                }
+            } catch (thumbErr) {
+                console.error('Thumbnail upload error:', thumbErr);
+            }
+        }
 
         return NextResponse.json({
             success: true,
             video: {
-                id: result.id,
+                id: videoId,
                 title: result.snippet?.title,
                 status: result.status?.uploadStatus,
                 privacyStatus: result.status?.privacyStatus,
+                thumbnailSet,
             },
         });
     } catch (err) {
