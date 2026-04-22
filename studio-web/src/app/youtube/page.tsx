@@ -9,6 +9,7 @@ import { useYoutubePlannerStore, CONTENT_STATUSES } from '@/lib/youtube-planner-
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
 import { useYoutubeAnalyzerStore } from '@/lib/youtube-analyzer-store';
 import { useYoutubeUploaderStore } from '@/lib/youtube-uploader-store';
+import YoutubeConnectButton from '@/components/YoutubeConnectButton';
 
 function parseNum(v: string): number {
     const n = parseInt(v.replace(/[^0-9]/g, ''), 10);
@@ -73,6 +74,9 @@ export default function YoutubePage() {
                         <p className="mt-2 max-w-3xl text-sm leading-6 text-white/55">
                             Dashboard ภาพรวมของช่อง {activeWorkspace?.name || '—'} — pipeline, performance, strategy และ quick actions
                         </p>
+                        <div className="mt-3">
+                            <YoutubeConnectButton />
+                        </div>
                     </div>
                     <div className="grid w-full max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
                         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
