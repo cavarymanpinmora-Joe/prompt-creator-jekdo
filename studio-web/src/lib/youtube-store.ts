@@ -6,6 +6,7 @@ export type YoutubeWorkspaceStage = 'idea' | 'building' | 'active';
 
 export interface YoutubeWorkspace {
     id: string;
+    userId: string;
     name: string;
     url: string;
     handle: string;
@@ -25,6 +26,7 @@ export interface YoutubeWorkspace {
 
 interface CreateWorkspaceInput {
     name: string;
+    userId?: string;
     url?: string;
     handle?: string;
     niche?: string;
@@ -63,6 +65,7 @@ export const useYoutubeWorkspaceStore = create<YoutubeWorkspaceState>()(
             addWorkspace: (input) => set((state) => {
                 const workspace: YoutubeWorkspace = {
                     id: makeId(),
+                    userId: input.userId || '',
                     name: input.name.trim(),
                     url: input.url?.trim() || '',
                     handle: input.handle?.trim() || '',

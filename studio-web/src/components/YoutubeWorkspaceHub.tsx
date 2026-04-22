@@ -3,6 +3,7 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { BarChart3, Plus, Target, UploadCloud, UserRound, Users } from 'lucide-react';
 import { useYoutubeWorkspaceStore, YoutubeWorkspaceKind, YoutubeWorkspaceStage } from '@/lib/youtube-store';
+import { useAuthUser } from '@/lib/useAuthUser';
 
 const stageOptions: Array<{ value: YoutubeWorkspaceStage; label: string }> = [
     { value: 'idea', label: 'Idea' },
@@ -20,14 +21,20 @@ function formatDateTime(ts?: number) {
 }
 
 export default function YoutubeWorkspaceHub() {
+    const { userId } = useAuthUser();
     const {
-        workspaces,
+        workspaces: allWorkspaces,
         activeWorkspaceId,
         setActiveWorkspace,
         addWorkspace,
         updateWorkspace,
         removeWorkspace,
     } = useYoutubeWorkspaceStore();
+
+    const workspaces = useMemo(
+        () => allWorkspaces.filter((w) => !w.userId || w.userId === userId),
+        [allWorkspaces, userId]
+    );
 
     const [name, setName] = useState('');
     const [url, setUrl] = useState('');
@@ -64,7 +71,7 @@ export default function YoutubeWorkspaceHub() {
     function handleCreate(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         if (!name.trim()) { setError('กรุณาใส่ชื่อ workspace หรือชื่อ channel'); return; }
-        addWorkspace({ name: name.trim(), url, handle, niche, kind, stage, language, targetAudience, positioning, primaryGoal, uploadCadence, notes });
+        addWorkspace({ name: name.trim(), userId, url, handle, niche, kind, stage, language, targetAudience, positioning, primaryGoal, uploadCadence, notes });
         resetForm();
     }
 

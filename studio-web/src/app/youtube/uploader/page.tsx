@@ -3,7 +3,7 @@
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CalendarClock, CheckCircle2, Clock3, FileVideo, Plus, Trash2, UploadCloud } from 'lucide-react';
-import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
+import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeUploaderStore, YoutubePrivacy, YoutubeUploadStatus } from '@/lib/youtube-uploader-store';
 
 const inputClass = 'w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none transition focus:border-red-400/40';
@@ -29,8 +29,7 @@ function formatTime(ts: number) {
 }
 
 export default function YoutubeUploaderPage() {
-    const { workspaces, activeWorkspaceId } = useYoutubeWorkspaceStore();
-    const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0] || null;
+    const { activeWorkspace } = useUserWorkspaces();
 
     const { uploads, addDraft, updateUpload, queueUpload, removeUpload } = useYoutubeUploaderStore();
     const workspaceUploads = uploads.filter((u) => activeWorkspace && u.workspaceId === activeWorkspace.id);

@@ -3,7 +3,7 @@
 import { FormEvent, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BarChart3, ChevronDown, ChevronUp, Eye, Plus, ThumbsUp, Trash2, TrendingUp } from 'lucide-react';
-import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
+import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
 
@@ -21,8 +21,7 @@ function parseNum(v: string): number {
 }
 
 export default function YoutubePerformancePage() {
-    const { workspaces, activeWorkspaceId } = useYoutubeWorkspaceStore();
-    const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0] || null;
+    const { activeWorkspace } = useUserWorkspaces();
 
     const { strategies } = useYoutubeStrategyStore();
     const strategy = useMemo(() => {

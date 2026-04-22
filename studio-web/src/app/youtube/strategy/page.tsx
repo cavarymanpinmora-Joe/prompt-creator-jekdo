@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { Compass, Crosshair, Megaphone, Plus, Sparkles, Target, Trash2, Users } from 'lucide-react';
-import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
+import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 
 const inputClass = 'w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none transition focus:border-purple-400/40';
@@ -14,8 +14,7 @@ function formatTime(ts: number) {
 }
 
 export default function YoutubeStrategyPage() {
-    const { workspaces, activeWorkspaceId } = useYoutubeWorkspaceStore();
-    const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0] || null;
+    const { activeWorkspace } = useUserWorkspaces();
 
     const {
         strategies,

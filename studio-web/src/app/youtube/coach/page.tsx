@@ -3,9 +3,10 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Bot, ClipboardCopy, Lightbulb, Loader2, Sparkles, Wand2 } from 'lucide-react';
-import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
+import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePlannerStore } from '@/lib/youtube-planner-store';
+import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
 import { callAI, getActiveTextAIConfig } from '@/lib/api';
 
 const inputClass = 'w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none transition focus:border-fuchsia-400/40';
@@ -19,27 +20,28 @@ const modeOptions: Array<{ value: CoachMode; label: string; desc: string; icon: 
     { value: 'topics', label: 'Topic Recommender', desc: 'แนะนำหัวข้อจาก pillars', icon: Lightbulb },
 ];
 
-function buildTitleGeneratorPrompt(topic: string, niche: string, persona: string, pillars: string, brandVoice: string): string {
+function buildTitleGeneratorPrompt(topic: string, niche: string, persona: string, pillars: string, brandVoice: string, perfContext: string): string {
     return `You are a YouTube content strategist for a Thai YouTube channel.
 
 Channel niche: ${niche || 'ไม่ระบุ'}
 Target persona: ${persona || 'ไม่ระบุ'}
 Brand voice: ${brandVoice || 'ไม่ระบุ'}
 Content pillars: ${pillars || 'ไม่ระบุ'}
-
+${perfContext}
 The creator wants to make a video about: "${topic}"
 
 Generate 10 compelling YouTube title options in Thai. For each title:
 1. Use different angles (curiosity, fear, number, story, controversy, how-to, myth-busting, comparison)
 2. Keep under 60 characters when possible
 3. Include emotional triggers
+4. Learn from the performance data above — titles similar to top-performing videos should be favored
 
 Format your response as a numbered list. After the list, add a section "💡 Thumbnail Ideas" with 3 thumbnail concepts that pair with the best titles.
 
 Respond in Thai.`;
 }
 
-function buildTitleAnalyzerPrompt(title: string, niche: string, persona: string, brandVoice: string): string {
+function buildTitleAnalyzerPrompt(title: string, niche: string, persona: string, brandVoice: string, perfContext: string): string {
     return `You are a YouTube title optimization expert. Analyze this Thai YouTube title:
 
 "${title}"
@@ -47,13 +49,15 @@ function buildTitleAnalyzerPrompt(title: string, niche: string, persona: string,
 Channel niche: ${niche || 'ไม่ระบุ'}
 Target persona: ${persona || 'ไม่ระบุ'}
 Brand voice: ${brandVoice || 'ไม่ระบุ'}
-
+${perfContext}
 Score the title on these criteria (1-10 each):
 - **Curiosity**: ทำให้อยากคลิกดูมั้ย?
 - **Clarity**: เข้าใจทันทีว่าคลิปนี้เกี่ยวกับอะไร?
 - **Emotion**: กระตุ้นอารมณ์ได้มั้ย?
 - **Specificity**: มีตัวเลข ชื่อ หรือรายละเอียดที่ทำให้น่าเชื่อถือ?
 - **CTR Potential**: โดยรวมคนจะคลิกมั้ย?
+
+Use the performance data above to compare this title against historically successful titles from this channel.
 
 Then provide:
 1. Overall score (average)
@@ -64,7 +68,7 @@ Then provide:
 Respond in Thai.`;
 }
 
-function buildTopicRecommenderPrompt(pillars: string, persona: string, niche: string, brandVoice: string, existingTopics: string): string {
+function buildTopicRecommenderPrompt(pillars: string, persona: string, niche: string, brandVoice: string, existingTopics: string, perfContext: string): string {
     return `You are a YouTube content strategist for a Thai YouTube channel.
 
 Channel niche: ${niche || 'ไม่ระบุ'}
@@ -72,13 +76,14 @@ Target persona: ${persona || 'ไม่ระบุ'}
 Brand voice: ${brandVoice || 'ไม่ระบุ'}
 Content pillars: ${pillars || 'ไม่ระบุ'}
 ${existingTopics ? `Topics already planned/published:\n${existingTopics}` : ''}
-
+${perfContext}
 Recommend 10 video topic ideas that:
 1. Fit within the content pillars
 2. Appeal to the target persona
 3. Have good search/discovery potential on YouTube
 4. Mix evergreen and trending angles
 5. Avoid duplicating existing topics listed above
+6. Prioritize topics similar to top-performing videos from the channel's history
 
 For each topic, provide:
 - Title suggestion (Thai, under 60 chars)
@@ -90,8 +95,7 @@ Respond in Thai.`;
 }
 
 export default function YoutubeCoachPage() {
-    const { workspaces, activeWorkspaceId } = useYoutubeWorkspaceStore();
-    const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0] || null;
+    const { activeWorkspace } = useUserWorkspaces();
 
     const { strategies } = useYoutubeStrategyStore();
     const strategy = useMemo(() => {
@@ -100,10 +104,20 @@ export default function YoutubeCoachPage() {
     }, [activeWorkspace, strategies]);
 
     const { items: plannerItems } = useYoutubePlannerStore();
+    const { entries: perfEntries } = useYoutubePerformanceStore();
     const existingTopics = plannerItems
         .filter((i) => activeWorkspace && i.workspaceId === activeWorkspace.id)
         .map((i) => i.title)
         .join(', ');
+
+    const wsPerf = perfEntries.filter((e) => activeWorkspace && e.workspaceId === activeWorkspace.id);
+    const perfContext = useMemo(() => {
+        if (wsPerf.length === 0) return '';
+        const sorted = [...wsPerf].sort((a, b) => parseInt(b.views || '0') - parseInt(a.views || '0'));
+        const top5 = sorted.slice(0, 5);
+        const lines = top5.map((v) => `- "${v.title}" (${v.views} views, CTR ${v.ctr || '?'}%, retention ${v.avgRetention || '?'}%) ${v.whatWorked ? '✅ ' + v.whatWorked : ''}`);
+        return `\nHistorical performance data (top ${top5.length} videos by views):\n${lines.join('\n')}\n`;
+    }, [wsPerf]);
 
     const pillarsText = strategy?.contentPillars.map((p) => p.name).filter(Boolean).join(', ') || '';
     const niche = activeWorkspace?.niche || '';
@@ -125,11 +139,11 @@ export default function YoutubeCoachPage() {
     function getPrompt(): string {
         switch (mode) {
             case 'titles':
-                return buildTitleGeneratorPrompt(input, niche, persona, pillarsText, brandVoice);
+                return buildTitleGeneratorPrompt(input, niche, persona, pillarsText, brandVoice, perfContext);
             case 'analyze':
-                return buildTitleAnalyzerPrompt(input, niche, persona, brandVoice);
+                return buildTitleAnalyzerPrompt(input, niche, persona, brandVoice, perfContext);
             case 'topics':
-                return buildTopicRecommenderPrompt(pillarsText, persona, niche, brandVoice, existingTopics);
+                return buildTopicRecommenderPrompt(pillarsText, persona, niche, brandVoice, existingTopics, perfContext);
         }
     }
 
@@ -240,6 +254,13 @@ export default function YoutubeCoachPage() {
                                     {persona && <p className="line-clamp-1">Persona: {persona}</p>}
                                     {brandVoice && <p className="line-clamp-1">Voice: {brandVoice}</p>}
                                 </div>
+                            </div>
+                        )}
+
+                        {wsPerf.length > 0 && (
+                            <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.03] p-3">
+                                <p className="text-[10px] uppercase tracking-widest text-emerald-200/40">Performance data loaded ({wsPerf.length} videos)</p>
+                                <p className="mt-1 text-xs text-emerald-200/30">AI จะใช้ข้อมูล views, CTR, retention จากคลิปที่เคย log ไว้เป็นบริบทในการแนะนำ</p>
                             </div>
                         )}
 

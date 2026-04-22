@@ -2,9 +2,10 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
-import { Compass, Gift, Lightbulb, Plus, Search, Target, Trash2, TrendingUp } from 'lucide-react';
-import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
+import { CalendarDays, Compass, Gift, Lightbulb, Plus, Search, Target, Trash2, TrendingUp } from 'lucide-react';
+import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeAnalyzerStore } from '@/lib/youtube-analyzer-store';
+import { useYoutubePlannerStore } from '@/lib/youtube-planner-store';
 
 const inputClass = 'w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none transition focus:border-amber-400/40';
 const labelClass = 'mb-1.5 block text-xs text-white/45';
@@ -15,10 +16,10 @@ function formatTime(ts: number) {
 }
 
 export default function YoutubeAnalyzerPage() {
-    const { workspaces, activeWorkspaceId } = useYoutubeWorkspaceStore();
-    const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0] || null;
+    const { activeWorkspace } = useUserWorkspaces();
 
     const { sessions, addSession, updateSession, removeSession } = useYoutubeAnalyzerStore();
+    const { addItem: addPlannerItem } = useYoutubePlannerStore();
     const workspaceSessions = sessions.filter((s) => activeWorkspace && s.workspaceId === activeWorkspace.id);
 
     const [channelUrl, setChannelUrl] = useState('');
@@ -197,6 +198,23 @@ export default function YoutubeAnalyzerPage() {
                                                 <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4">
                                                     <p className={sectionTitle}><Gift size={13} className="text-amber-300" /><span className="text-amber-200">What to Steal</span></p>
                                                     <textarea value={session.whatToSteal || ''} onChange={(e) => updateSession(session.id, { whatToSteal: e.target.value })} rows={3} className={inputClass} placeholder="สิ่งที่เอามาปรับใช้กับช่องคุณได้เลย เช่น title formula, thumbnail style, content angle, opening hook" />
+                                                    {session.whatToSteal && activeWorkspace && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                addPlannerItem({
+                                                                    workspaceId: activeWorkspace.id,
+                                                                    title: `[Stolen] ${session.channelName || 'Competitor'}: ${session.whatToSteal.slice(0, 80)}`,
+                                                                    angle: session.whatToSteal,
+                                                                    notes: `จากการวิเคราะห์ช่อง ${session.channelName || session.channelUrl || 'N/A'}\nTitle patterns: ${session.titlePatterns || '-'}\nThumbnail patterns: ${session.thumbnailPatterns || '-'}`,
+                                                                    format: 'Long-form',
+                                                                });
+                                                            }}
+                                                            className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                                                        >
+                                                            <CalendarDays size={12} /> Add to Planner
+                                                        </button>
+                                                    )}
                                                 </div>
 
                                                 <div>

@@ -2,10 +2,11 @@
 
 import { FormEvent, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CalendarDays, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
-import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
+import { ArrowRight, CalendarDays, ChevronDown, ChevronUp, Plus, TrendingUp, Trash2 } from 'lucide-react';
+import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePlannerStore, CONTENT_STATUSES, ContentStatus } from '@/lib/youtube-planner-store';
+import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
 
 const inputClass = 'w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none transition focus:border-cyan-400/40';
 const labelClass = 'mb-1.5 block text-xs text-white/45';
@@ -17,8 +18,7 @@ function formatTime(ts: number) {
 }
 
 export default function YoutubePlannerPage() {
-    const { workspaces, activeWorkspaceId } = useYoutubeWorkspaceStore();
-    const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0] || null;
+    const { activeWorkspace } = useUserWorkspaces();
 
     const { strategies } = useYoutubeStrategyStore();
     const strategy = useMemo(() => {
@@ -29,7 +29,9 @@ export default function YoutubePlannerPage() {
     const pillars = strategy?.contentPillars || [];
 
     const { items, addItem, updateItem, moveStatus, removeItem } = useYoutubePlannerStore();
+    const { entries: perfEntries, addEntry: addPerfEntry } = useYoutubePerformanceStore();
     const workspaceItems = items.filter((i) => activeWorkspace && i.workspaceId === activeWorkspace.id);
+    const loggedTitles = useMemo(() => new Set(perfEntries.map((e) => e.title)), [perfEntries]);
 
     const [title, setTitle] = useState('');
     const [pillarId, setPillarId] = useState('');
@@ -248,6 +250,37 @@ export default function YoutubePlannerPage() {
                                                     <label className={labelClass}>Notes</label>
                                                     <textarea value={item.notes} onChange={(e) => updateItem(item.id, { notes: e.target.value })} rows={2} className={inputClass} />
                                                 </div>
+                                                {item.status === 'published' && !loggedTitles.has(item.title) && activeWorkspace && (
+                                                    <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
+                                                        <div className="flex items-center gap-2">
+                                                            <TrendingUp size={13} className="text-emerald-300" />
+                                                            <span className="text-xs font-semibold text-emerald-200">คลิปนี้ Published แล้ว — บันทึกผลลัพธ์เลย!</span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                addPerfEntry({
+                                                                    workspaceId: activeWorkspace.id,
+                                                                    title: item.title,
+                                                                    pillarId: item.pillarId,
+                                                                    pillarName: item.pillarName,
+                                                                    format: item.format,
+                                                                    publishedDate: item.targetDate,
+                                                                });
+                                                            }}
+                                                            className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                                                        >
+                                                            <Plus size={12} /> สร้าง Performance Log
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {item.status === 'published' && loggedTitles.has(item.title) && (
+                                                    <div className="flex items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[0.03] px-3 py-2">
+                                                        <TrendingUp size={12} className="text-emerald-300/60" />
+                                                        <span className="text-[11px] text-emerald-200/50">Performance Log สร้างแล้ว</span>
+                                                        <Link href="/youtube/performance" className="ml-auto text-[11px] text-emerald-200 underline underline-offset-2">ดูผล</Link>
+                                                    </div>
+                                                )}
                                                 <p className="text-[10px] text-white/20">Updated: {formatTime(item.updatedAt)}</p>
                                             </div>
                                         )}
