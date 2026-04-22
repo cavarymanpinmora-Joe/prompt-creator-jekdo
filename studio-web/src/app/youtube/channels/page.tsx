@@ -9,7 +9,7 @@ export default function YoutubeChannelsPage() {
                 <p className="text-[11px] uppercase tracking-[0.28em] text-white/25">Channels</p>
                 <h1 className="mt-2 text-3xl font-black text-white">Channel Workspace Manager</h1>
                 <p className="mt-3 max-w-4xl text-sm leading-6 text-white/55">
-                    หน้านี้คือฐานของทั้งโมดูล YouTube คุณจะใช้มันเก็บช่องของตัวเอง, ช่องคู่แข่ง, niche, notes และสถานะของแต่ละช่อง ก่อนจะต่อยอดไปยัง uploader และ analyzer
+                    เชื่อมต่อช่อง YouTube แล้วระบบจะสร้าง Workspace อัตโนมัติ ข้อมูลช่อง, สถิติ และทุกฟีเจอร์พร้อมใช้งานทันที
                 </p>
             </div>
 

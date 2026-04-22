@@ -1,9 +1,10 @@
 'use client';
 
 import { FormEvent, useMemo, useState } from 'react';
-import { BarChart3, Plus, Target, UploadCloud, UserRound, Users } from 'lucide-react';
+import { BarChart3, CheckCircle2, Plus, Target, UploadCloud, UserRound, Users, Youtube } from 'lucide-react';
 import { useYoutubeWorkspaceStore, YoutubeWorkspaceKind, YoutubeWorkspaceStage } from '@/lib/youtube-store';
 import { useAuthUser } from '@/lib/useAuthUser';
+import YoutubeConnectButton from '@/components/YoutubeConnectButton';
 
 const stageOptions: Array<{ value: YoutubeWorkspaceStage; label: string }> = [
     { value: 'idea', label: 'Idea' },
@@ -75,8 +76,31 @@ export default function YoutubeWorkspaceHub() {
         resetForm();
     }
 
+    const syncedWorkspace = useMemo(
+        () => workspaces.find((w) => w.youtubeChannelId),
+        [workspaces]
+    );
+
     return (
         <div className="space-y-6">
+            {/* YouTube Connection */}
+            <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
+                <div className="mb-4 flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-red-500/15 text-red-300"><Youtube size={18} /></div>
+                    <div>
+                        <h2 className="text-lg font-bold text-white">เชื่อมต่อช่อง YouTube</h2>
+                        <p className="text-xs text-white/35">เชื่อมต่อแล้วระบบจะสร้าง Workspace อัตโนมัติ</p>
+                    </div>
+                </div>
+                <YoutubeConnectButton />
+                {syncedWorkspace && (
+                    <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] px-4 py-2.5">
+                        <CheckCircle2 size={14} className="text-emerald-300" />
+                        <span className="text-xs text-emerald-200">Workspace "{syncedWorkspace.name}" ถูกสร้างอัตโนมัติและตั้งเป็น Active แล้ว</span>
+                    </div>
+                )}
+            </div>
+
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
                     <p className="text-[11px] uppercase tracking-widest text-white/30">My Channels</p>
@@ -96,7 +120,12 @@ export default function YoutubeWorkspaceHub() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
+            {/* Manual Create (collapsible) */}
+            <details className="group">
+                <summary className="cursor-pointer rounded-2xl border border-white/10 bg-[#11111f] p-4 text-sm font-semibold text-white/60 transition hover:bg-white/[0.04]">
+                    <span className="ml-1">สร้าง Workspace เพิ่มเติมด้วยตนเอง (เช่น ช่องคู่แข่ง)</span>
+                </summary>
+            <div className="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
                 <form onSubmit={handleCreate} className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
                     <div className="mb-4 flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-red-500/15 text-red-300"><Plus size={18} /></div>
@@ -256,6 +285,7 @@ export default function YoutubeWorkspaceHub() {
                     )}
                 </div>
             </div>
+            </details>
         </div>
     );
 }

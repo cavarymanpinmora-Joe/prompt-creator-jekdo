@@ -307,12 +307,12 @@ export default function YoutubePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-                <Link href="/youtube/channels" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-red-500/25 hover:bg-[#141425]">
+                <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
                     <p className="text-xs uppercase tracking-widest text-red-200/70">Step 1</p>
-                    <h3 className="mt-2 text-lg font-bold text-white">สร้าง Workspace</h3>
-                    <p className="mt-2 text-sm leading-6 text-white/50">แยกช่องตัวเอง + คู่แข่ง</p>
-                    <span className="mt-4 inline-flex items-center gap-2 text-sm text-red-200">Channels <ArrowRight size={15} /></span>
-                </Link>
+                    <h3 className="mt-2 text-lg font-bold text-white">Connect YouTube</h3>
+                    <p className="mt-2 text-sm leading-6 text-white/50">เชื่อมช่อง → Workspace สร้างอัตโนมัติ</p>
+                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm text-red-200">{isConnected ? '✓ เชื่อมต่อแล้ว' : 'กดปุ่มด้านบน'}</span>
+                </div>
                 <Link href="/youtube/strategy" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-purple-500/25 hover:bg-[#141425]">
                     <p className="text-xs uppercase tracking-widest text-purple-200/70">Step 2</p>
                     <h3 className="mt-2 text-lg font-bold text-white">วาง Strategy</h3>
@@ -325,11 +325,11 @@ export default function YoutubePage() {
                     <p className="mt-2 text-sm leading-6 text-white/50">Pipeline: idea → published</p>
                     <span className="mt-4 inline-flex items-center gap-2 text-sm text-cyan-200">Planner <ArrowRight size={15} /></span>
                 </Link>
-                <Link href="/youtube/coach" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-fuchsia-500/25 hover:bg-[#141425]">
-                    <p className="text-xs uppercase tracking-widest text-fuchsia-200/70">Step 4</p>
-                    <h3 className="mt-2 text-lg font-bold text-white">AI Coach</h3>
-                    <p className="mt-2 text-sm leading-6 text-white/50">Title, Topic, Analysis</p>
-                    <span className="mt-4 inline-flex items-center gap-2 text-sm text-fuchsia-200">Coach <ArrowRight size={15} /></span>
+                <Link href="/youtube/uploader" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-red-500/25 hover:bg-[#141425]">
+                    <p className="text-xs uppercase tracking-widest text-red-200/70">Step 4</p>
+                    <h3 className="mt-2 text-lg font-bold text-white">Upload + Publish</h3>
+                    <p className="mt-2 text-sm leading-6 text-white/50">อัปโหลดวิดีโอ+ปกขึ้น YouTube</p>
+                    <span className="mt-4 inline-flex items-center gap-2 text-sm text-red-200">Uploader <ArrowRight size={15} /></span>
                 </Link>
             </div>
         </div>

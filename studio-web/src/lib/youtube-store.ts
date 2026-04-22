@@ -22,6 +22,8 @@ export interface YoutubeWorkspace {
     createdAt: number;
     lastAnalyzedAt?: number;
     lastUploadedAt?: number;
+    youtubeChannelId?: string;
+    youtubeThumbnail?: string;
 }
 
 interface CreateWorkspaceInput {
@@ -38,6 +40,8 @@ interface CreateWorkspaceInput {
     positioning?: string;
     primaryGoal?: string;
     uploadCadence?: string;
+    youtubeChannelId?: string;
+    youtubeThumbnail?: string;
 }
 
 interface YoutubeWorkspaceState {
@@ -78,6 +82,8 @@ export const useYoutubeWorkspaceStore = create<YoutubeWorkspaceState>()(
                     positioning: input.positioning?.trim() || '',
                     primaryGoal: input.primaryGoal?.trim() || '',
                     uploadCadence: input.uploadCadence?.trim() || '',
+                    youtubeChannelId: input.youtubeChannelId || '',
+                    youtubeThumbnail: input.youtubeThumbnail || '',
                     createdAt: Date.now(),
                 };
                 return {

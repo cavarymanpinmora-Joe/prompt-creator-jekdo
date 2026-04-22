@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Unplug, Youtube } from 'lucide-react';
+import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
+import { useAuthUser } from '@/lib/useAuthUser';
 
 interface ChannelInfo {
     id: string;
@@ -18,6 +20,36 @@ export default function YoutubeConnectButton() {
     const [channel, setChannel] = useState<ChannelInfo | null>(null);
     const [loading, setLoading] = useState(true);
     const [disconnecting, setDisconnecting] = useState(false);
+    const { userId } = useAuthUser();
+
+    const syncWorkspace = useCallback((ch: ChannelInfo) => {
+        if (!userId) return;
+        const store = useYoutubeWorkspaceStore.getState();
+        const existing = store.workspaces.find((w) => w.youtubeChannelId === ch.id);
+        if (existing) {
+            store.updateWorkspace(existing.id, {
+                name: ch.title,
+                handle: ch.customUrl || '',
+                url: ch.customUrl ? `https://www.youtube.com/${ch.customUrl}` : '',
+                youtubeThumbnail: ch.thumbnail || '',
+            });
+            store.setActiveWorkspace(existing.id);
+        } else {
+            store.addWorkspace({
+                name: ch.title,
+                userId,
+                kind: 'mine',
+                stage: 'active',
+                handle: ch.customUrl || '',
+                url: ch.customUrl ? `https://www.youtube.com/${ch.customUrl}` : '',
+                youtubeChannelId: ch.id,
+                youtubeThumbnail: ch.thumbnail || '',
+            });
+            const latest = useYoutubeWorkspaceStore.getState().workspaces;
+            const created = latest.find((w) => w.youtubeChannelId === ch.id);
+            if (created) store.setActiveWorkspace(created.id);
+        }
+    }, [userId]);
 
     const checkStatus = useCallback(async () => {
         setLoading(true);
@@ -29,14 +61,17 @@ export default function YoutubeConnectButton() {
             if (data.connected) {
                 const chRes = await fetch('/api/youtube/channel');
                 const chData = await chRes.json();
-                if (chData.channel) setChannel(chData.channel);
+                if (chData.channel) {
+                    setChannel(chData.channel);
+                    syncWorkspace(chData.channel);
+                }
             }
         } catch {
             setConnected(false);
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [syncWorkspace]);
 
     useEffect(() => {
         checkStatus();
@@ -59,6 +94,11 @@ export default function YoutubeConnectButton() {
         setDisconnecting(true);
         try {
             await fetch('/api/youtube/status', { method: 'DELETE' });
+            if (channel) {
+                const store = useYoutubeWorkspaceStore.getState();
+                const synced = store.workspaces.find((w) => w.youtubeChannelId === channel.id);
+                if (synced) store.removeWorkspace(synced.id);
+            }
             setConnected(false);
             setChannel(null);
         } finally {
