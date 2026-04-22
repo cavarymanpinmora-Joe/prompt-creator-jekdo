@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BarChart3, Bot, CalendarDays, Compass, Eye, Lightbulb, Loader2, Plus, RefreshCw, Target, TrendingUp, Tv, Users, Youtube } from 'lucide-react';
+import { ArrowRight, BarChart3, Bot, CalendarDays, Eye, Lightbulb, Loader2, Plus, RefreshCw, Target, TrendingUp, Tv, Users, Youtube } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
-import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePlannerStore, CONTENT_STATUSES } from '@/lib/youtube-planner-store';
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
 import { useYoutubeAnalyzerStore } from '@/lib/youtube-analyzer-store';
@@ -40,7 +39,6 @@ interface YTVideo {
 
 export default function YoutubePage() {
     const { workspaces, activeWorkspace } = useUserWorkspaces();
-    const { strategies } = useYoutubeStrategyStore();
     const { items: plannerItems } = useYoutubePlannerStore();
     const { entries: perfEntries } = useYoutubePerformanceStore();
     const { sessions: analyzerSessions } = useYoutubeAnalyzerStore();
@@ -85,12 +83,6 @@ export default function YoutubePage() {
     const ytVideoCount = ytChannel?.channel?.videoCount || '0';
     const isConnected = ytChannel?.connected === true;
 
-    const strategy = useMemo(() => strategies.find((s) => s.workspaceId === wsId) || null, [strategies, wsId]);
-    const strategyFields = strategy ? [strategy.channelMission, strategy.valueProposition, strategy.targetPersona, strategy.brandVoice, strategy.differentiator].filter(Boolean).length : 0;
-    const strategyPillars = strategy?.contentPillars.length || 0;
-    const strategyMax = 5 + 3;
-    const strategyScore = strategy ? Math.round(((strategyFields + Math.min(strategyPillars, 3)) / strategyMax) * 100) : 0;
-
     const wsPlannerItems = plannerItems.filter((i) => i.workspaceId === wsId);
     const pipelineCounts = useMemo(() => {
         const counts: Record<string, number> = {};
@@ -128,7 +120,7 @@ export default function YoutubePage() {
                     <div>
                         <h1 className="text-3xl font-black text-white">YouTube Intelligence Hub</h1>
                         <p className="mt-2 max-w-3xl text-sm leading-6 text-white/55">
-                            Dashboard ภาพรวมของช่อง {activeWorkspace?.name || '—'} — pipeline, performance, strategy และ quick actions
+                            Dashboard ภาพรวมของช่อง {activeWorkspace?.name || '—'} — pipeline, performance และ quick actions
                         </p>
                         <div className="mt-3">
                             <YoutubeConnectButton />
@@ -231,35 +223,16 @@ export default function YoutubePage() {
 
                 <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
                     <div className="mb-4 flex items-center gap-2">
-                        <Compass size={16} className="text-purple-300" />
-                        <h2 className="text-sm font-bold text-white">Strategy Completion</h2>
-                        <span className="ml-auto text-xs font-bold text-purple-200">{strategyScore}%</span>
+                        <BarChart3 size={16} className="text-amber-300" />
+                        <h2 className="text-sm font-bold text-white">Analyzer</h2>
+                        <span className="ml-auto text-xs text-white/30">{wsAnalyzer.length} sessions</span>
                     </div>
-                    {!strategy ? (
-                        <p className="text-xs text-white/35">ยังไม่มี Strategy Canvas — <Link href="/youtube/strategy" className="text-purple-200 underline underline-offset-2">สร้างเลย</Link></p>
+                    {wsAnalyzer.length === 0 ? (
+                        <p className="text-xs text-white/35">ยังไม่มี Analyzer session — <Link href="/youtube/analyzer" className="text-amber-200 underline underline-offset-2">เริ่มวิเคราะห์</Link></p>
                     ) : (
-                        <div className="space-y-3">
-                            <div className="h-3 overflow-hidden rounded-full bg-white/[0.06]">
-                                <div className="h-full rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 transition-all" style={{ width: `${strategyScore}%` }} />
-                            </div>
-                            <div className="space-y-1.5">
-                                {[
-                                    { label: 'Mission', done: !!strategy.channelMission },
-                                    { label: 'Value Prop', done: !!strategy.valueProposition },
-                                    { label: 'Persona', done: !!strategy.targetPersona },
-                                    { label: 'Brand Voice', done: !!strategy.brandVoice },
-                                    { label: 'Differentiator', done: !!strategy.differentiator },
-                                    { label: `Pillars (${strategyPillars}/3+)`, done: strategyPillars >= 3 },
-                                ].map((item) => (
-                                    <div key={item.label} className="flex items-center gap-2 text-xs">
-                                        <span className={`h-2 w-2 rounded-full ${item.done ? 'bg-purple-400' : 'bg-white/15'}`} />
-                                        <span className={item.done ? 'text-white/70' : 'text-white/30'}>{item.label}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
+                        <p className="text-xs text-white/50">มี {wsAnalyzer.length} session วิเคราะห์ช่องแล้ว</p>
                     )}
-                    <Link href="/youtube/strategy" className="mt-4 inline-flex items-center gap-1 text-xs text-purple-200 hover:underline">Strategy Canvas <ArrowRight size={12} /></Link>
+                    <Link href="/youtube/analyzer" className="mt-4 inline-flex items-center gap-1 text-xs text-amber-200 hover:underline">Analyzer <ArrowRight size={12} /></Link>
                 </div>
             </div>
 
@@ -300,8 +273,8 @@ export default function YoutubePage() {
                     <Link href="/youtube/coach" className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs text-white/70 transition hover:border-fuchsia-500/25 hover:bg-fuchsia-500/[0.04]">
                         <Bot size={14} className="text-fuchsia-300" /> AI Coach
                     </Link>
-                    <Link href="/youtube/strategy" className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs text-white/70 transition hover:border-purple-500/25 hover:bg-purple-500/[0.04]">
-                        <Compass size={14} className="text-purple-300" /> Strategy Canvas
+                    <Link href="/youtube/uploader" className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs text-white/70 transition hover:border-red-500/25 hover:bg-red-500/[0.04]">
+                        <Tv size={14} className="text-red-300" /> Upload Video
                     </Link>
                 </div>
             </div>
@@ -313,20 +286,14 @@ export default function YoutubePage() {
                     <p className="mt-2 text-sm leading-6 text-white/50">เชื่อมช่อง → Workspace สร้างอัตโนมัติ</p>
                     <span className="mt-4 inline-flex items-center gap-1.5 text-sm text-red-200">{isConnected ? '✓ เชื่อมต่อแล้ว' : 'กดปุ่มด้านบน'}</span>
                 </div>
-                <Link href="/youtube/strategy" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-purple-500/25 hover:bg-[#141425]">
-                    <p className="text-xs uppercase tracking-widest text-purple-200/70">Step 2</p>
-                    <h3 className="mt-2 text-lg font-bold text-white">วาง Strategy</h3>
-                    <p className="mt-2 text-sm leading-6 text-white/50">Mission, Pillars, Persona</p>
-                    <span className="mt-4 inline-flex items-center gap-2 text-sm text-purple-200">Strategy <ArrowRight size={15} /></span>
-                </Link>
                 <Link href="/youtube/planner" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-cyan-500/25 hover:bg-[#141425]">
-                    <p className="text-xs uppercase tracking-widest text-cyan-200/70">Step 3</p>
+                    <p className="text-xs uppercase tracking-widest text-cyan-200/70">Step 2</p>
                     <h3 className="mt-2 text-lg font-bold text-white">วางแผน Content</h3>
                     <p className="mt-2 text-sm leading-6 text-white/50">Pipeline: idea → published</p>
                     <span className="mt-4 inline-flex items-center gap-2 text-sm text-cyan-200">Planner <ArrowRight size={15} /></span>
                 </Link>
                 <Link href="/youtube/uploader" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-red-500/25 hover:bg-[#141425]">
-                    <p className="text-xs uppercase tracking-widest text-red-200/70">Step 4</p>
+                    <p className="text-xs uppercase tracking-widest text-red-200/70">Step 3</p>
                     <h3 className="mt-2 text-lg font-bold text-white">Upload + Publish</h3>
                     <p className="mt-2 text-sm leading-6 text-white/50">อัปโหลดวิดีโอ+ปกขึ้น YouTube</p>
                     <span className="mt-4 inline-flex items-center gap-2 text-sm text-red-200">Uploader <ArrowRight size={15} /></span>

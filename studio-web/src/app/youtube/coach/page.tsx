@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Bot, ClipboardCopy, Lightbulb, Loader2, Sparkles, Wand2 } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
-import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePlannerStore } from '@/lib/youtube-planner-store';
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
 import { callAI, getActiveTextAIConfig } from '@/lib/api';
@@ -97,12 +96,6 @@ Respond in Thai.`;
 export default function YoutubeCoachPage() {
     const { activeWorkspace } = useUserWorkspaces();
 
-    const { strategies } = useYoutubeStrategyStore();
-    const strategy = useMemo(() => {
-        if (!activeWorkspace) return null;
-        return strategies.find((s) => s.workspaceId === activeWorkspace.id) || null;
-    }, [activeWorkspace, strategies]);
-
     const { items: plannerItems } = useYoutubePlannerStore();
     const { entries: perfEntries } = useYoutubePerformanceStore();
     const existingTopics = plannerItems
@@ -119,10 +112,10 @@ export default function YoutubeCoachPage() {
         return `\nHistorical performance data (top ${top5.length} videos by views):\n${lines.join('\n')}\n`;
     }, [wsPerf]);
 
-    const pillarsText = strategy?.contentPillars.map((p) => p.name).filter(Boolean).join(', ') || '';
     const niche = activeWorkspace?.niche || '';
-    const persona = strategy?.targetPersona || '';
-    const brandVoice = strategy?.brandVoice || '';
+    const persona = activeWorkspace?.targetAudience || '';
+    const brandVoice = activeWorkspace?.positioning || '';
+    const pillarsText = '';
 
     const [mode, setMode] = useState<CoachMode>('titles');
     const [input, setInput] = useState('');
@@ -193,7 +186,7 @@ export default function YoutubeCoachPage() {
                 <p className="text-[11px] uppercase tracking-[0.28em] text-white/25">AI Content Coach</p>
                 <h1 className="mt-2 text-3xl font-black text-white">AI Content Coach</h1>
                 <p className="mt-3 max-w-4xl text-sm leading-6 text-white/55">
-                    ใช้ AI ช่วยคิด title, วิเคราะห์ title ที่เขียน, แนะนำหัวข้อถัดไป — ดึงข้อมูลจาก Strategy Canvas ของคุณอัตโนมัติ
+                    ใช้ AI ช่วยคิด title, วิเคราะห์ title ที่เขียน, แนะนำหัวข้อถัดไป — ดึงข้อมูลจาก Workspace ของคุณอัตโนมัติ
                     {aiConfig && <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-fuchsia-500/20 bg-fuchsia-500/10 px-2 py-0.5 text-[10px] text-fuchsia-200">Provider: {aiConfig.provider}</span>}
                 </p>
             </div>
@@ -201,12 +194,6 @@ export default function YoutubeCoachPage() {
             {!activeWorkspace && (
                 <div className="rounded-3xl border border-dashed border-white/10 bg-[#11111f] p-6 text-center shadow-xl">
                     <p className="text-sm text-white/45">สร้าง workspace ที่หน้า <Link href="/youtube/channels" className="text-fuchsia-200 underline underline-offset-2">Channels</Link> ก่อน</p>
-                </div>
-            )}
-
-            {activeWorkspace && !strategy && (
-                <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4">
-                    <p className="text-sm text-amber-200/70">แนะนำให้วาง <Link href="/youtube/strategy" className="underline underline-offset-2">Strategy Canvas</Link> ก่อน เพื่อให้ AI รู้จัก niche, persona, pillars ของคุณ — ใช้โดยไม่มีก็ได้แต่ผลจะกว้างเกินไป</p>
                 </div>
             )}
 
@@ -246,13 +233,13 @@ export default function YoutubeCoachPage() {
                     </div>
 
                     <div className="space-y-4">
-                        {strategy && (
+                        {(niche || persona) && (
                             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-                                <p className="text-[10px] uppercase tracking-widest text-white/25">Auto-loaded from Strategy Canvas</p>
+                                <p className="text-[10px] uppercase tracking-widest text-white/25">Auto-loaded from Workspace</p>
                                 <div className="mt-2 space-y-1 text-xs text-white/40">
-                                    {pillarsText && <p>Pillars: {pillarsText}</p>}
-                                    {persona && <p className="line-clamp-1">Persona: {persona}</p>}
-                                    {brandVoice && <p className="line-clamp-1">Voice: {brandVoice}</p>}
+                                    {niche && <p>Niche: {niche}</p>}
+                                    {persona && <p className="line-clamp-1">Target: {persona}</p>}
+                                    {brandVoice && <p className="line-clamp-1">Positioning: {brandVoice}</p>}
                                 </div>
                             </div>
                         )}
@@ -314,7 +301,7 @@ export default function YoutubeCoachPage() {
                             <h3 className="text-base font-semibold text-white/70">รอคำสั่ง</h3>
                             <p className="mx-auto mt-2 max-w-md text-sm text-white/40">
                                 {hasApiKey
-                                    ? 'ใส่ข้อมูลด้านซ้ายแล้วกด Generate — AI จะใช้ Strategy Canvas ของคุณเป็นบริบท'
+                                    ? 'ใส่ข้อมูลด้านซ้ายแล้วกด Generate — AI จะใช้ข้อมูล Workspace ของคุณเป็นบริบท'
                                     : 'กด Copy Prompt แล้วเอาไปวางใน ChatGPT, Claude หรือ AI ที่ชอบ'}
                             </p>
                         </div>

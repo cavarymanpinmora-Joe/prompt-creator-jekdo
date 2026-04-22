@@ -4,7 +4,6 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 're
 import Link from 'next/link';
 import { BarChart3, ChevronDown, ChevronUp, Eye, Heart, Loader2, MessageCircle, Plus, RefreshCw, ThumbsUp, Trash2, TrendingUp, Youtube } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
-import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
 
 interface YTVideo {
@@ -40,13 +39,6 @@ function parseNum(v: string): number {
 
 export default function YoutubePerformancePage() {
     const { activeWorkspace } = useUserWorkspaces();
-
-    const { strategies } = useYoutubeStrategyStore();
-    const strategy = useMemo(() => {
-        if (!activeWorkspace) return null;
-        return strategies.find((s) => s.workspaceId === activeWorkspace.id) || null;
-    }, [activeWorkspace, strategies]);
-    const pillars = strategy?.contentPillars || [];
 
     const { entries, addEntry, updateEntry, removeEntry } = useYoutubePerformanceStore();
     const workspaceEntries = entries.filter((e) => activeWorkspace && e.workspaceId === activeWorkspace.id);
@@ -102,11 +94,10 @@ export default function YoutubePerformancePage() {
         e.preventDefault();
         if (!activeWorkspace) { setError('สร้าง workspace ก่อนที่หน้า Channels'); return; }
         if (!title.trim()) { setError('กรุณาใส่ชื่อคลิป'); return; }
-        const pillar = pillars.find((p) => p.id === pillarId);
         addEntry({
             workspaceId: activeWorkspace.id,
-            pillarId: pillar?.id,
-            pillarName: pillar?.name,
+            pillarId: pillarId.trim() || undefined,
+            pillarName: pillarId.trim() || undefined,
             title: title.trim(),
             publishedDate, format, views, ctr,
         });
@@ -223,10 +214,7 @@ export default function YoutubePerformancePage() {
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className={labelClass}>Content Pillar</label>
-                                    <select value={pillarId} onChange={(e) => setPillarId(e.target.value)} className={inputClass}>
-                                        <option value="" className="bg-[#161625]">— ไม่ระบุ —</option>
-                                        {pillars.map((p) => <option key={p.id} value={p.id} className="bg-[#161625]">{p.name || `Pillar`}</option>)}
-                                    </select>
+                                    <input value={pillarId} onChange={(e) => setPillarId(e.target.value)} className={inputClass} placeholder="เช่น จิตวิทยา, การเงิน" />
                                 </div>
                                 <div>
                                     <label className={labelClass}>Format</label>

@@ -4,7 +4,6 @@ import { FormEvent, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CalendarDays, ChevronDown, ChevronUp, Plus, TrendingUp, Trash2 } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
-import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePlannerStore, CONTENT_STATUSES, ContentStatus } from '@/lib/youtube-planner-store';
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
 
@@ -19,14 +18,6 @@ function formatTime(ts: number) {
 
 export default function YoutubePlannerPage() {
     const { activeWorkspace } = useUserWorkspaces();
-
-    const { strategies } = useYoutubeStrategyStore();
-    const strategy = useMemo(() => {
-        if (!activeWorkspace) return null;
-        return strategies.find((s) => s.workspaceId === activeWorkspace.id) || null;
-    }, [activeWorkspace, strategies]);
-
-    const pillars = strategy?.contentPillars || [];
 
     const { items, addItem, updateItem, moveStatus, removeItem } = useYoutubePlannerStore();
     const { entries: perfEntries, addEntry: addPerfEntry } = useYoutubePerformanceStore();
@@ -57,11 +48,10 @@ export default function YoutubePlannerPage() {
         e.preventDefault();
         if (!activeWorkspace) { setError('สร้าง workspace ก่อนที่หน้า Channels'); return; }
         if (!title.trim()) { setError('กรุณาใส่ชื่อคลิป / หัวข้อ'); return; }
-        const pillar = pillars.find((p) => p.id === pillarId);
         addItem({
             workspaceId: activeWorkspace.id,
-            pillarId: pillar?.id,
-            pillarName: pillar?.name,
+            pillarId: pillarId.trim() || undefined,
+            pillarName: pillarId.trim() || undefined,
             title: title.trim(),
             angle, format, targetDate, hookIdea, thumbnailIdea, notes,
         });
@@ -83,7 +73,7 @@ export default function YoutubePlannerPage() {
                 <p className="text-[11px] uppercase tracking-[0.28em] text-white/25">Content Planner</p>
                 <h1 className="mt-2 text-3xl font-black text-white">Content Pipeline</h1>
                 <p className="mt-3 max-w-4xl text-sm leading-6 text-white/55">
-                    วางแผนคอนเทนต์ล่วงหน้า — ผูกกับ Content Pillars จาก Strategy Canvas ติดตามสถานะ idea → script → filmed → edited → scheduled → published
+                    วางแผนคอนเทนต์ล่วงหน้า — ติดตามสถานะ idea → script → filmed → edited → scheduled → published
                 </p>
             </div>
 
@@ -114,13 +104,6 @@ export default function YoutubePlannerPage() {
                         </div>
                     )}
 
-                    {activeWorkspace && !strategy && (
-                        <div className="rounded-3xl border border-dashed border-white/10 bg-[#11111f] p-6 text-center shadow-xl">
-                            <p className="text-sm text-white/45">แนะนำให้วาง <Link href="/youtube/strategy" className="text-purple-200 underline underline-offset-2">Strategy Canvas</Link> ก่อน เพื่อผูก Content Pillars</p>
-                            <p className="mt-1 text-xs text-white/30">(สร้างคอนเทนต์โดยไม่มี pillars ก็ได้)</p>
-                        </div>
-                    )}
-
                     <form onSubmit={handleAdd} className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
                         <div className="mb-4 flex items-center gap-3">
                             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-300"><Plus size={18} /></div>
@@ -135,12 +118,7 @@ export default function YoutubePlannerPage() {
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className={labelClass}>Content Pillar</label>
-                                    <select value={pillarId} onChange={(e) => setPillarId(e.target.value)} className={inputClass}>
-                                        <option value="" className="bg-[#161625]">— ไม่ระบุ —</option>
-                                        {pillars.map((p) => (
-                                            <option key={p.id} value={p.id} className="bg-[#161625]">{p.name || `Pillar (${p.id.slice(-4)})`}</option>
-                                        ))}
-                                    </select>
+                                    <input value={pillarId} onChange={(e) => setPillarId(e.target.value)} className={inputClass} placeholder="เช่น จิตวิทยา, การเงิน" />
                                 </div>
                                 <div>
                                     <label className={labelClass}>Format</label>
