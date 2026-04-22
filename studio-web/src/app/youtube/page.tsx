@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BarChart3, Bot, CalendarDays, Compass, Eye, Lightbulb, Loader2, Plus, RefreshCw, Target, TrendingUp, Tv, Users, Youtube } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
@@ -54,31 +54,31 @@ export default function YoutubePage() {
     const [ytChannel, setYtChannel] = useState<YTChannelInfo | null>(null);
     const [ytVideos, setYtVideos] = useState<YTVideo[]>([]);
     const [ytLoading, setYtLoading] = useState(true);
+    const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    const fetchYT = useCallback(async (showLoading = true) => {
+        if (showLoading) setYtLoading(true);
+        try {
+            const [chRes, vRes] = await Promise.all([
+                fetch('/api/youtube/channel'),
+                fetch('/api/youtube/videos?max=10'),
+            ]);
+            const chData = await chRes.json();
+            const vData = await vRes.json();
+            setYtChannel(chData);
+            setYtVideos(vData.videos || []);
+        } catch {
+            setYtChannel(null); setYtVideos([]);
+        } finally {
+            setYtLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
-        let cancelled = false;
-        async function fetchYT() {
-            setYtLoading(true);
-            try {
-                const [chRes, vRes] = await Promise.all([
-                    fetch('/api/youtube/channel'),
-                    fetch('/api/youtube/videos?max=10'),
-                ]);
-                const chData = await chRes.json();
-                const vData = await vRes.json();
-                if (!cancelled) {
-                    setYtChannel(chData);
-                    setYtVideos(vData.videos || []);
-                }
-            } catch {
-                if (!cancelled) { setYtChannel(null); setYtVideos([]); }
-            } finally {
-                if (!cancelled) setYtLoading(false);
-            }
-        }
         fetchYT();
-        return () => { cancelled = true; };
-    }, []);
+        timerRef.current = setInterval(() => fetchYT(false), 5 * 60 * 1000);
+        return () => { if (timerRef.current) clearInterval(timerRef.current); };
+    }, [fetchYT]);
 
     const ytSubs = ytChannel?.channel?.subscriberCount || '0';
     const ytTotalViews = ytChannel?.channel?.viewCount || '0';

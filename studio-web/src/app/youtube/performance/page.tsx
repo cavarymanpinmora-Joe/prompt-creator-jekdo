@@ -1,11 +1,29 @@
 'use client';
 
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, ChevronDown, ChevronUp, Eye, Loader2, Plus, RefreshCw, ThumbsUp, Trash2, TrendingUp, Youtube } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronUp, Eye, Heart, Loader2, MessageCircle, Plus, RefreshCw, ThumbsUp, Trash2, TrendingUp, Youtube } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
+
+interface YTVideo {
+    videoId: string;
+    title: string;
+    publishedAt: string;
+    thumbnail: string;
+    views: string;
+    likes: string;
+    comments: string;
+    duration: string;
+}
+
+interface YTChannel {
+    connected: boolean;
+    channel?: { title: string; subscriberCount: string; videoCount: string; viewCount: string; thumbnail: string };
+}
+
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
 const inputClass = 'w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none transition focus:border-emerald-400/40';
 const labelClass = 'mb-1.5 block text-xs text-white/45';
@@ -42,43 +60,43 @@ export default function YoutubePerformancePage() {
     const [error, setError] = useState('');
 
     const [expandedId, setExpandedId] = useState<string | null>(null);
-    const [syncing, setSyncing] = useState(false);
-    const [syncMsg, setSyncMsg] = useState('');
 
-    async function handleSyncFromYouTube() {
-        if (!activeWorkspace) return;
-        setSyncing(true);
-        setSyncMsg('');
+    const [ytChannel, setYtChannel] = useState<YTChannel | null>(null);
+    const [ytVideos, setYtVideos] = useState<YTVideo[]>([]);
+    const [ytLoading, setYtLoading] = useState(true);
+    const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+    const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    const fetchYouTubeData = useCallback(async (showLoading = true) => {
+        if (showLoading) setYtLoading(true);
         try {
-            const res = await fetch('/api/youtube/videos?max=50');
-            const data = await res.json();
-            if (!data.connected) { setSyncMsg('YouTube ยังไม่ได้เชื่อมต่อ'); return; }
-            if (!data.videos || data.videos.length === 0) { setSyncMsg('ไม่พบวิดีโอในช่อง'); return; }
-
-            const existingTitles = new Set(workspaceEntries.map((e) => e.title));
-            let added = 0;
-            for (const v of data.videos) {
-                if (!existingTitles.has(v.title)) {
-                    addEntry({
-                        workspaceId: activeWorkspace.id,
-                        title: v.title,
-                        publishedDate: v.publishedAt ? v.publishedAt.split('T')[0] : '',
-                        views: v.views,
-                        likes: v.likes,
-                        comments: v.comments,
-                        format: v.duration && v.duration.match(/PT\d+S$/) ? 'Shorts' : 'Long-form',
-                    });
-                    added++;
-                }
-            }
-            setSyncMsg(added > 0 ? `เพิ่ม ${added} วิดีโอจาก YouTube สำเร็จ!` : 'ข้อมูลครบแล้ว ไม่มีวิดีโอใหม่');
-        } catch (err) {
-            setSyncMsg('เกิดข้อผิดพลาดในการ sync');
-            console.error(err);
+            const [chRes, vRes] = await Promise.all([
+                fetch('/api/youtube/channel'),
+                fetch('/api/youtube/videos?max=50'),
+            ]);
+            const chData = await chRes.json();
+            const vData = await vRes.json();
+            setYtChannel(chData);
+            setYtVideos(vData.videos || []);
+            setLastRefresh(new Date());
+        } catch {
+            setYtChannel(null);
+            setYtVideos([]);
         } finally {
-            setSyncing(false);
+            setYtLoading(false);
         }
-    }
+    }, []);
+
+    useEffect(() => {
+        fetchYouTubeData();
+        timerRef.current = setInterval(() => fetchYouTubeData(false), AUTO_REFRESH_MS);
+        return () => { if (timerRef.current) clearInterval(timerRef.current); };
+    }, [fetchYouTubeData]);
+
+    const isConnected = ytChannel?.connected === true;
+    const ytTotalViews = ytChannel?.channel?.viewCount || '0';
+    const ytSubs = ytChannel?.channel?.subscriberCount || '0';
+    const ytVideoCount = ytChannel?.channel?.videoCount || '0';
 
     function handleAdd(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -96,10 +114,9 @@ export default function YoutubePerformancePage() {
         setFormat('Long-form'); setViews(''); setCtr(''); setError('');
     }
 
-    const totalViews = workspaceEntries.reduce((sum, e) => sum + parseNum(e.views), 0);
-    const avgCtr = workspaceEntries.length > 0
-        ? (workspaceEntries.reduce((sum, e) => sum + (parseFloat(e.ctr) || 0), 0) / workspaceEntries.length).toFixed(1)
-        : '0';
+    const ytTotalViewsNum = isConnected ? Number(ytTotalViews) : 0;
+    const ytTotalLikes = ytVideos.reduce((sum, v) => sum + Number(v.likes || 0), 0);
+    const ytTotalComments = ytVideos.reduce((sum, v) => sum + Number(v.comments || 0), 0);
 
     return (
         <div className="space-y-6">
@@ -107,48 +124,91 @@ export default function YoutubePerformancePage() {
                 <p className="text-[11px] uppercase tracking-[0.28em] text-white/25">Performance Log</p>
                 <h1 className="mt-2 text-3xl font-black text-white">Video Performance Log</h1>
                 <p className="mt-3 max-w-4xl text-sm leading-6 text-white/55">
-                    บันทึกผลลัพธ์ของทุกคลิปที่ลง — views, CTR, retention, engagement — เพื่อเรียนรู้ว่า format/หัวข้อ/pillar ไหนเวิร์กจริง
+                    ดูข้อมูลจริงจาก YouTube API — views, likes, comments อัปเดตอัตโนมัติทุก 5 นาที
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                     <button
                         type="button"
-                        onClick={handleSyncFromYouTube}
-                        disabled={syncing || !activeWorkspace}
+                        onClick={() => fetchYouTubeData()}
+                        disabled={ytLoading}
                         className="inline-flex items-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
                     >
-                        {syncing ? <Loader2 size={16} className="animate-spin" /> : <Youtube size={16} />}
-                        {syncing ? 'กำลัง Sync...' : 'Sync from YouTube'}
+                        {ytLoading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                        {ytLoading ? 'กำลังโหลด...' : 'Refresh Now'}
                     </button>
-                    {syncMsg && <span className="text-xs text-white/50">{syncMsg}</span>}
+                    {lastRefresh && <span className="text-[11px] text-white/30">อัปเดตล่าสุด: {lastRefresh.toLocaleTimeString('th-TH')} (อัตโนมัติทุก 5 นาที)</span>}
                 </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
-                    <p className="text-[11px] uppercase tracking-widest text-white/30">Videos Logged</p>
-                    <p className="mt-2 text-2xl font-black text-white">{workspaceEntries.length}</p>
+                <div className="rounded-2xl border border-red-500/20 bg-[#11111f] p-4">
+                    <p className="text-[11px] uppercase tracking-widest text-red-200/40">Subscribers</p>
+                    {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
+                        <p className="mt-2 text-2xl font-black text-red-200">{isConnected ? Number(ytSubs).toLocaleString() : '—'}</p>
+                    )}
                 </div>
                 <div className="rounded-2xl border border-emerald-500/20 bg-[#11111f] p-4">
                     <p className="text-[11px] uppercase tracking-widest text-emerald-200/40">Total Views</p>
-                    <p className="mt-2 text-2xl font-black text-emerald-200">{totalViews.toLocaleString()}</p>
+                    {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
+                        <p className="mt-2 text-2xl font-black text-emerald-200">{isConnected ? ytTotalViewsNum.toLocaleString() : '—'}</p>
+                    )}
                 </div>
                 <div className="rounded-2xl border border-blue-500/20 bg-[#11111f] p-4">
-                    <p className="text-[11px] uppercase tracking-widest text-blue-200/40">Avg CTR</p>
-                    <p className="mt-2 text-2xl font-black text-blue-200">{avgCtr}%</p>
+                    <p className="text-[11px] uppercase tracking-widest text-blue-200/40">Videos</p>
+                    {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
+                        <p className="mt-2 text-2xl font-black text-blue-200">{isConnected ? Number(ytVideoCount).toLocaleString() : '—'}</p>
+                    )}
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
-                    <p className="text-[11px] uppercase tracking-widest text-white/30">Channel</p>
-                    <p className="mt-2 truncate text-sm font-bold text-white">{activeWorkspace?.name || '—'}</p>
+                <div className="rounded-2xl border border-pink-500/20 bg-[#11111f] p-4">
+                    <p className="text-[11px] uppercase tracking-widest text-pink-200/40">Total Likes</p>
+                    {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
+                        <p className="mt-2 text-2xl font-black text-pink-200">{isConnected ? ytTotalLikes.toLocaleString() : '—'}</p>
+                    )}
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
-                <div className="space-y-6">
-                    {!activeWorkspace && (
-                        <div className="rounded-3xl border border-dashed border-white/10 bg-[#11111f] p-6 text-center shadow-xl">
-                            <p className="text-sm text-white/45">สร้าง workspace ที่หน้า <Link href="/youtube/channels" className="text-emerald-200 underline underline-offset-2">Channels</Link> ก่อน</p>
-                        </div>
-                    )}
+            {/* YouTube Videos from API */}
+            {isConnected && ytVideos.length > 0 && (
+                <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
+                    <div className="mb-4 flex items-center gap-2">
+                        <Youtube size={16} className="text-red-400" />
+                        <h2 className="text-lg font-bold text-white">YouTube Videos</h2>
+                        <span className="ml-auto text-xs text-white/30">{ytVideos.length} วิดีโอล่าสุด</span>
+                    </div>
+                    <div className="space-y-3">
+                        {ytVideos.map((v) => (
+                            <a key={v.videoId} href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer" className="flex gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-emerald-500/20 hover:bg-white/[0.05]">
+                                {v.thumbnail && <img src={v.thumbnail} alt="" className="h-16 w-28 shrink-0 rounded-xl object-cover" />}
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-semibold text-white">{v.title}</p>
+                                    <div className="mt-2 flex flex-wrap items-center gap-4">
+                                        <span className="inline-flex items-center gap-1 text-xs text-emerald-200"><Eye size={12} />{Number(v.views).toLocaleString()} views</span>
+                                        <span className="inline-flex items-center gap-1 text-xs text-pink-200"><Heart size={12} />{Number(v.likes).toLocaleString()}</span>
+                                        <span className="inline-flex items-center gap-1 text-xs text-blue-200"><MessageCircle size={12} />{Number(v.comments).toLocaleString()}</span>
+                                        <span className="text-[11px] text-white/30">{new Date(v.publishedAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-white/40">{v.duration && v.duration.match(/PT\d+S$/) ? 'Shorts' : 'Long-form'}</span>
+                                    </div>
+                                </div>
+                            </a>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {!isConnected && !ytLoading && (
+                <div className="rounded-3xl border border-dashed border-red-500/20 bg-red-500/[0.03] p-6 text-center">
+                    <Youtube size={32} className="mx-auto text-red-300/50" />
+                    <h3 className="mt-3 text-base font-semibold text-white/70">เชื่อมต่อ YouTube เพื่อดูข้อมูลจริง</h3>
+                    <p className="mx-auto mt-2 max-w-md text-sm text-white/40">กด Connect YouTube Channel ที่หน้า <Link href="/youtube" className="text-red-200 underline underline-offset-2">Overview</Link> เพื่อดึงข้อมูล views, likes, comments จริงจากช่อง</p>
+                </div>
+            )}
+
+            {/* Manual Log Section */}
+            <details className="group">
+                <summary className="cursor-pointer rounded-2xl border border-white/10 bg-[#11111f] p-4 text-sm font-semibold text-white/60 transition hover:bg-white/[0.04]">
+                    <span className="ml-1">บันทึกเพิ่มเติมด้วยตัวเอง (Manual Log)</span>
+                </summary>
+                <div className="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
 
                     <form onSubmit={handleAdd} className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
                         <div className="mb-4 flex items-center gap-3">
@@ -184,7 +244,6 @@ export default function YoutubePerformancePage() {
                             <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:from-emerald-500 hover:to-teal-500"><Plus size={16} />Log Video</button>
                         </div>
                     </form>
-                </div>
 
                 <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
                     <h2 className="mb-4 text-lg font-bold text-white">Performance History</h2>
@@ -250,6 +309,7 @@ export default function YoutubePerformancePage() {
                     )}
                 </div>
             </div>
+            </details>
         </div>
     );
 }
