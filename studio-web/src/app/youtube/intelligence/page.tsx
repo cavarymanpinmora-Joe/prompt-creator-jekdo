@@ -223,7 +223,7 @@ export default function YoutubeIntelligencePage() {
         if (!ch || !ov || !analytics) return '';
 
         const topVideos = analytics.videos.slice(0, 10).map((v, i) =>
-            `${i + 1}. "${v.title || v.videoId}" — ${fmtNum(v.views)} views, CTR ${v.ctr.toFixed(1)}%, Avg Watch ${fmtDuration(v.avgViewDuration)}, Retention ${v.avgViewPercentage.toFixed(1)}%, ${v.likes} likes, ${v.comments} comments`
+            `${i + 1}. "${v.title || v.videoId}" — ${fmtNum(v.views)} views, Engage ${v.views > 0 ? ((v.likes + v.comments) / v.views * 100).toFixed(1) : 0}%, Avg Watch ${fmtDuration(v.avgViewDuration)}, Retention ${v.avgViewPercentage.toFixed(1)}%, ${v.likes} likes, ${v.comments} comments`
         ).join('\n');
 
         const trafficText = analytics.trafficSources.slice(0, 8).map((t) =>
@@ -247,7 +247,7 @@ Watch Time: ${fmtNum(ov.estimatedMinutesWatched)} minutes
 Avg View Duration: ${fmtDuration(ov.averageViewDuration)}
 Avg Retention: ${ov.averageViewPercentage.toFixed(1)}%
 Impressions: ${fmtNum(ov.impressions)}
-CTR: ${ov.ctr.toFixed(2)}%
+Engagement Rate: ${ov.views > 0 ? ((ov.likes + ov.comments) / ov.views * 100).toFixed(2) : 0}%
 New Subscribers: +${ov.subscribersGained} / -${ov.subscribersLost} (net: ${subsNet >= 0 ? '+' : ''}${subsNet})
 Likes: ${fmtNum(ov.likes)} | Comments: ${fmtNum(ov.comments)} | Shares: ${fmtNum(ov.shares)}
 
@@ -411,10 +411,10 @@ Be specific — ใช้ตัวเลขจริงจากข้อมู�
                         </div>
                         <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
                             <div className="flex items-center gap-2">
-                                <MousePointerClick size={14} className="text-amber-300" />
-                                <span className="text-[10px] uppercase tracking-widest text-white/30">CTR</span>
+                                <Heart size={14} className="text-amber-300" />
+                                <span className="text-[10px] uppercase tracking-widest text-white/30">Likes</span>
                             </div>
-                            <p className="mt-2 text-2xl font-black text-amber-200">{ov.ctr.toFixed(1)}%</p>
+                            <p className="mt-2 text-2xl font-black text-amber-200">{fmtNum(ov.likes)}</p>
                         </div>
                         <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
                             <div className="flex items-center gap-2">
@@ -520,7 +520,7 @@ Be specific — ใช้ตัวเลขจริงจากข้อมู�
                                     <span className="w-8">#</span>
                                     <span className="flex-1">Video</span>
                                     <span className="w-20 text-right">Views</span>
-                                    <span className="w-16 text-right">CTR</span>
+                                    <span className="w-16 text-right">Engage%</span>
                                     <span className="w-20 text-right">Avg Watch</span>
                                     <span className="w-20 text-right">Retention</span>
                                     <span className="w-20 text-right">Engagement</span>
@@ -549,7 +549,7 @@ Be specific — ใช้ตัวเลขจริงจากข้อมู�
                                                     </div>
                                                 </div>
                                                 <span className="hidden w-20 text-right text-sm font-bold text-emerald-200 lg:block">{fmtNum(video.views)}</span>
-                                                <span className="hidden w-16 text-right text-sm text-amber-200 lg:block">{video.ctr.toFixed(1)}%</span>
+                                                <span className="hidden w-16 text-right text-sm text-amber-200 lg:block">{video.views > 0 ? ((video.likes + video.comments) / video.views * 100).toFixed(1) : '0'}%</span>
                                                 <span className="hidden w-20 text-right text-sm text-blue-200 lg:block">{fmtDuration(video.avgViewDuration)}</span>
                                                 <span className="hidden w-20 text-right text-sm text-pink-200 lg:block">{video.avgViewPercentage.toFixed(1)}%</span>
                                                 <span className="hidden w-20 text-right text-sm text-white/50 lg:block">{engRate.toFixed(2)}%</span>
@@ -565,12 +565,8 @@ Be specific — ใช้ตัวเลขจริงจากข้อมู�
                                                             <p className="text-lg font-black text-emerald-200">{video.views.toLocaleString()}</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-[10px] text-white/30">Impressions</p>
-                                                            <p className="text-lg font-black text-white/70">{fmtNum(video.impressions)}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-[10px] text-white/30">CTR</p>
-                                                            <p className={`text-lg font-black ${video.ctr >= 5 ? 'text-emerald-200' : video.ctr >= 3 ? 'text-amber-200' : 'text-red-200'}`}>{video.ctr.toFixed(2)}%</p>
+                                                            <p className="text-[10px] text-white/30">Engagement</p>
+                                                            <p className="text-lg font-black text-amber-200">{video.views > 0 ? ((video.likes + video.comments) / video.views * 100).toFixed(2) : 0}%</p>
                                                         </div>
                                                         <div>
                                                             <p className="text-[10px] text-white/30">Watch Time</p>

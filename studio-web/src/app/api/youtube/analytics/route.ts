@@ -34,13 +34,15 @@ export async function GET(request: Request) {
         overviewUrl.searchParams.set('ids', 'channel==MINE');
         overviewUrl.searchParams.set('startDate', start);
         overviewUrl.searchParams.set('endDate', end);
-        overviewUrl.searchParams.set('metrics', 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares,annotationImpressions,annotationClickThroughRate');
-        overviewUrl.searchParams.set('dimensions', '');
+        overviewUrl.searchParams.set('metrics', 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares');
 
         const overviewRes = await fetch(overviewUrl.toString(), { headers });
 
         let overview = null;
-        if (overviewRes.ok) {
+        if (!overviewRes.ok) {
+            const errText = await overviewRes.text();
+            console.error('YouTube Analytics overview error:', overviewRes.status, errText);
+        } else {
             const data = await overviewRes.json();
             const row = data.rows?.[0];
             if (row) {
@@ -54,8 +56,8 @@ export async function GET(request: Request) {
                     likes: row[6] || 0,
                     comments: row[7] || 0,
                     shares: row[8] || 0,
-                    impressions: row[9] || 0,
-                    ctr: row[10] || 0,
+                    impressions: 0,
+                    ctr: 0,
                 };
             }
         }
@@ -71,7 +73,9 @@ export async function GET(request: Request) {
 
         const dailyRes = await fetch(dailyUrl.toString(), { headers });
         let daily: Array<{ date: string; views: number; watchMinutes: number; subsGained: number; subsLost: number }> = [];
-        if (dailyRes.ok) {
+        if (!dailyRes.ok) {
+            console.error('YouTube Analytics daily error:', dailyRes.status, await dailyRes.text());
+        } else if (dailyRes.ok) {
             const data = await dailyRes.json();
             daily = (data.rows || []).map((r: (string | number)[]) => ({
                 date: r[0] as string,
@@ -87,7 +91,7 @@ export async function GET(request: Request) {
         videoUrl.searchParams.set('ids', 'channel==MINE');
         videoUrl.searchParams.set('startDate', start);
         videoUrl.searchParams.set('endDate', end);
-        videoUrl.searchParams.set('metrics', 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,comments,shares,annotationImpressions,annotationClickThroughRate');
+        videoUrl.searchParams.set('metrics', 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,comments,shares');
         videoUrl.searchParams.set('dimensions', 'video');
         videoUrl.searchParams.set('maxResults', '50');
         videoUrl.searchParams.set('sort', '-views');
@@ -106,7 +110,9 @@ export async function GET(request: Request) {
             ctr: number;
         }> = [];
 
-        if (videoRes.ok) {
+        if (!videoRes.ok) {
+            console.error('YouTube Analytics video error:', videoRes.status, await videoRes.text());
+        } else {
             const data = await videoRes.json();
             videos = (data.rows || []).map((r: (string | number)[]) => ({
                 videoId: r[0] as string,
@@ -117,8 +123,8 @@ export async function GET(request: Request) {
                 likes: r[5] as number,
                 comments: r[6] as number,
                 shares: r[7] as number,
-                impressions: r[8] as number,
-                ctr: r[9] as number,
+                impressions: 0,
+                ctr: 0,
             }));
         }
 
@@ -133,7 +139,9 @@ export async function GET(request: Request) {
 
         const trafficRes = await fetch(trafficUrl.toString(), { headers });
         let trafficSources: Array<{ source: string; views: number; watchMinutes: number }> = [];
-        if (trafficRes.ok) {
+        if (!trafficRes.ok) {
+            console.error('YouTube Analytics traffic error:', trafficRes.status, await trafficRes.text());
+        } else if (trafficRes.ok) {
             const data = await trafficRes.json();
             trafficSources = (data.rows || []).map((r: (string | number)[]) => ({
                 source: r[0] as string,
