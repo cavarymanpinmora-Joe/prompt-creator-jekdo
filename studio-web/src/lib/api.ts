@@ -772,6 +772,41 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
     const timeout = setTimeout(() => controller.abort(), 400_000); // 400s
 
     try {
+    // ── GPT 5.4 via KIE (Codex Responses API) ──
+    if (model === 'gpt-5-4') {
+        const res = await fetch('https://api.kie.ai/codex/v1/responses', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+                model: 'gpt-5-4',
+                stream: false,
+                input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }],
+                reasoning: { effort: 'high' },
+            }),
+            signal: controller.signal,
+        });
+        if (!res.ok) {
+            const err = await res.text();
+            throw new Error(`KIE GPT 5.4 Error ${res.status}: ${err.substring(0, 300)}`);
+        }
+        const data = await res.json();
+        // Response format: output[].type === 'message' → content[].type === 'output_text'
+        if (Array.isArray(data.output)) {
+            const msg = data.output.find((o: any) => o.type === 'message');
+            if (msg && Array.isArray(msg.content)) {
+                return msg.content
+                    .filter((c: any) => c.type === 'output_text')
+                    .map((c: any) => c.text)
+                    .join('\n')
+                    .trim();
+            }
+        }
+        return '';
+    }
+
     // ── Gemini 3.1 Pro via KIE (OpenAI-compatible format) ──
     if (model === 'gemini-3.1-pro') {
         const res = await fetch('https://api.kie.ai/gemini-3.1-pro/v1/chat/completions', {

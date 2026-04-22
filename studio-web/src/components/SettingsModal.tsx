@@ -194,6 +194,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                         >
                                             <option value="claude-sonnet-4-6">Claude Sonnet 4.6</option>
                                             <option value="claude-opus-4-6">Claude Opus 4.6</option>
+                                            <option value="gpt-5-4">GPT 5.4</option>
                                             <option value="gemini-3.1-pro">Gemini 3.1 Pro</option>
                                             <option value="gemini-3-flash">Gemini 3 Flash</option>
                                         </select>
