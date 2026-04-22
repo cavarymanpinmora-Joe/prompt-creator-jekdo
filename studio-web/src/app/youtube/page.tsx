@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BarChart3, Bot, CalendarDays, Compass, Eye, Lightbulb, Plus, Target, TrendingUp, Tv } from 'lucide-react';
+import { ArrowRight, BarChart3, Bot, CalendarDays, Compass, Eye, Lightbulb, Loader2, Plus, RefreshCw, Target, TrendingUp, Tv, Users, Youtube } from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubeStrategyStore } from '@/lib/youtube-strategy-store';
 import { useYoutubePlannerStore, CONTENT_STATUSES } from '@/lib/youtube-planner-store';
@@ -14,6 +14,28 @@ import YoutubeConnectButton from '@/components/YoutubeConnectButton';
 function parseNum(v: string): number {
     const n = parseInt(v.replace(/[^0-9]/g, ''), 10);
     return isNaN(n) ? 0 : n;
+}
+
+interface YTChannelInfo {
+    connected: boolean;
+    channel?: {
+        title: string;
+        subscriberCount: string;
+        videoCount: string;
+        viewCount: string;
+        thumbnail: string;
+    };
+}
+
+interface YTVideo {
+    videoId: string;
+    title: string;
+    publishedAt: string;
+    thumbnail: string;
+    views: string;
+    likes: string;
+    comments: string;
+    duration: string;
 }
 
 export default function YoutubePage() {
@@ -28,6 +50,40 @@ export default function YoutubePage() {
 
     const myChannels = workspaces.filter((w) => w.kind === 'mine').length;
     const competitorChannels = workspaces.filter((w) => w.kind === 'competitor').length;
+
+    const [ytChannel, setYtChannel] = useState<YTChannelInfo | null>(null);
+    const [ytVideos, setYtVideos] = useState<YTVideo[]>([]);
+    const [ytLoading, setYtLoading] = useState(true);
+
+    useEffect(() => {
+        let cancelled = false;
+        async function fetchYT() {
+            setYtLoading(true);
+            try {
+                const [chRes, vRes] = await Promise.all([
+                    fetch('/api/youtube/channel'),
+                    fetch('/api/youtube/videos?max=10'),
+                ]);
+                const chData = await chRes.json();
+                const vData = await vRes.json();
+                if (!cancelled) {
+                    setYtChannel(chData);
+                    setYtVideos(vData.videos || []);
+                }
+            } catch {
+                if (!cancelled) { setYtChannel(null); setYtVideos([]); }
+            } finally {
+                if (!cancelled) setYtLoading(false);
+            }
+        }
+        fetchYT();
+        return () => { cancelled = true; };
+    }, []);
+
+    const ytSubs = ytChannel?.channel?.subscriberCount || '0';
+    const ytTotalViews = ytChannel?.channel?.viewCount || '0';
+    const ytVideoCount = ytChannel?.channel?.videoCount || '0';
+    const isConnected = ytChannel?.connected === true;
 
     const strategy = useMemo(() => strategies.find((s) => s.workspaceId === wsId) || null, [strategies, wsId]);
     const strategyFields = strategy ? [strategy.channelMission, strategy.valueProposition, strategy.targetPersona, strategy.brandVoice, strategy.differentiator].filter(Boolean).length : 0;
@@ -79,21 +135,27 @@ export default function YoutubePage() {
                         </div>
                     </div>
                     <div className="grid w-full max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                            <p className="text-[11px] uppercase tracking-widest text-white/30">My Channels</p>
-                            <p className="mt-2 text-2xl font-black text-white">{myChannels}</p>
-                        </div>
-                        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                            <p className="text-[11px] uppercase tracking-widest text-white/30">Competitors</p>
-                            <p className="mt-2 text-2xl font-black text-white">{competitorChannels}</p>
+                        <div className="rounded-2xl border border-red-500/15 bg-red-500/[0.04] p-4">
+                            <p className="text-[11px] uppercase tracking-widest text-red-200/40">Subscribers</p>
+                            {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
+                                <p className="mt-2 text-2xl font-black text-red-200">{isConnected ? Number(ytSubs).toLocaleString() : '—'}</p>
+                            )}
                         </div>
                         <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.04] p-4">
                             <p className="text-[11px] uppercase tracking-widest text-emerald-200/40">Total Views</p>
-                            <p className="mt-2 text-2xl font-black text-emerald-200">{totalViews.toLocaleString()}</p>
+                            {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
+                                <p className="mt-2 text-2xl font-black text-emerald-200">{isConnected ? Number(ytTotalViews).toLocaleString() : '—'}</p>
+                            )}
                         </div>
                         <div className="rounded-2xl border border-blue-500/15 bg-blue-500/[0.04] p-4">
-                            <p className="text-[11px] uppercase tracking-widest text-blue-200/40">Avg CTR</p>
-                            <p className="mt-2 text-2xl font-black text-blue-200">{avgCtr}%</p>
+                            <p className="text-[11px] uppercase tracking-widest text-blue-200/40">Videos</p>
+                            {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
+                                <p className="mt-2 text-2xl font-black text-blue-200">{isConnected ? Number(ytVideoCount).toLocaleString() : '—'}</p>
+                            )}
+                        </div>
+                        <div className="rounded-2xl border border-purple-500/15 bg-purple-500/[0.04] p-4">
+                            <p className="text-[11px] uppercase tracking-widest text-purple-200/40">Avg CTR</p>
+                            <p className="mt-2 text-2xl font-black text-purple-200">{avgCtr}%</p>
                         </div>
                     </div>
                 </div>
@@ -127,10 +189,28 @@ export default function YoutubePage() {
                 <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
                     <div className="mb-4 flex items-center gap-2">
                         <TrendingUp size={16} className="text-emerald-300" />
-                        <h2 className="text-sm font-bold text-white">Performance Highlights</h2>
-                        <span className="ml-auto text-xs text-white/30">{wsPerf.length} videos</span>
+                        <h2 className="text-sm font-bold text-white">Recent Videos</h2>
+                        <span className="ml-auto text-xs text-white/30">{isConnected ? `${ytVideos.length} from YouTube` : `${wsPerf.length} logged`}</span>
                     </div>
-                    {wsPerf.length === 0 ? (
+                    {ytLoading ? (
+                        <div className="flex items-center gap-2 py-6 text-white/30"><Loader2 size={16} className="animate-spin" /><span className="text-xs">กำลังโหลด...</span></div>
+                    ) : isConnected && ytVideos.length > 0 ? (
+                        <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1">
+                            {ytVideos.slice(0, 5).map((v) => (
+                                <a key={v.videoId} href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer" className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 transition hover:border-emerald-500/20 hover:bg-white/[0.05]">
+                                    {v.thumbnail && <img src={v.thumbnail} alt="" className="h-14 w-24 shrink-0 rounded-lg object-cover" />}
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-semibold text-white">{v.title}</p>
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-200"><Eye size={10} />{Number(v.views).toLocaleString()}</span>
+                                            <span className="text-[11px] text-pink-200">♥ {Number(v.likes).toLocaleString()}</span>
+                                            <span className="text-[11px] text-white/30">{new Date(v.publishedAt).toLocaleDateString('th-TH')}</span>
+                                        </div>
+                                    </div>
+                                </a>
+                            ))}
+                        </div>
+                    ) : wsPerf.length === 0 ? (
                         <p className="text-xs text-white/35">ยังไม่มี video log — <Link href="/youtube/performance" className="text-emerald-200 underline underline-offset-2">บันทึกคลิปแรก</Link></p>
                     ) : (
                         <div className="space-y-3">
@@ -144,20 +224,6 @@ export default function YoutubePage() {
                                     </div>
                                 </div>
                             )}
-                            <div className="grid grid-cols-3 gap-2">
-                                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5 text-center">
-                                    <p className="text-[10px] text-white/30">Videos</p>
-                                    <p className="mt-1 text-lg font-black text-white">{wsPerf.length}</p>
-                                </div>
-                                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5 text-center">
-                                    <p className="text-[10px] text-white/30">Total Views</p>
-                                    <p className="mt-1 text-lg font-black text-emerald-200">{totalViews.toLocaleString()}</p>
-                                </div>
-                                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5 text-center">
-                                    <p className="text-[10px] text-white/30">Avg CTR</p>
-                                    <p className="mt-1 text-lg font-black text-blue-200">{avgCtr}%</p>
-                                </div>
-                            </div>
                         </div>
                     )}
                     <Link href="/youtube/performance" className="mt-4 inline-flex items-center gap-1 text-xs text-emerald-200 hover:underline">Performance Log <ArrowRight size={12} /></Link>
