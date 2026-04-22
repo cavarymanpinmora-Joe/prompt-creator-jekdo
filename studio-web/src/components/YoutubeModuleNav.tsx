@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bot, CalendarDays, LayoutDashboard, RadioTower, TrendingUp, Tv } from 'lucide-react';
+import { BarChart3, Bot, Brain, CalendarDays, LayoutDashboard, RadioTower, TrendingUp, Tv } from 'lucide-react';
 
 const items = [
     { href: '/youtube', label: 'Overview', icon: LayoutDashboard },
     { href: '/youtube/channels', label: 'Channels', icon: RadioTower },
     { href: '/youtube/planner', label: 'Planner', icon: CalendarDays },
     { href: '/youtube/coach', label: 'AI Coach', icon: Bot },
+    { href: '/youtube/intelligence', label: 'Intelligence', icon: Brain },
     { href: '/youtube/performance', label: 'Performance', icon: TrendingUp },
     { href: '/youtube/analyzer', label: 'Analyzer', icon: BarChart3 },
     { href: '/youtube/uploader', label: 'Uploader', icon: Tv },
