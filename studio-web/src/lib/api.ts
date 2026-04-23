@@ -1764,13 +1764,16 @@ function _splitPhraseWithinLine(text: string, targetMin = 15, targetMax = 50): s
 function _buildSubtitlePhrases(scriptTrimmed: string, targetMin = 15, targetMax = 50): string[] {
     const phrases: string[] = [];
 
-    for (const line of scriptTrimmed.split(/\n+/)) {
-        const trimmed = line.trim();
+    // Replace single newlines with a space to allow merging across lines, but keep double newlines (paragraphs)
+    const normalizedScript = scriptTrimmed.replace(/(?<!\n)\n(?!\n)/g, ' ');
+
+    for (const paragraph of normalizedScript.split(/\n\n+/)) {
+        const trimmed = paragraph.trim();
         if (!trimmed) continue;
 
         const parts = trimmed
             .split(/(?<=,)\s*|(?<=\.{2,})\s*/g)
-            .map(part => part.replace(/\.+/g, '').replace(/\s{2,}/g, ' ').trim())
+            .map(part => part.replace(/\.+/g, '').replace(/,/g, '').replace(/\s{2,}/g, ' ').trim())
             .filter(part => part.length > 0);
 
         if (parts.length === 0) continue;
@@ -2164,7 +2167,7 @@ export function alignSegmentProportional(
         const endTime = endSeg.timeStart + endFrac * endSegDuration;
 
         subtitles.push({
-            text: phrase.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim(),
+            text: phrase.replace(/\.{2,}/g, '').replace(/,/g, '').replace(/\s{2,}/g, ' ').trim(),
             start: +startTime.toFixed(3),
             end: +Math.max(startTime + 0.35, endTime).toFixed(3),
         });
@@ -2203,9 +2206,9 @@ export function alignSegmentProportional(
 
 function _splitLongSubtitleEntries(
     subtitles: { text: string; start: number; end: number }[],
-    maxChars = 55
+    maxChars = 50
 ): { text: string; start: number; end: number }[] {
-    const cleanText = (text: string) => text.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim();
+    const cleanText = (text: string) => text.replace(/\.{2,}/g, '').replace(/,/g, '').replace(/\s{2,}/g, ' ').trim();
     const cleanLen = (text: string) => Array.from(text.replace(/\s/g, '')).length;
     const buildBoundaries = (text: string): number[] => {
         const chars = Array.from(text);
@@ -2468,10 +2471,12 @@ export async function refineSubtitles(originalScript: string, whisperSegments: a
     const settings = useSettingsStore.getState();
     const { aiProvider, geminiApiKey, kieApiKey, wavespeedLlmApiKey } = settings;
 
+    const cleanScript = originalScript.replace(/(?<!\n)\n(?!\n)/g, ' ');
+
     const prompt = `You are a precise Thai subtitle timing tool. Align the ground-truth Thai script with Whisper word-level timestamps.
 
 Ground-Truth Script (use EXACTLY these words, do not change, add, or remove any text):
-"${originalScript}"
+"${cleanScript}"
 
 Audio Duration: ${audioDuration ? audioDuration.toFixed(2) : 'unknown'} seconds
 
@@ -2479,7 +2484,7 @@ Whisper Timing Reference (each entry shows when speech occurs):
 ${JSON.stringify(whisperSegments.map(s => ({ start: +s.start.toFixed(2), end: +s.end.toFixed(2), text: s.text })))}
 
 STRICT Rules:
-1. Split the Ground-Truth Script into MEDIUM-LONG phrases (30-80 Thai characters per phrase, max 80). Use ONLY the exact original words — do NOT use Whisper text.
+1. Split the Ground-Truth Script into MEDIUM-LONG phrases (20-50 Thai characters per phrase, max 50). Use ONLY the exact original words — do NOT use Whisper text.
 2. Each phrase's "start" MUST equal the previous phrase's "end" (NO gaps).
 3. Timestamps must be strictly increasing.
 4. The first phrase starts at the earliest Whisper start time.
@@ -2529,9 +2534,9 @@ STRICT Rules:
 
     subtitles.sort((a, b) => a.start - b.start);
 
-    // Clean "..." and dots from subtitle text
+    // Clean "...", commas and dots from subtitle text
     for (const sub of subtitles) {
-        sub.text = sub.text.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim();
+        sub.text = sub.text.replace(/\.{2,}/g, '').replace(/,/g, '').replace(/\s{2,}/g, ' ').trim();
     }
     // Remove empty subtitles
     subtitles = subtitles.filter(s => s.text.length > 0);
