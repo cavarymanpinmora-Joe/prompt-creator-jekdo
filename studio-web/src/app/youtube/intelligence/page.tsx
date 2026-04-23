@@ -124,27 +124,94 @@ function trafficSourceLabel(src: string): string {
     return map[src] || src;
 }
 
-/* ── Mini sparkline bar chart ── */
-function MiniChart({ data, color }: { data: number[]; color: string }) {
+/* ── Auto-fit Bar Chart (no scroll) ── */
+function ScrollableBarChart({ data }: { data: { date: string; views: number }[] }) {
+    const [hovered, setHovered] = useState<number | null>(null);
+    const [mouse, setMouse] = useState({ x: 0, y: 0 });
+    const outerRef = useRef<HTMLDivElement>(null);
+
     if (data.length === 0) return null;
-    const max = Math.max(...data, 1);
+
+    const max = Math.max(...data.map((d) => d.views), 1);
+    const avg = data.reduce((s, d) => s + d.views, 0) / data.length;
+    const avgPct = (avg / max) * 100;
+    const GAP = 3;
+
+    function handleMouseMove(e: React.MouseEvent) {
+        if (!outerRef.current) return;
+        const rect = outerRef.current.getBoundingClientRect();
+        setMouse({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    }
+
     return (
-        <div className="flex items-end gap-[2px]" style={{ height: 48 }}>
-            {data.map((v, i) => (
+        <div ref={outerRef} className="relative w-full h-full flex flex-col" onMouseMove={handleMouseMove}>
+            {/* Tooltip */}
+            {hovered !== null && (
                 <div
-                    key={i}
-                    className="rounded-t-sm transition-all"
-                    style={{
-                        width: `${Math.max(100 / data.length - 1, 2)}%`,
-                        height: `${Math.max((v / max) * 100, 2)}%`,
-                        backgroundColor: color,
-                        opacity: 0.7 + (i / data.length) * 0.3,
-                    }}
+                    className="pointer-events-none absolute z-30 -translate-x-1/2 whitespace-nowrap rounded-xl border border-white/10 bg-[#1a1a30] px-3 py-2 text-center shadow-xl"
+                    style={{ left: mouse.x, top: Math.max(mouse.y - 56, 0) }}
+                >
+                    <p className="text-[12px] font-bold text-emerald-300">{data[hovered].views.toLocaleString()}</p>
+                    <p className="text-[10px] text-white/45">{data[hovered].date}</p>
+                </div>
+            )}
+
+            {/* Bars — flex-1 fills card height, flex row fills full width (no scroll) */}
+            <div className="relative flex-1 flex items-end" style={{ gap: GAP }}>
+                {/* Avg reference line */}
+                <div
+                    className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-white/15"
+                    style={{ bottom: `${avgPct}%` }}
                 />
-            ))}
+
+                {data.map((d, i) => {
+                    const heightPct = Math.max((d.views / max) * 100, 1);
+                    const isPeak = d.views === max;
+                    const isHov = hovered === i;
+                    return (
+                        <div
+                            key={i}
+                            className="relative flex flex-col justify-end"
+                            style={{ flex: 1, height: '100%', cursor: 'crosshair' }}
+                            onMouseEnter={() => setHovered(i)}
+                            onMouseLeave={() => setHovered(null)}
+                        >
+                            <div
+                                className="w-full rounded-t-[3px] transition-all duration-100"
+                                style={{
+                                    height: `${heightPct}%`,
+                                    background: isPeak
+                                        ? 'linear-gradient(to top, #10b981, #34d399)'
+                                        : isHov
+                                            ? 'linear-gradient(to top, #059669, #6ee7b7)'
+                                            : 'linear-gradient(to top, rgba(52,211,153,0.28), rgba(52,211,153,0.55))',
+                                    boxShadow: isHov || isPeak ? '0 0 10px rgba(52,211,153,0.35)' : 'none',
+                                }}
+                            />
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* X-axis date labels */}
+            <div className="mt-1 flex" style={{ gap: GAP }}>
+                {data.map((d, i) => {
+                    const step = Math.ceil(data.length / 10);
+                    const show = i % step === 0 || i === data.length - 1;
+                    return (
+                        <div
+                            key={i}
+                            className="flex-1 text-center text-[8px] text-white/25 leading-tight"
+                        >
+                            {show ? d.date.slice(5) : ''}
+                        </div>
+                    );
+                })}
+            </div>
         </div>
     );
 }
+
 
 /* ── Video Performance Tag ── */
 function PerfTag({ video, avgViews }: { video: VideoAnalytics; avgViews: number }) {
@@ -620,26 +687,31 @@ Please respond in Thai with these sections:
                     {/* ── Daily Trend + Traffic Sources ── */}
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                         {/* Daily views chart */}
-                        <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                            <div className="mb-4 flex items-center gap-2">
-                                <TrendingUp size={16} className="text-emerald-300" />
-                                <h2 className="text-sm font-bold text-white">Daily Views ({period} วัน)</h2>
-                            </div>
-                            {analytics && analytics.daily.length > 0 ? (
-                                <div>
-                                    <MiniChart data={analytics.daily.map((d) => d.views)} color="#34d399" />
-                                    <div className="mt-3 flex items-center justify-between text-[10px] text-white/30">
-                                        <span>{analytics.daily[0]?.date}</span>
-                                        <span>Avg: {fmtNum(Math.round(analytics.daily.reduce((s, d) => s + d.views, 0) / analytics.daily.length))}/day</span>
-                                        <span>{analytics.daily[analytics.daily.length - 1]?.date}</span>
-                                    </div>
+                        <div className="flex flex-col rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
+                            <div className="mb-4 flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <TrendingUp size={16} className="text-emerald-300" />
+                                    <h2 className="text-sm font-bold text-white">Daily Views ({period} วัน)</h2>
                                 </div>
-                            ) : (
-                                <p className="text-xs text-white/30">ไม่มีข้อมูลรายวัน</p>
-                            )}
+                                {analytics && analytics.daily.length > 0 && (
+                                    <div className="flex items-center gap-3 text-[11px] text-white/35">
+                                        <span>avg <span className="font-bold text-white/55">{fmtNum(Math.round(analytics.daily.reduce((s, d) => s + d.views, 0) / analytics.daily.length))}</span>/วัน</span>
+                                        <span>peak <span className="font-bold text-emerald-300">{fmtNum(Math.max(...analytics.daily.map(d => d.views)))}</span></span>
+                                    </div>
+                                )}
+                            </div>
 
-                            {/* Engagement summary */}
-                            <div className="mt-5 grid grid-cols-3 gap-3">
+                            {/* Chart fills remaining space */}
+                            <div className="flex-1 min-h-[180px]">
+                                {analytics && analytics.daily.length > 0 ? (
+                                    <ScrollableBarChart data={analytics.daily} />
+                                ) : (
+                                    <p className="text-xs text-white/30">ไม่มีข้อมูลรายวัน</p>
+                                )}
+                            </div>
+
+                            {/* Engagement — always pinned at bottom */}
+                            <div className="mt-4 grid grid-cols-3 gap-3">
                                 <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
                                     <Heart size={14} className="mx-auto text-pink-300" />
                                     <p className="mt-1 text-lg font-black text-white">{fmtNum(ov.likes)}</p>
@@ -799,103 +871,6 @@ Please respond in Thai with these sections:
                         )}
                     </div>
 
-                    {/* ── AI Tools Grid ── */}
-                    <div>
-                        <div className="mb-4 flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-fuchsia-500/15 text-fuchsia-300"><Brain size={18} /></div>
-                            <div>
-                                <h2 className="text-lg font-bold text-white">AI Growth Tools</h2>
-                                <p className="text-xs text-white/35">เครื่องมือ AI วิเคราะห์ช่องจากข้อมูลจริง — กดแต่ละหัวข้อเพื่อให้ AI วิเคราะห์</p>
-                            </div>
-                        </div>
-
-                        <div className="space-y-4">
-                            {/* ── Tool 1: Channel Health Advisor ── */}
-                            <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300"><Activity size={16} /></div>
-                                        <div>
-                                            <h3 className="text-sm font-bold text-white">Channel Health Advisor</h3>
-                                            <p className="text-[11px] text-white/35">วิเคราะห์สุขภาพช่องภาพรวม + ให้คะแนน + จุดแข็ง/จุดอ่อน</p>
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={handleAIAnalysis}
-                                        disabled={aiLoading}
-                                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-purple-500 hover:to-fuchsia-500 disabled:opacity-50"
-                                    >
-                                        {aiLoading ? <><Loader2 size={14} className="animate-spin" />กำลังวิเคราะห์...</>
-                                            : aiConfig?.apiKey ? <><Sparkles size={14} />วิเคราะห์</>
-                                                : <><Sparkles size={14} />Copy Prompt</>}
-                                    </button>
-                                </div>
-                                {aiError && <p className="mt-3 text-xs text-red-300">{aiError}</p>}
-                                {aiResult && (
-                                    <div className="mt-4 rounded-2xl border border-purple-500/20 bg-purple-500/5 p-5">
-                                        <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{aiResult}</pre>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* ── Tool 2: Content Gap & Double-Down ── */}
-                            <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300"><TrendingUp size={16} /></div>
-                                        <div>
-                                            <h3 className="text-sm font-bold text-white">Content Gap & Double-Down</h3>
-                                            <p className="text-[11px] text-white/35">สกัดจุดร่วม Top Videos + แนะนำทิศทางคลิปถัดไป + Naming Strategy</p>
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={handleContentGap}
-                                        disabled={contentGapLoading}
-                                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50"
-                                    >
-                                        {contentGapLoading ? <><Loader2 size={14} className="animate-spin" />กำลังวิเคราะห์...</>
-                                            : aiConfig?.apiKey ? <><Sparkles size={14} />วิเคราะห์</>
-                                                : <><Sparkles size={14} />Copy Prompt</>}
-                                    </button>
-                                </div>
-                                {contentGapResult && (
-                                    <div className="mt-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5">
-                                        <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{contentGapResult}</pre>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* ── Tool 3: Traffic Source Optimizer ── */}
-                            <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300"><BarChart3 size={16} /></div>
-                                        <div>
-                                            <h3 className="text-sm font-bold text-white">Traffic Source Optimizer</h3>
-                                            <p className="text-[11px] text-white/35">วิเคราะห์สัดส่วน Traffic + แนะนำกลยุทธ์เพิ่มคนดูแต่ละแหล่ง</p>
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={handleTrafficOptimizer}
-                                        disabled={trafficLoading}
-                                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-amber-500 hover:to-orange-500 disabled:opacity-50"
-                                    >
-                                        {trafficLoading ? <><Loader2 size={14} className="animate-spin" />กำลังวิเคราะห์...</>
-                                            : aiConfig?.apiKey ? <><Sparkles size={14} />วิเคราะห์</>
-                                                : <><Sparkles size={14} />Copy Prompt</>}
-                                    </button>
-                                </div>
-                                {trafficResult && (
-                                    <div className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5">
-                                        <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{trafficResult}</pre>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>
                 </>
             )}
         </div>

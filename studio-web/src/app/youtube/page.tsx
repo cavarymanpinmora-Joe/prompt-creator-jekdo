@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BarChart3, Bot, CalendarDays, Eye, Lightbulb, Loader2, Plus, RefreshCw, Target, TrendingUp, Tv, Users, Youtube } from 'lucide-react';
+import {
+    ArrowRight, BarChart3, Bot, CalendarDays, Eye, Film, Heart,
+    Lightbulb, Loader2, LogOut, MessageCircle, Plus, RefreshCw,
+    TrendingUp, Tv, Unplug, Youtube, Zap,
+} from 'lucide-react';
 import { useUserWorkspaces } from '@/lib/useUserWorkspaces';
 import { useYoutubePlannerStore, CONTENT_STATUSES } from '@/lib/youtube-planner-store';
 import { useYoutubePerformanceStore } from '@/lib/youtube-performance-store';
@@ -13,6 +17,12 @@ import YoutubeConnectButton from '@/components/YoutubeConnectButton';
 function parseNum(v: string): number {
     const n = parseInt(v.replace(/[^0-9]/g, ''), 10);
     return isNaN(n) ? 0 : n;
+}
+
+function formatCompact(n: number): string {
+    if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
+    if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K';
+    return n.toLocaleString();
 }
 
 interface YTChannelInfo {
@@ -37,6 +47,15 @@ interface YTVideo {
     duration: string;
 }
 
+const PIPELINE_COLORS: Record<string, { bar: string; badge: string; dot: string }> = {
+    idea:      { bar: 'from-slate-500 to-slate-400',   badge: 'bg-slate-500/20 text-slate-300 border-slate-500/20',  dot: 'bg-slate-400' },
+    script:    { bar: 'from-blue-500 to-blue-400',     badge: 'bg-blue-500/20 text-blue-300 border-blue-500/20',     dot: 'bg-blue-400' },
+    filmed:    { bar: 'from-cyan-500 to-cyan-400',     badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/20',     dot: 'bg-cyan-400' },
+    edited:    { bar: 'from-violet-500 to-violet-400', badge: 'bg-violet-500/20 text-violet-300 border-violet-500/20', dot: 'bg-violet-400' },
+    scheduled: { bar: 'from-amber-500 to-amber-400',   badge: 'bg-amber-500/20 text-amber-300 border-amber-500/20',  dot: 'bg-amber-400' },
+    published: { bar: 'from-emerald-500 to-emerald-400', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/20', dot: 'bg-emerald-400' },
+};
+
 export default function YoutubePage() {
     const { workspaces, activeWorkspace } = useUserWorkspaces();
     const { items: plannerItems } = useYoutubePlannerStore();
@@ -46,12 +65,10 @@ export default function YoutubePage() {
 
     const wsId = activeWorkspace?.id || '';
 
-    const myChannels = workspaces.filter((w) => w.kind === 'mine').length;
-    const competitorChannels = workspaces.filter((w) => w.kind === 'competitor').length;
-
     const [ytChannel, setYtChannel] = useState<YTChannelInfo | null>(null);
     const [ytVideos, setYtVideos] = useState<YTVideo[]>([]);
     const [ytLoading, setYtLoading] = useState(true);
+    const [disconnecting, setDisconnecting] = useState(false);
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const fetchYT = useCallback(async (showLoading = true) => {
@@ -78,10 +95,11 @@ export default function YoutubePage() {
         return () => { if (timerRef.current) clearInterval(timerRef.current); };
     }, [fetchYT]);
 
-    const ytSubs = ytChannel?.channel?.subscriberCount || '0';
-    const ytTotalViews = ytChannel?.channel?.viewCount || '0';
-    const ytVideoCount = ytChannel?.channel?.videoCount || '0';
     const isConnected = ytChannel?.connected === true;
+    const ch = ytChannel?.channel;
+    const ytSubs = ch?.subscriberCount || '0';
+    const ytTotalViews = ch?.viewCount || '0';
+    const ytVideoCount = ch?.videoCount || '0';
 
     const wsPlannerItems = plannerItems.filter((i) => i.workspaceId === wsId);
     const pipelineCounts = useMemo(() => {
@@ -92,11 +110,6 @@ export default function YoutubePage() {
     }, [wsPlannerItems]);
 
     const wsPerf = perfEntries.filter((e) => e.workspaceId === wsId);
-    const totalViews = wsPerf.reduce((sum, e) => sum + parseNum(e.views), 0);
-    const topVideo = useMemo(() => {
-        if (wsPerf.length === 0) return null;
-        return wsPerf.reduce((best, e) => parseNum(e.views) > parseNum(best.views) ? e : best, wsPerf[0]);
-    }, [wsPerf]);
     const avgCtr = wsPerf.length > 0
         ? (wsPerf.reduce((sum, e) => sum + (parseFloat(e.ctr) || 0), 0) / wsPerf.length).toFixed(1)
         : '0';
@@ -104,200 +117,285 @@ export default function YoutubePage() {
     const wsAnalyzer = analyzerSessions.filter((s) => s.workspaceId === wsId);
     const uploadQueue = uploads.filter((u) => u.workspaceId === wsId && (u.status === 'draft' || u.status === 'queued')).length;
 
-    const pipelineColors: Record<string, string> = {
-        idea: 'bg-white/10 text-white/60',
-        script: 'bg-blue-500/15 text-blue-200',
-        filmed: 'bg-cyan-500/15 text-cyan-200',
-        edited: 'bg-purple-500/15 text-purple-200',
-        scheduled: 'bg-amber-500/15 text-amber-200',
-        published: 'bg-emerald-500/15 text-emerald-200',
-    };
+    async function handleDisconnect() {
+        if (disconnecting) return;
+        setDisconnecting(true);
+        try {
+            await fetch('/api/youtube/status', { method: 'DELETE' });
+            setYtChannel(null);
+            setYtVideos([]);
+        } finally {
+            setDisconnecting(false);
+        }
+    }
 
     return (
-        <div className="space-y-6">
-            <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#121228] via-[#10101f] to-[#15152d] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
-                <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-                    <div>
-                        <h1 className="text-3xl font-black text-white">YouTube Intelligence Hub</h1>
-                        <p className="mt-2 max-w-3xl text-sm leading-6 text-white/55">
-                            Dashboard ภาพรวมของช่อง {activeWorkspace?.name || '—'} — pipeline, performance และ quick actions
-                        </p>
-                        <div className="mt-3">
-                            <YoutubeConnectButton />
+        <div className="space-y-5">
+
+
+            {/* ── Channel Hero ─────────────────────────────────────── */}
+            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#14142a] via-[#0f0f1e] to-[#1a1030] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.4)]">
+                {/* bg glow */}
+                <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-red-500/10 blur-3xl" />
+                <div className="pointer-events-none absolute -bottom-10 left-10 h-48 w-48 rounded-full bg-violet-500/8 blur-3xl" />
+
+                {/* Refresh icon-only (Intelligence style) */}
+                {isConnected && (
+                    <button
+                        onClick={() => fetchYT()}
+                        disabled={ytLoading}
+                        title="Refresh"
+                        className="absolute right-4 top-4 z-10 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-white/40 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+                    >
+                        <RefreshCw size={15} className={ytLoading ? 'animate-spin' : ''} />
+                    </button>
+                )}
+
+                <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                    {/* Left: Channel info */}
+                    <div className="flex items-center gap-5">
+                        {/* Avatar */}
+                        <div className="relative shrink-0">
+                            {ytLoading ? (
+                                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/5">
+                                    <Loader2 size={24} className="animate-spin text-white/30" />
+                                </div>
+                            ) : isConnected && ch?.thumbnail ? (
+                                <img
+                                    src={ch.thumbnail}
+                                    alt={ch.title}
+                                    className="h-20 w-20 rounded-2xl object-cover ring-2 ring-red-500/30 ring-offset-2 ring-offset-transparent"
+                                />
+                            ) : (
+                                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-red-500/20 to-pink-500/20 ring-2 ring-red-500/20">
+                                    <Youtube size={32} className="text-red-300" />
+                                </div>
+                            )}
+                            {isConnected && (
+                                <span className="absolute -bottom-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-[#0f0f1e]">
+                                    <span className="text-[9px] font-black text-white">✓</span>
+                                </span>
+                            )}
+                        </div>
+
+                        {/* Name + workspace */}
+                        <div>
+                            <div className="mb-1 flex items-center gap-2">
+                                <p className="text-[11px] uppercase tracking-[0.2em] text-white/30">Active Workspace</p>
+                                {isConnected && (
+                                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">
+                                        Connected
+                                    </span>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <h1 className="text-2xl font-black text-white">
+                                    {isConnected && ch?.title ? ch.title : (activeWorkspace?.name || 'YouTube Dashboard')}
+                                </h1>
+                                {isConnected && (
+                                    <button
+                                        onClick={handleDisconnect}
+                                        disabled={disconnecting}
+                                        title="ตัดการเชื่อมต่อช่อง YouTube"
+                                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/[0.06] px-2 py-1 text-[10px] text-red-300/50 transition hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-200 disabled:opacity-40"
+                                    >
+                                        {disconnecting ? <Loader2 size={10} className="animate-spin" /> : <Unplug size={10} />}
+                                        Logout
+                                    </button>
+                                )}
+                            </div>
+                            {isConnected && ch && (
+                                <p className="mt-0.5 text-sm text-white/40">
+                                    {activeWorkspace?.name}
+                                </p>
+                            )}
+                            {!isConnected && (
+                                <div className="mt-2">
+                                    <YoutubeConnectButton />
+                                </div>
+                            )}
                         </div>
                     </div>
-                    <div className="grid w-full max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div className="rounded-2xl border border-red-500/15 bg-red-500/[0.04] p-4">
-                            <p className="text-[11px] uppercase tracking-widest text-red-200/40">Subscribers</p>
-                            {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
-                                <p className="mt-2 text-2xl font-black text-red-200">{isConnected ? Number(ytSubs).toLocaleString() : '—'}</p>
-                            )}
-                        </div>
-                        <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.04] p-4">
-                            <p className="text-[11px] uppercase tracking-widest text-emerald-200/40">Total Views</p>
-                            {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
-                                <p className="mt-2 text-2xl font-black text-emerald-200">{isConnected ? Number(ytTotalViews).toLocaleString() : '—'}</p>
-                            )}
-                        </div>
-                        <div className="rounded-2xl border border-blue-500/15 bg-blue-500/[0.04] p-4">
-                            <p className="text-[11px] uppercase tracking-widest text-blue-200/40">Videos</p>
-                            {ytLoading ? <Loader2 size={18} className="mt-2 animate-spin text-white/30" /> : (
-                                <p className="mt-2 text-2xl font-black text-blue-200">{isConnected ? Number(ytVideoCount).toLocaleString() : '—'}</p>
-                            )}
-                        </div>
-                        <div className="rounded-2xl border border-purple-500/15 bg-purple-500/[0.04] p-4">
-                            <p className="text-[11px] uppercase tracking-widest text-purple-200/40">Avg CTR</p>
-                            <p className="mt-2 text-2xl font-black text-purple-200">{avgCtr}%</p>
-                        </div>
+
+                    {/* Right: Stats */}
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:shrink-0">
+                        {[
+                            { label: 'Subscribers', value: isConnected ? formatCompact(parseNum(ytSubs)) : '—', color: 'text-red-300', border: 'border-red-500/15', bg: 'bg-red-500/5' },
+                            { label: 'Total Views', value: isConnected ? formatCompact(parseNum(ytTotalViews)) : '—', color: 'text-emerald-300', border: 'border-emerald-500/15', bg: 'bg-emerald-500/5' },
+                            { label: 'Videos', value: isConnected ? Number(ytVideoCount).toLocaleString() : '—', color: 'text-blue-300', border: 'border-blue-500/15', bg: 'bg-blue-500/5' },
+                            { label: 'Avg CTR', value: `${avgCtr}%`, color: 'text-purple-300', border: 'border-purple-500/15', bg: 'bg-purple-500/5' },
+                        ].map((stat) => (
+                            <div key={stat.label} className={`rounded-2xl border ${stat.border} ${stat.bg} p-4 text-center`}>
+                                <p className="text-[10px] uppercase tracking-widest text-white/35">{stat.label}</p>
+                                {ytLoading && stat.label !== 'Avg CTR' ? (
+                                    <Loader2 size={16} className="mx-auto mt-2.5 animate-spin text-white/25" />
+                                ) : (
+                                    <p className={`mt-1.5 text-2xl font-black ${stat.color}`}>{stat.value}</p>
+                                )}
+                            </div>
+                        ))}
                     </div>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-                <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                    <div className="mb-4 flex items-center gap-2">
-                        <CalendarDays size={16} className="text-cyan-300" />
-                        <h2 className="text-sm font-bold text-white">Content Pipeline</h2>
-                        <span className="ml-auto text-xs text-white/30">{wsPlannerItems.length} items</span>
-                    </div>
-                    {wsPlannerItems.length === 0 ? (
-                        <p className="text-xs text-white/35">ยังไม่มี content ใน Planner — <Link href="/youtube/planner" className="text-cyan-200 underline underline-offset-2">เพิ่มเลย</Link></p>
-                    ) : (
-                        <div className="space-y-2">
-                            {CONTENT_STATUSES.map((s) => (
-                                <div key={s.value} className="flex items-center gap-3">
-                                    <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${pipelineColors[s.value] || 'bg-white/10 text-white/50'}`}>{s.label}</span>
-                                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-                                        <div className="h-full rounded-full bg-gradient-to-r from-cyan-500/40 to-cyan-500/20 transition-all" style={{ width: `${wsPlannerItems.length > 0 ? (pipelineCounts[s.value] / wsPlannerItems.length) * 100 : 0}%` }} />
-                                    </div>
-                                    <span className="w-6 text-right text-xs font-bold text-white/60">{pipelineCounts[s.value]}</span>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                    <Link href="/youtube/planner" className="mt-4 inline-flex items-center gap-1 text-xs text-cyan-200 hover:underline">Planner <ArrowRight size={12} /></Link>
-                </div>
 
+
+            {/* ── Main Grid: Recent Videos + Pipeline ───────────────── */}
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+
+                {/* Recent Videos */}
                 <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
                     <div className="mb-4 flex items-center gap-2">
-                        <TrendingUp size={16} className="text-emerald-300" />
-                        <h2 className="text-sm font-bold text-white">Recent Videos</h2>
-                        <span className="ml-auto text-xs text-white/30">{isConnected ? `${ytVideos.length} from YouTube` : `${wsPerf.length} logged`}</span>
+                        <Film size={15} className="text-emerald-300" />
+                        <h2 className="text-sm font-bold text-white">วิดีโอล่าสุด</h2>
+                        <span className="ml-auto text-xs text-white/30">
+                            {isConnected ? `${ytVideos.length} จาก YouTube` : `${wsPerf.length} logged`}
+                        </span>
+                        <Link href="/youtube/performance" className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:underline">
+                            ดูทั้งหมด <ArrowRight size={11} />
+                        </Link>
                     </div>
+
                     {ytLoading ? (
-                        <div className="flex items-center gap-2 py-6 text-white/30"><Loader2 size={16} className="animate-spin" /><span className="text-xs">กำลังโหลด...</span></div>
+                        <div className="flex items-center gap-3 py-10 justify-center text-white/30">
+                            <Loader2 size={18} className="animate-spin" />
+                            <span className="text-sm">กำลังโหลด...</span>
+                        </div>
                     ) : isConnected && ytVideos.length > 0 ? (
-                        <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1">
-                            {ytVideos.slice(0, 5).map((v) => (
-                                <a key={v.videoId} href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer" className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 transition hover:border-emerald-500/20 hover:bg-white/[0.05]">
-                                    {v.thumbnail && <img src={v.thumbnail} alt="" className="h-14 w-24 shrink-0 rounded-lg object-cover" />}
+                        <div className="space-y-2">
+                            {ytVideos.slice(0, 6).map((v, i) => (
+                                <a
+                                    key={v.videoId}
+                                    href={`https://www.youtube.com/watch?v=${v.videoId}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group flex gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 transition-all hover:border-emerald-500/25 hover:bg-white/[0.045]"
+                                >
+                                    <div className="relative shrink-0">
+                                        {v.thumbnail ? (
+                                            <img src={v.thumbnail} alt="" className="h-[54px] w-[96px] rounded-xl object-cover" />
+                                        ) : (
+                                            <div className="flex h-[54px] w-[96px] items-center justify-center rounded-xl bg-white/5">
+                                                <Film size={18} className="text-white/20" />
+                                            </div>
+                                        )}
+                                        <span className="absolute left-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white/70">
+                                            #{i + 1}
+                                        </span>
+                                    </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-semibold text-white">{v.title}</p>
-                                        <div className="mt-1.5 flex flex-wrap items-center gap-3">
-                                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-200"><Eye size={10} />{Number(v.views).toLocaleString()}</span>
-                                            <span className="text-[11px] text-pink-200">♥ {Number(v.likes).toLocaleString()}</span>
-                                            <span className="text-[11px] text-white/30">{new Date(v.publishedAt).toLocaleDateString('th-TH')}</span>
+                                        <p className="line-clamp-2 text-sm font-semibold text-white/90 leading-snug group-hover:text-white transition-colors">{v.title}</p>
+                                        <div className="mt-2 flex flex-wrap items-center gap-3">
+                                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
+                                                <Eye size={10} />{formatCompact(parseNum(v.views))}
+                                            </span>
+                                            <span className="inline-flex items-center gap-1 text-[11px] text-pink-300">
+                                                <Heart size={10} />{formatCompact(parseNum(v.likes))}
+                                            </span>
+                                            {v.comments && (
+                                                <span className="inline-flex items-center gap-1 text-[11px] text-white/35">
+                                                    <MessageCircle size={10} />{formatCompact(parseNum(v.comments))}
+                                                </span>
+                                            )}
+                                            <span className="ml-auto text-[11px] text-white/25">
+                                                {new Date(v.publishedAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}
+                                            </span>
                                         </div>
                                     </div>
                                 </a>
                             ))}
                         </div>
-                    ) : wsPerf.length === 0 ? (
-                        <p className="text-xs text-white/35">ยังไม่มี video log — <Link href="/youtube/performance" className="text-emerald-200 underline underline-offset-2">บันทึกคลิปแรก</Link></p>
+                    ) : !isConnected ? (
+                        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] py-12 text-center">
+                            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/10">
+                                <Youtube size={24} className="text-red-300/60" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-white/50">ยังไม่ได้เชื่อมต่อ YouTube</p>
+                                <p className="mt-1 text-xs text-white/30">เชื่อมต่อช่องเพื่อดูวิดีโอล่าสุด</p>
+                            </div>
+                            <YoutubeConnectButton />
+                        </div>
                     ) : (
-                        <div className="space-y-3">
-                            {topVideo && (
-                                <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.04] p-3">
-                                    <p className="text-[10px] uppercase tracking-widest text-emerald-200/50">Top Video</p>
-                                    <p className="mt-1 truncate text-sm font-semibold text-white">{topVideo.title}</p>
-                                    <div className="mt-2 flex items-center gap-3">
-                                        <span className="inline-flex items-center gap-1 text-xs text-emerald-200"><Eye size={11} />{topVideo.views} views</span>
-                                        {topVideo.ctr && <span className="text-xs text-blue-200">{topVideo.ctr}% CTR</span>}
-                                    </div>
-                                </div>
-                            )}
+                        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] py-12 text-center">
+                            <Film size={24} className="text-white/20" />
+                            <p className="text-sm text-white/40">ยังไม่มีวิดีโอ</p>
                         </div>
                     )}
-                    <Link href="/youtube/performance" className="mt-4 inline-flex items-center gap-1 text-xs text-emerald-200 hover:underline">Performance Log <ArrowRight size={12} /></Link>
                 </div>
 
-                <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                    <div className="mb-4 flex items-center gap-2">
-                        <BarChart3 size={16} className="text-amber-300" />
-                        <h2 className="text-sm font-bold text-white">Analyzer</h2>
-                        <span className="ml-auto text-xs text-white/30">{wsAnalyzer.length} sessions</span>
+                {/* Right sidebar: Pipeline + mini stats */}
+                <div className="flex flex-col gap-5">
+
+                    {/* Content Pipeline */}
+                    <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
+                        <div className="mb-4 flex items-center gap-2">
+                            <CalendarDays size={15} className="text-cyan-300" />
+                            <h2 className="text-sm font-bold text-white">Content Pipeline</h2>
+                            <span className="ml-auto text-xs text-white/30">{wsPlannerItems.length} items</span>
+                        </div>
+
+                        {wsPlannerItems.length === 0 ? (
+                            <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-5 text-center">
+                                <CalendarDays size={20} className="mx-auto mb-2 text-white/20" />
+                                <p className="text-xs text-white/35">ยังไม่มี content</p>
+                                <Link href="/youtube/planner" className="mt-2 inline-flex items-center gap-1 text-xs text-cyan-300 hover:underline">
+                                    เพิ่มเลย <ArrowRight size={10} />
+                                </Link>
+                            </div>
+                        ) : (
+                            <div className="space-y-2.5">
+                                {CONTENT_STATUSES.map((s) => {
+                                    const colors = PIPELINE_COLORS[s.value] || PIPELINE_COLORS.idea;
+                                    const count = pipelineCounts[s.value] || 0;
+                                    const pct = wsPlannerItems.length > 0 ? (count / wsPlannerItems.length) * 100 : 0;
+                                    return (
+                                        <div key={s.value} className="flex items-center gap-2.5">
+                                            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${colors.badge}`}>
+                                                {s.label}
+                                            </span>
+                                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                                                <div
+                                                    className={`h-full rounded-full bg-gradient-to-r ${colors.bar} transition-all duration-500`}
+                                                    style={{ width: `${pct}%` }}
+                                                />
+                                            </div>
+                                            <span className="w-5 text-right text-xs font-bold text-white/50">{count}</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                        <Link href="/youtube/planner" className="mt-4 inline-flex items-center gap-1 text-xs text-cyan-300 hover:underline">
+                            Planner <ArrowRight size={11} />
+                        </Link>
                     </div>
-                    {wsAnalyzer.length === 0 ? (
-                        <p className="text-xs text-white/35">ยังไม่มี Analyzer session — <Link href="/youtube/analyzer" className="text-amber-200 underline underline-offset-2">เริ่มวิเคราะห์</Link></p>
-                    ) : (
-                        <p className="text-xs text-white/50">มี {wsAnalyzer.length} session วิเคราะห์ช่องแล้ว</p>
-                    )}
-                    <Link href="/youtube/analyzer" className="mt-4 inline-flex items-center gap-1 text-xs text-amber-200 hover:underline">Analyzer <ArrowRight size={12} /></Link>
-                </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
-                    <p className="text-[11px] uppercase tracking-widest text-white/30">Analyzer Sessions</p>
-                    <p className="mt-2 text-2xl font-black text-amber-200">{wsAnalyzer.length}</p>
+                    {/* Mini Stats */}
+                    <div className="grid grid-cols-2 gap-3">
+                        {[
+                            { label: 'Analyzer', value: wsAnalyzer.length, color: 'text-amber-300', href: '/youtube/analyzer', icon: BarChart3 },
+                            { label: 'Upload Queue', value: uploadQueue, color: 'text-blue-300', href: '/youtube/uploader', icon: Tv },
+                            { label: 'Ideas', value: pipelineCounts['idea'] || 0, color: 'text-cyan-300', href: '/youtube/planner', icon: Lightbulb },
+                            { label: 'Published', value: pipelineCounts['published'] || 0, color: 'text-emerald-300', href: '/youtube/planner', icon: TrendingUp },
+                        ].map((m) => {
+                            const Icon = m.icon;
+                            return (
+                                <Link
+                                    key={m.label}
+                                    href={m.href}
+                                    className="group flex flex-col gap-2 rounded-2xl border border-white/10 bg-[#11111f] p-4 shadow-lg transition hover:border-white/20 hover:bg-white/[0.04]"
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <p className="text-[10px] uppercase tracking-widest text-white/30">{m.label}</p>
+                                        <Icon size={13} className={`${m.color} opacity-60`} />
+                                    </div>
+                                    <p className={`text-2xl font-black ${m.color}`}>{m.value}</p>
+                                </Link>
+                            );
+                        })}
+                    </div>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
-                    <p className="text-[11px] uppercase tracking-widest text-white/30">Upload Queue</p>
-                    <p className="mt-2 text-2xl font-black text-blue-200">{uploadQueue}</p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
-                    <p className="text-[11px] uppercase tracking-widest text-white/30">Ideas in Pipeline</p>
-                    <p className="mt-2 text-2xl font-black text-cyan-200">{pipelineCounts['idea'] || 0}</p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-[#11111f] p-4">
-                    <p className="text-[11px] uppercase tracking-widest text-white/30">Published</p>
-                    <p className="mt-2 text-2xl font-black text-emerald-200">{pipelineCounts['published'] || 0}</p>
-                </div>
-            </div>
-
-            <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                <div className="mb-4 flex items-center gap-2">
-                    <Lightbulb size={16} className="text-amber-300" />
-                    <h2 className="text-sm font-bold text-white">Quick Actions</h2>
-                </div>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                    <Link href="/youtube/planner" className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs text-white/70 transition hover:border-cyan-500/25 hover:bg-cyan-500/[0.04]">
-                        <Plus size={14} className="text-cyan-300" /> สร้าง Idea ใหม่
-                    </Link>
-                    <Link href="/youtube/performance" className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs text-white/70 transition hover:border-emerald-500/25 hover:bg-emerald-500/[0.04]">
-                        <Plus size={14} className="text-emerald-300" /> Log Video
-                    </Link>
-                    <Link href="/youtube/analyzer" className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs text-white/70 transition hover:border-amber-500/25 hover:bg-amber-500/[0.04]">
-                        <Plus size={14} className="text-amber-300" /> วิเคราะห์ช่อง
-                    </Link>
-                    <Link href="/youtube/coach" className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs text-white/70 transition hover:border-fuchsia-500/25 hover:bg-fuchsia-500/[0.04]">
-                        <Bot size={14} className="text-fuchsia-300" /> AI Coach
-                    </Link>
-                    <Link href="/youtube/uploader" className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs text-white/70 transition hover:border-red-500/25 hover:bg-red-500/[0.04]">
-                        <Tv size={14} className="text-red-300" /> Upload Video
-                    </Link>
-                </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-                <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                    <p className="text-xs uppercase tracking-widest text-red-200/70">Step 1</p>
-                    <h3 className="mt-2 text-lg font-bold text-white">Connect YouTube</h3>
-                    <p className="mt-2 text-sm leading-6 text-white/50">เชื่อมช่อง → Workspace สร้างอัตโนมัติ</p>
-                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm text-red-200">{isConnected ? '✓ เชื่อมต่อแล้ว' : 'กดปุ่มด้านบน'}</span>
-                </div>
-                <Link href="/youtube/planner" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-cyan-500/25 hover:bg-[#141425]">
-                    <p className="text-xs uppercase tracking-widest text-cyan-200/70">Step 2</p>
-                    <h3 className="mt-2 text-lg font-bold text-white">วางแผน Content</h3>
-                    <p className="mt-2 text-sm leading-6 text-white/50">Pipeline: idea → published</p>
-                    <span className="mt-4 inline-flex items-center gap-2 text-sm text-cyan-200">Planner <ArrowRight size={15} /></span>
-                </Link>
-                <Link href="/youtube/uploader" className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl transition hover:border-red-500/25 hover:bg-[#141425]">
-                    <p className="text-xs uppercase tracking-widest text-red-200/70">Step 3</p>
-                    <h3 className="mt-2 text-lg font-bold text-white">Upload + Publish</h3>
-                    <p className="mt-2 text-sm leading-6 text-white/50">อัปโหลดวิดีโอ+ปกขึ้น YouTube</p>
-                    <span className="mt-4 inline-flex items-center gap-2 text-sm text-red-200">Uploader <ArrowRight size={15} /></span>
-                </Link>
             </div>
         </div>
     );
