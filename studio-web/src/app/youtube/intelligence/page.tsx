@@ -177,6 +177,18 @@ export default function YoutubeIntelligencePage() {
     const [aiLoading, setAiLoading] = useState(false);
     const [aiError, setAiError] = useState('');
 
+    // AI Video Post-Mortem
+    const [postMortemLoading, setPostMortemLoading] = useState<string | null>(null);
+    const [postMortemResults, setPostMortemResults] = useState<Record<string, string>>({});
+
+    // AI Content Gap & Double-Down
+    const [contentGapResult, setContentGapResult] = useState('');
+    const [contentGapLoading, setContentGapLoading] = useState(false);
+
+    // AI Traffic Source Optimizer
+    const [trafficResult, setTrafficResult] = useState('');
+    const [trafficLoading, setTrafficLoading] = useState(false);
+
     const aiConfig = useMemo(() => {
         try { return getActiveTextAIConfig(); } catch { return null; }
     }, []);
@@ -301,6 +313,177 @@ Be specific — ใช้ตัวเลขจริงจากข้อมู�
             setAiError(err instanceof Error ? err.message : String(err));
         } finally {
             setAiLoading(false);
+        }
+    }
+
+    // ── AI Video Post-Mortem ──
+    async function handleVideoPostMortem(video: VideoAnalytics) {
+        if (!ch || !ov || !analytics) return;
+
+        const engRate = video.views > 0 ? ((video.likes + video.comments) / video.views * 100) : 0;
+        const avgEngRate = ov.views > 0 ? ((ov.likes + ov.comments) / ov.views * 100) : 0;
+        const avgRetention = ov.averageViewPercentage;
+        const avgDuration = ov.averageViewDuration;
+
+        const prompt = `You are an expert YouTube video analyst. Analyze this specific video's performance compared to the channel average and explain WHY it performed this way.
+
+=== CHANNEL AVERAGES (last ${period} days) ===
+Avg Views per video: ${Math.round(avgViews)}
+Avg Engagement Rate: ${avgEngRate.toFixed(2)}%
+Avg Retention: ${avgRetention.toFixed(1)}%
+Avg View Duration: ${fmtDuration(avgDuration)}
+
+=== THIS VIDEO ===
+Title: "${video.title || video.videoId}"
+Published: ${video.publishedAt?.slice(0, 10) || 'N/A'}
+Duration: ${video.duration ? fmtISODuration(video.duration) : 'N/A'}
+Views: ${video.views.toLocaleString()} (${video.views > avgViews ? `+${((video.views / avgViews - 1) * 100).toFixed(0)}% above avg` : `${((1 - video.views / avgViews) * 100).toFixed(0)}% below avg`})
+Engagement Rate: ${engRate.toFixed(2)}% (channel avg: ${avgEngRate.toFixed(2)}%)
+Retention: ${video.avgViewPercentage.toFixed(1)}% (channel avg: ${avgRetention.toFixed(1)}%)
+Avg Watch Duration: ${fmtDuration(video.avgViewDuration)} (channel avg: ${fmtDuration(avgDuration)})
+Likes: ${video.likes} | Comments: ${video.comments} | Shares: ${video.shares}
+Watch Time: ${video.watchMinutes} minutes
+
+=== TOP TRAFFIC SOURCES (channel-level) ===
+${analytics.trafficSources.slice(0, 5).map(t => `- ${trafficSourceLabel(t.source)}: ${((t.views / analytics.trafficSources.reduce((s, x) => s + x.views, 0)) * 100).toFixed(1)}%`).join('\n')}
+
+Please respond in Thai with these sections:
+1. **📊 Performance Score** (1-100 เทียบกับค่าเฉลี่ยช่อง)
+2. **✅ ทำไมคลิปนี้ทำได้ดี / ❌ ทำไมคลิปนี้ไม่ดี** (วิเคราะห์จากตัวเลขจริง)
+3. **🔍 สาเหตุที่เป็นไปได้** (Hook แรก 15 วิ, ชื่อคลิป, Thumbnail, ความยาว, หัวข้อ)
+4. **🎯 สิ่งที่ควรทำต่อ** (2-3 ข้อที่ทำได้ทันที)
+
+ใช้ตัวเลขจริงจากข้อมูลในการอ้างอิงทุกข้อ กระชับ ไม่เกิน 500 คำ`;
+
+        if (!aiConfig?.apiKey) {
+            try { await navigator.clipboard.writeText(prompt); setPostMortemResults(prev => ({ ...prev, [video.videoId]: '📋 Copied prompt! วางใน ChatGPT / Claude เพื่อวิเคราะห์' })); } catch { setPostMortemResults(prev => ({ ...prev, [video.videoId]: prompt })); }
+            return;
+        }
+
+        setPostMortemLoading(video.videoId);
+        try {
+            const result = await callAI(prompt);
+            setPostMortemResults(prev => ({ ...prev, [video.videoId]: result }));
+        } catch (err: unknown) {
+            setPostMortemResults(prev => ({ ...prev, [video.videoId]: `❌ Error: ${err instanceof Error ? err.message : String(err)}` }));
+        } finally {
+            setPostMortemLoading(null);
+        }
+    }
+
+    // ── AI Content Gap & Double-Down Strategy ──
+    async function handleContentGap() {
+        if (!ch || !ov || !analytics || analytics.videos.length === 0) return;
+
+        const sorted = [...analytics.videos].sort((a, b) => b.views - a.views);
+        const top5 = sorted.slice(0, 5);
+        const bottom5 = sorted.slice(-5).reverse();
+
+        const topText = top5.map((v, i) => {
+            const eng = v.views > 0 ? ((v.likes + v.comments) / v.views * 100).toFixed(2) : '0';
+            return `${i + 1}. "${v.title || v.videoId}" — ${fmtNum(v.views)} views, Engage ${eng}%, Retention ${v.avgViewPercentage.toFixed(1)}%, Duration ${v.duration ? fmtISODuration(v.duration) : 'N/A'}, Published ${v.publishedAt?.slice(0, 10) || 'N/A'}`;
+        }).join('\n');
+
+        const bottomText = bottom5.map((v, i) => {
+            const eng = v.views > 0 ? ((v.likes + v.comments) / v.views * 100).toFixed(2) : '0';
+            return `${i + 1}. "${v.title || v.videoId}" — ${fmtNum(v.views)} views, Engage ${eng}%, Retention ${v.avgViewPercentage.toFixed(1)}%, Duration ${v.duration ? fmtISODuration(v.duration) : 'N/A'}, Published ${v.publishedAt?.slice(0, 10) || 'N/A'}`;
+        }).join('\n');
+
+        const prompt = `You are an expert YouTube growth strategist. Analyze the channel's best and worst performing videos to find patterns and recommend content strategy.
+
+=== CHANNEL INFO ===
+Channel: "${ch.title}" | Subs: ${Number(ch.subscriberCount).toLocaleString()} | Total Videos: ${ch.videoCount}
+Analysis Period: Last ${period} days
+
+=== TOP 5 BEST PERFORMING VIDEOS ===
+${topText}
+
+=== 5 LOWEST PERFORMING VIDEOS ===
+${bottomText}
+
+=== CHANNEL AVERAGES ===
+Avg Views: ${Math.round(avgViews)} per video
+Avg Retention: ${ov.averageViewPercentage.toFixed(1)}%
+Avg Duration: ${fmtDuration(ov.averageViewDuration)}
+Engagement Rate: ${ov.views > 0 ? ((ov.likes + ov.comments) / ov.views * 100).toFixed(2) : 0}%
+
+Please respond in Thai with these sections:
+1. **🔥 Double-Down Pattern** — วิเคราะห์จุดร่วมของ Top 5 (หัวข้อ, ความยาว, วิธีตั้งชื่อ, วันลง) แล้วแนะนำว่าควรทำเนื้อหาแบบไหนซ้ำ
+2. **⚠️ Avoid Pattern** — วิเคราะห์จุดร่วมของ Bottom 5 ว่าทำไมไม่ดี แล้วแนะนำว่าควรหลีกเลี่ยงอะไร
+3. **📊 Content Gap** — หัวข้อหรือมุมมองที่ช่องยังไม่ได้ทำ แต่น่าจะ perform ดีจากข้อมูลที่เห็น (3-5 ไอเดีย)
+4. **🗓️ แผนคลิปถัดไป 5 คลิป** — แนะนำหัวข้อ + ความยาว + เหตุผลว่าทำไมจะ perform ดี (อิงจาก Pattern จริง)
+5. **💡 Naming Strategy** — สูตรตั้งชื่อคลิปที่ channel นี้ควรใช้ (สกัดจาก Top videos)
+
+ใช้ตัวเลขจริงจากข้อมูลในการอ้างอิงทุกข้อ`;
+
+        if (!aiConfig?.apiKey) {
+            try { await navigator.clipboard.writeText(prompt); setContentGapResult('📋 Copied prompt! วางใน ChatGPT / Claude เพื่อวิเคราะห์'); } catch { setContentGapResult(prompt); }
+            return;
+        }
+
+        setContentGapLoading(true);
+        try {
+            const result = await callAI(prompt);
+            setContentGapResult(result);
+        } catch (err: unknown) {
+            setContentGapResult(`❌ Error: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+            setContentGapLoading(false);
+        }
+    }
+
+    // ── AI Traffic Source Optimizer ──
+    async function handleTrafficOptimizer() {
+        if (!ch || !ov || !analytics || analytics.trafficSources.length === 0) return;
+
+        const totalViews = analytics.trafficSources.reduce((s, t) => s + t.views, 0);
+        const trafficText = analytics.trafficSources.map(t => {
+            const pct = totalViews > 0 ? (t.views / totalViews * 100) : 0;
+            return `- ${trafficSourceLabel(t.source)}: ${fmtNum(t.views)} views (${pct.toFixed(1)}%), ${fmtNum(t.watchMinutes)} min watched`;
+        }).join('\n');
+
+        const prompt = `You are an expert YouTube traffic and discovery strategist. Analyze this channel's traffic sources and provide optimization recommendations.
+
+=== CHANNEL INFO ===
+Channel: "${ch.title}" | Subs: ${Number(ch.subscriberCount).toLocaleString()} | Total Videos: ${ch.videoCount}
+Analysis Period: Last ${period} days
+Total Views: ${fmtNum(ov.views)} | Total Watch Time: ${fmtNum(ov.estimatedMinutesWatched)} min
+
+=== TRAFFIC SOURCES (sorted by views) ===
+${trafficText}
+
+=== KEY METRICS ===
+Avg View Duration: ${fmtDuration(ov.averageViewDuration)}
+Avg Retention: ${ov.averageViewPercentage.toFixed(1)}%
+Subscribers Gained: +${ov.subscribersGained} / Lost: -${ov.subscribersLost} (net: ${ov.subscribersGained - ov.subscribersLost >= 0 ? '+' : ''}${ov.subscribersGained - ov.subscribersLost})
+Engagement Rate: ${ov.views > 0 ? ((ov.likes + ov.comments) / ov.views * 100).toFixed(2) : 0}%
+
+Please respond in Thai with these sections:
+1. **📊 Traffic Health Assessment** — วิเคราะห์สัดส่วน Traffic ว่าสุขภาพดีหรือไม่ (Browse/Suggested vs Search vs Subs vs External)
+2. **🔥 จุดแข็งของ Traffic** — แหล่งที่มาไหนดีที่สุดและทำไม
+3. **⚠️ จุดอ่อนของ Traffic** — แหล่งที่มาไหนที่ต่ำผิดปกติและต้องแก้ไข
+4. **🎯 Optimization Plan** — แผนปรับปรุง Traffic แต่ละแหล่ง:
+   - ถ้า YouTube Search ต่ำ → แนะนำ SEO strategy
+   - ถ้า Browse/Suggested สูง → แนะนำวิธีรักษาและขยาย
+   - ถ้า External ต่ำ → แนะนำ cross-promotion strategy
+   - ถ้า Subscribers ต่ำ → แนะนำ community engagement
+5. **🚀 Quick Wins** — 3 สิ่งที่ทำได้ทันทีเพื่อเพิ่ม Traffic
+
+ใช้ตัวเลขจริงจากข้อมูลในการอ้างอิงทุกข้อ`;
+
+        if (!aiConfig?.apiKey) {
+            try { await navigator.clipboard.writeText(prompt); setTrafficResult('📋 Copied prompt! วางใน ChatGPT / Claude เพื่อวิเคราะห์'); } catch { setTrafficResult(prompt); }
+            return;
+        }
+
+        setTrafficLoading(true);
+        try {
+            const result = await callAI(prompt);
+            setTrafficResult(result);
+        } catch (err: unknown) {
+            setTrafficResult(`❌ Error: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+            setTrafficLoading(false);
         }
     }
 
@@ -581,14 +764,30 @@ Be specific — ใช้ตัวเลขจริงจากข้อมู�
                                                             <p className="text-lg font-black text-white/70">{fmtNum(video.shares)}</p>
                                                         </div>
                                                     </div>
-                                                    <a
-                                                        href={`https://www.youtube.com/watch?v=${video.videoId}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="mt-3 inline-flex items-center gap-1.5 text-xs text-purple-200 hover:underline"
-                                                    >
-                                                        <ExternalLink size={12} /> ดูบน YouTube
-                                                    </a>
+                                                    <div className="mt-3 flex items-center gap-3">
+                                                        <a
+                                                            href={`https://www.youtube.com/watch?v=${video.videoId}`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1.5 text-xs text-purple-200 hover:underline"
+                                                        >
+                                                            <ExternalLink size={12} /> ดูบน YouTube
+                                                        </a>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => { e.stopPropagation(); handleVideoPostMortem(video); }}
+                                                            disabled={postMortemLoading === video.videoId}
+                                                            className="inline-flex items-center gap-1.5 rounded-lg bg-fuchsia-500/15 px-3 py-1.5 text-xs font-semibold text-fuchsia-300 transition hover:bg-fuchsia-500/25 disabled:opacity-50"
+                                                        >
+                                                            {postMortemLoading === video.videoId ? <><Loader2 size={12} className="animate-spin" />วิเคราะห์...</> : <><Brain size={12} />AI Post-Mortem</>}
+                                                        </button>
+                                                    </div>
+                                                    {postMortemResults[video.videoId] && (
+                                                        <div className="mt-3 rounded-xl border border-fuchsia-500/20 bg-fuchsia-500/5 p-4">
+                                                            <p className="mb-2 text-[10px] uppercase tracking-widest text-fuchsia-300/60">AI Video Post-Mortem</p>
+                                                            <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{postMortemResults[video.videoId]}</pre>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             )}
                                         </div>
@@ -600,42 +799,102 @@ Be specific — ใช้ตัวเลขจริงจากข้อมู�
                         )}
                     </div>
 
-                    {/* ── AI Channel Advisor ── */}
-                    <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                        <div className="mb-4 flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-fuchsia-500/15 text-fuchsia-300"><Brain size={18} /></div>
-                                <div>
-                                    <h2 className="text-lg font-bold text-white">AI Channel Advisor</h2>
-                                    <p className="text-xs text-white/35">ส่งข้อมูลสถิติจริงทั้งหมดให้ AI วิเคราะห์ + แนะนำ</p>
-                                </div>
+                    {/* ── AI Tools Grid ── */}
+                    <div>
+                        <div className="mb-4 flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-fuchsia-500/15 text-fuchsia-300"><Brain size={18} /></div>
+                            <div>
+                                <h2 className="text-lg font-bold text-white">AI Growth Tools</h2>
+                                <p className="text-xs text-white/35">เครื่องมือ AI วิเคราะห์ช่องจากข้อมูลจริง — กดแต่ละหัวข้อเพื่อให้ AI วิเคราะห์</p>
                             </div>
-                            <button
-                                type="button"
-                                onClick={handleAIAnalysis}
-                                disabled={aiLoading}
-                                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:from-fuchsia-500 hover:to-purple-500 disabled:opacity-50"
-                            >
-                                {aiLoading ? <><Loader2 size={16} className="animate-spin" />กำลังวิเคราะห์...</>
-                                    : aiConfig?.apiKey ? <><Sparkles size={16} />วิเคราะห์ด้วย AI</>
-                                        : <><Sparkles size={16} />Copy Prompt</>}
-                            </button>
                         </div>
 
-                        {aiError && <p className="mb-3 text-xs text-red-300">{aiError}</p>}
+                        <div className="space-y-4">
+                            {/* ── Tool 1: Channel Health Advisor ── */}
+                            <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300"><Activity size={16} /></div>
+                                        <div>
+                                            <h3 className="text-sm font-bold text-white">Channel Health Advisor</h3>
+                                            <p className="text-[11px] text-white/35">วิเคราะห์สุขภาพช่องภาพรวม + ให้คะแนน + จุดแข็ง/จุดอ่อน</p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleAIAnalysis}
+                                        disabled={aiLoading}
+                                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-purple-500 hover:to-fuchsia-500 disabled:opacity-50"
+                                    >
+                                        {aiLoading ? <><Loader2 size={14} className="animate-spin" />กำลังวิเคราะห์...</>
+                                            : aiConfig?.apiKey ? <><Sparkles size={14} />วิเคราะห์</>
+                                                : <><Sparkles size={14} />Copy Prompt</>}
+                                    </button>
+                                </div>
+                                {aiError && <p className="mt-3 text-xs text-red-300">{aiError}</p>}
+                                {aiResult && (
+                                    <div className="mt-4 rounded-2xl border border-purple-500/20 bg-purple-500/5 p-5">
+                                        <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{aiResult}</pre>
+                                    </div>
+                                )}
+                            </div>
 
-                        {aiResult ? (
-                            <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
-                                <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{aiResult}</pre>
+                            {/* ── Tool 2: Content Gap & Double-Down ── */}
+                            <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300"><TrendingUp size={16} /></div>
+                                        <div>
+                                            <h3 className="text-sm font-bold text-white">Content Gap & Double-Down</h3>
+                                            <p className="text-[11px] text-white/35">สกัดจุดร่วม Top Videos + แนะนำทิศทางคลิปถัดไป + Naming Strategy</p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleContentGap}
+                                        disabled={contentGapLoading}
+                                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50"
+                                    >
+                                        {contentGapLoading ? <><Loader2 size={14} className="animate-spin" />กำลังวิเคราะห์...</>
+                                            : aiConfig?.apiKey ? <><Sparkles size={14} />วิเคราะห์</>
+                                                : <><Sparkles size={14} />Copy Prompt</>}
+                                    </button>
+                                </div>
+                                {contentGapResult && (
+                                    <div className="mt-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5">
+                                        <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{contentGapResult}</pre>
+                                    </div>
+                                )}
                             </div>
-                        ) : !aiLoading ? (
-                            <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
-                                <Bot size={28} className="mx-auto text-white/20" />
-                                <p className="mt-3 text-sm text-white/40">
-                                    กดปุ่ม "{aiConfig?.apiKey ? 'วิเคราะห์ด้วย AI' : 'Copy Prompt'}" เพื่อให้ AI วิเคราะห์ช่องจากข้อมูลจริง {period} วันล่าสุด
-                                </p>
+
+                            {/* ── Tool 3: Traffic Source Optimizer ── */}
+                            <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300"><BarChart3 size={16} /></div>
+                                        <div>
+                                            <h3 className="text-sm font-bold text-white">Traffic Source Optimizer</h3>
+                                            <p className="text-[11px] text-white/35">วิเคราะห์สัดส่วน Traffic + แนะนำกลยุทธ์เพิ่มคนดูแต่ละแหล่ง</p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleTrafficOptimizer}
+                                        disabled={trafficLoading}
+                                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-amber-500 hover:to-orange-500 disabled:opacity-50"
+                                    >
+                                        {trafficLoading ? <><Loader2 size={14} className="animate-spin" />กำลังวิเคราะห์...</>
+                                            : aiConfig?.apiKey ? <><Sparkles size={14} />วิเคราะห์</>
+                                                : <><Sparkles size={14} />Copy Prompt</>}
+                                    </button>
+                                </div>
+                                {trafficResult && (
+                                    <div className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5">
+                                        <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{trafficResult}</pre>
+                                    </div>
+                                )}
                             </div>
-                        ) : null}
+                        </div>
                     </div>
                 </>
             )}
