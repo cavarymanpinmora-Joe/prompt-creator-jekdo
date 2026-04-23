@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { userScopedStorage, registerStoreForRehydration } from '@/lib/user-scoped-storage';
 
 export interface VideoPerformance {
     id: string;
@@ -97,6 +98,8 @@ export const useYoutubePerformanceStore = create<YoutubePerformanceState>()(
                 entries: state.entries.filter((e) => e.id !== id),
             })),
         }),
-        { name: 'youtube-performance' }
+        { name: 'youtube-performance', storage: createJSONStorage(() => userScopedStorage) }
     )
 );
+
+registerStoreForRehydration(() => useYoutubePerformanceStore.persist.rehydrate());

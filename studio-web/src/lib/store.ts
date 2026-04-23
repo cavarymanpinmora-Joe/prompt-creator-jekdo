@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { userScopedStorage, registerStoreForRehydration } from '@/lib/user-scoped-storage';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -200,6 +201,7 @@ export const useSettingsStore = create<SettingsState>()(
         }),
         {
             name: 'studio-settings',
+            storage: createJSONStorage(() => userScopedStorage),
             merge: (persistedState: any, currentState) => {
                 const merged = { ...currentState, ...persistedState };
                 const validAiProviders = ['gemini', 'openai', 'wavespeed', 'kie'];
@@ -238,6 +240,8 @@ export const useSettingsStore = create<SettingsState>()(
         }
     )
 );
+
+registerStoreForRehydration(() => useSettingsStore.persist.rehydrate());
 
 // ── Persona Store (persisted) ──────────────────────────────────────────────
 
@@ -621,6 +625,7 @@ export const usePersonaStore = create<PersonaState>()(
         }),
         {
             name: 'studio-personas',
+            storage: createJSONStorage(() => userScopedStorage),
             merge: (persistedState: any, currentState) => {
                 const merged = { ...currentState, ...persistedState };
                 const studioPersonas = merged.studioPersonas && typeof merged.studioPersonas === 'object'
@@ -638,6 +643,8 @@ export const usePersonaStore = create<PersonaState>()(
         }
     )
 );
+
+registerStoreForRehydration(() => usePersonaStore.persist.rehydrate());
 
 // ── Studio State (in-memory, reset on page load) ────────────────────────
 
@@ -972,6 +979,7 @@ export const useFashionStore = create<FashionState>()(
         }),
         { 
             name: 'fashion-store',
+            storage: createJSONStorage(() => userScopedStorage),
             partialize: (state) => ({
                 fashionPersonas: state.fashionPersonas,
                 activeFashionPersona: state.activeFashionPersona,
@@ -980,6 +988,8 @@ export const useFashionStore = create<FashionState>()(
         }
     )
 );
+
+registerStoreForRehydration(() => useFashionStore.persist.rehydrate());
 
 // ── Assistant State (in-memory) ────────────────────────────────────────────
 
@@ -1082,9 +1092,11 @@ export const useShortQueueStore = create<ShortQueueState>()(
                     jobs: s.jobs.filter((j) => j.status !== 'done'),
                 })),
         }),
-        { name: 'studio-short-queue' }
+        { name: 'studio-short-queue', storage: createJSONStorage(() => userScopedStorage) }
     )
 );
+
+registerStoreForRehydration(() => useShortQueueStore.persist.rehydrate());
 
 export const useRenderQueueStore = create<RenderQueueState>()(
     persist(
@@ -1104,6 +1116,8 @@ export const useRenderQueueStore = create<RenderQueueState>()(
                     jobs: s.jobs.filter((j) => j.status !== 'completed'),
                 })),
         }),
-        { name: 'studio-render-queue' }
+        { name: 'studio-render-queue', storage: createJSONStorage(() => userScopedStorage) }
     )
 );
+
+registerStoreForRehydration(() => useRenderQueueStore.persist.rehydrate());

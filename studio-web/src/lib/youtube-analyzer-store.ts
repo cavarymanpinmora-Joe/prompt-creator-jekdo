@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { userScopedStorage, registerStoreForRehydration } from '@/lib/user-scoped-storage';
 import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
 
 export interface YoutubeAnalyzerSession {
@@ -108,6 +109,8 @@ export const useYoutubeAnalyzerStore = create<YoutubeAnalyzerState>()(
                 sessions: state.sessions.filter((session) => session.id !== id),
             })),
         }),
-        { name: 'youtube-analyzer' }
+        { name: 'youtube-analyzer', storage: createJSONStorage(() => userScopedStorage) }
     )
 );
+
+registerStoreForRehydration(() => useYoutubeAnalyzerStore.persist.rehydrate());

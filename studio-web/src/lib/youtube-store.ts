@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { userScopedStorage, registerStoreForRehydration } from '@/lib/user-scoped-storage';
 
 export type YoutubeWorkspaceKind = 'mine' | 'competitor';
 export type YoutubeWorkspaceStage = 'idea' | 'building' | 'active';
@@ -104,6 +105,8 @@ export const useYoutubeWorkspaceStore = create<YoutubeWorkspaceState>()(
                 };
             }),
         }),
-        { name: 'youtube-workspaces' }
+        { name: 'youtube-workspaces', storage: createJSONStorage(() => userScopedStorage) }
     )
 );
+
+registerStoreForRehydration(() => useYoutubeWorkspaceStore.persist.rehydrate());

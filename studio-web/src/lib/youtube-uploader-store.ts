@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { userScopedStorage, registerStoreForRehydration } from '@/lib/user-scoped-storage';
 import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
 
 export type YoutubePrivacy = 'private' | 'unlisted' | 'public' | 'scheduled';
@@ -109,6 +110,8 @@ export const useYoutubeUploaderStore = create<YoutubeUploaderState>()(
                 uploads: state.uploads.filter((upload) => upload.id !== id),
             })),
         }),
-        { name: 'youtube-uploader' }
+        { name: 'youtube-uploader', storage: createJSONStorage(() => userScopedStorage) }
     )
 );
+
+registerStoreForRehydration(() => useYoutubeUploaderStore.persist.rehydrate());

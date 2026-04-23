@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { userScopedStorage, registerStoreForRehydration } from '@/lib/user-scoped-storage';
 
 export type ContentStatus = 'idea' | 'script' | 'filmed' | 'edited' | 'scheduled' | 'published';
 
@@ -100,6 +101,8 @@ export const useYoutubePlannerStore = create<YoutubePlannerState>()(
                 items: state.items.filter((item) => item.id !== id),
             })),
         }),
-        { name: 'youtube-planner' }
+        { name: 'youtube-planner', storage: createJSONStorage(() => userScopedStorage) }
     )
 );
+
+registerStoreForRehydration(() => useYoutubePlannerStore.persist.rehydrate());
