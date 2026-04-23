@@ -184,13 +184,13 @@ NEGATIVE: unnatural walking, sliding, gliding, floating, extra legs, broken legs
  */
 export const VIDEO_PROMPT_ZOOM = `Female model from reference image. Outfit and background locked exactly to reference. 9:16 vertical portrait. 6 seconds.
 CAMERA SEQUENCE:
-0–1s: Model slows to natural standing position.
-1–2.5s: Camera pushes in smoothly toward upper torso — reveal fabric texture, weave detail, and stitching.
-2.5–3.5s: Smooth downward pan from chest to waist level.
-3.5–6s: Gradual pull-back revealing full upper body and face framing.
+0–1s: Model slows to a natural standing position.
+1–2.5s: Camera pushes in smoothly toward the shoulders and upper torso (Medium Close-Up) — reveal fabric texture and garment details.
+2.5–4.5s: Slow and steady downward pan from the shoulders/chest area down to the waist and lower garment (pants/skirt).
+4.5–6s: Gradual pull-back revealing full upper body and face framing.
 LIGHTING: Consistent soft frontal daylight. Bright face. Even skin tone throughout.
 FABRIC: Visible textile weave, natural micro-folds, fit and silhouette preserved exactly.
-NEGATIVE: outfit redesign, garment modification, model posing artificially, camera below waist during downward phase, static freeze, harsh shadows.`;
+NEGATIVE: camera zooming directly to waist, extreme close-up, outfit redesign, garment modification, model posing artificially, static freeze, harsh shadows.`;
 
 /**
  * UGC MIRROR — Silent handheld mirror selfie, no speech
