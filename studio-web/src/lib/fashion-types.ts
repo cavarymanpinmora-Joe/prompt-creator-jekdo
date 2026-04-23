@@ -172,12 +172,12 @@ export interface FashionVideoJobState {
  * WALK — Lateral tracking shot, model walks toward camera
  */
 export const VIDEO_PROMPT_WALK = `Female model from reference image. Face and outfit locked exactly to reference. 9:16 vertical portrait. 6 seconds.
-CAMERA: Handheld Vlog/BTS style follow-cam. The camera slowly tracks backward or pans naturally as if a cameraman is walking slightly ahead of the model. Authentic organic movement.
-ACTION: Model walks forward naturally toward the camera at a real-time pace.
+CAMERA: Cinematic fashion commercial style. Framed from just above the knees to the head (Medium-Full Shot). Camera executes a physical lateral tracking shot, dollying smoothly from left to right alongside the model. This creates a beautiful parallax effect, revealing a wide, moving view of the surrounding atmospheric environment while keeping the walking model perfectly framed.
+ACTION: Model walks forward gracefully at a normal, real-time pace. Her walking motion is anatomically correct, displaying a natural human gait with realistic shifting of weight—one foot stepping clearly in front of the other. Her body remains facing forward. As she walks, she casually glances her eyes to the side for a brief moment, then returns her gaze to the camera lens.
 EXPRESSION: Face is completely stable and identical to reference image. Neutral, relaxed, and highly realistic. No forced smiles, no stiffness. Facial features remain locked and anatomically correct throughout.
 LIGHTING: Natural, atmospheric daylight matching the environment. Bright face. Even skin tone throughout.
 FABRIC: Fabric flows naturally with her walking momentum.
-NEGATIVE: slow motion, slomo, spinning, orbit camera, touching outfit, mid-clip pose transition, forced smile, creepy smile, toothy grimace, opening mouth, talking, distorted face, morphing features, changing face, changing identity.`;
+NEGATIVE: unnatural walking, sliding, gliding, floating, extra legs, broken legs, disjointed limbs, stumbling, limping, jerky movement, erratic walking, choppy motion, body rotation, turning around, twirling, full back turn, slow motion, spinning, orbit camera, touching outfit, mid-clip pose transition, forced smile, talking, morphed face.`;
 
 /**
  * ZOOM — Product detail reveal with close-in camera choreography
