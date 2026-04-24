@@ -7,6 +7,8 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const authHeader = req.headers.get('authorization') || '';
 
+        console.log('[WaveSpeed] model:', body.model, '| messages:', body.messages?.length, '| max_tokens:', body.max_tokens);
+
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 400_000); // ~6.7 minutes
 
@@ -24,6 +26,7 @@ export async function POST(req: NextRequest) {
 
         if (!res.ok) {
             const err = await res.text();
+            console.error('[WaveSpeed] API Error:', res.status, err.substring(0, 500));
             return NextResponse.json({ error: err }, { status: res.status });
         }
 
@@ -31,6 +34,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(data);
     } catch (e: unknown) {
         const message = e instanceof Error ? `${e.message}${e.cause ? ` | cause: ${e.cause}` : ''}` : String(e);
+        console.error('[WaveSpeed] Catch Error:', message);
         return NextResponse.json({ error: message }, { status: 500 });
     }
 }
