@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-    Activity, CheckCircle2, ChevronDown, ChevronUp,
+    Activity, ArrowLeft, CheckCircle2, ChevronDown, ChevronUp,
     ClipboardCopy, Clock, Loader2, RefreshCw, Sparkles,
-    Target, TrendingUp, Users, Wand2, Youtube, Zap,
+    Target, TrendingUp, Users, Wand2, X, Youtube, Zap,
 } from 'lucide-react';
 import { callAI, getActiveTextAIConfig } from '@/lib/api';
 
@@ -39,103 +39,52 @@ function dayOfWeek(dateStr: string) {
     const days = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
     return days[new Date(dateStr).getDay()];
 }
-
-/* ── Result Box ── */
-function ResultBox({ result, onClear }: { result: string; onClear: () => void }) {
-    const [expanded, setExpanded] = useState(true);
-    const [copied, setCopied] = useState(false);
-    async function copy() {
-        await navigator.clipboard.writeText(result).catch(() => { });
-        setCopied(true); setTimeout(() => setCopied(false), 1500);
-    }
-    return (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03]">
-            <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                    <CheckCircle2 size={13} className="text-emerald-400" />
-                    <span className="text-[11px] text-white/50">ผลการวิเคราะห์</span>
-                </div>
-                <div className="flex items-center gap-1">
-                    <button onClick={copy} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] text-white/35 transition hover:bg-white/[0.06] hover:text-white">
-                        {copied ? <CheckCircle2 size={11} className="text-emerald-400" /> : <ClipboardCopy size={11} />}
-                        {copied ? 'Copied!' : 'Copy'}
-                    </button>
-                    <button onClick={onClear} className="rounded-lg px-2 py-1 text-[10px] text-white/25 transition hover:bg-red-500/10 hover:text-red-300">ล้าง</button>
-                    <button onClick={() => setExpanded(!expanded)} className="rounded-lg p-1 text-white/25 transition hover:text-white">
-                        {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                    </button>
-                </div>
-            </div>
-            {expanded && (
-                <div className="px-4 py-4">
-                    <pre className="whitespace-pre-wrap text-sm leading-7 text-white/75">{result}</pre>
-                </div>
-            )}
-        </div>
-    );
+function timeAgo(ts: number) {
+    const diff = Date.now() - ts;
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'เมื่อสักครู่';
+    if (mins < 60) return `${mins} นาทีที่แล้ว`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs} ชั่วโมงที่แล้ว`;
+    const days = Math.floor(hrs / 24);
+    return `${days} วันที่แล้ว`;
 }
 
-/* ── Tool Card ── */
-function ToolCard({
-    icon: Icon, iconColor, borderColor, bgColor, title, subtitle, badge,
-    canRun, onRun, loading, result, onClear, children, runLabel, notReadyLabel,
-}: {
+/* ── localStorage persistence ── */
+const STORAGE_KEY = 'yt-ai-tools-cache';
+interface CachedResult { text: string; timestamp: number; period: number; }
+interface CacheStore { [toolKey: string]: CachedResult; }
+function loadCache(): CacheStore {
+    if (typeof window === 'undefined') return {};
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+}
+function saveToCache(key: string, text: string, period: number) {
+    const cache = loadCache();
+    cache[key] = { text, timestamp: Date.now(), period };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
+}
+function clearFromCache(key: string) {
+    const cache = loadCache();
+    delete cache[key];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
+}
+
+/* ── Tool definitions ── */
+type ToolId = 'health' | 'gap' | 'traffic' | 'upload' | 'ctr' | 'hook' | 'forecast';
+interface ToolDef {
+    id: ToolId; title: string; subtitle: string; badge?: string;
     icon: React.ElementType; iconColor: string; borderColor: string; bgColor: string;
-    title: string; subtitle: string; badge?: string; runLabel?: string; notReadyLabel?: string;
-    canRun: boolean; onRun: () => void; loading: boolean;
-    result: string; onClear: () => void;
-    children?: React.ReactNode;
-}) {
-    return (
-        <div className={`flex flex-col rounded-3xl border ${result ? borderColor : 'border-white/10'} bg-[#11111f] p-6 shadow-xl transition-all duration-300`}>
-            <div className="flex items-start gap-3">
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${bgColor}`}>
-                    <Icon size={18} className={iconColor} />
-                </div>
-                <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-bold text-white">{title}</h3>
-                        {badge && <span className="rounded-full bg-purple-500/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-purple-300">{badge}</span>}
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-5 text-white/40">{subtitle}</p>
-                </div>
-            </div>
-
-            {children && <div className="mt-4">{children}</div>}
-
-            <button
-                onClick={onRun}
-                disabled={!canRun || loading}
-                className={`mt-5 inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition disabled:opacity-40 ${result
-                    ? 'border-white/10 bg-white/[0.04] text-white/60 hover:bg-white/[0.07]'
-                    : `${borderColor} ${bgColor} ${iconColor} hover:brightness-110`
-                    }`}
-            >
-                {loading ? (
-                    <><Loader2 size={14} className="animate-spin" /> วิเคราะห์อยู่...</>
-                ) : result ? (
-                    <><RefreshCw size={14} /> วิเคราะห์ใหม่</>
-                ) : (
-                    <><Sparkles size={14} /> {canRun ? (runLabel ?? 'เริ่มวิเคราะห์') : (notReadyLabel ?? 'กรุณาเชื่อมต่อ YouTube ก่อน')}</>
-                )}
-            </button>
-
-            {result && <ResultBox result={result} onClear={onClear} />}
-        </div>
-    );
+    checkItems: string[]; checkColor: string; category: 'core' | 'advanced';
 }
-
-/* ── CheckList ── */
-function CheckList({ items, color }: { items: string[]; color: string }) {
-    return (
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[11px] text-white/40">
-            <p className="mb-1 font-semibold text-white/55">จะวิเคราะห์:</p>
-            <ul className="space-y-0.5">
-                {items.map(t => <li key={t} className="flex items-center gap-1.5"><span className={color}>✓</span>{t}</li>)}
-            </ul>
-        </div>
-    );
-}
+const TOOLS: ToolDef[] = [
+    { id: 'health', title: 'Channel Health Advisor', subtitle: 'ให้คะแนนสุขภาพช่อง 1-100 + จุดแข็ง/อ่อน + Risk Alerts', badge: 'แนะนำ', icon: Activity, iconColor: 'text-emerald-300', borderColor: 'border-emerald-500/30', bgColor: 'bg-emerald-500/10', checkColor: 'text-emerald-400', category: 'core', checkItems: ['Health Score 1-100', 'จุดแข็ง 3-5 ข้อ', 'จุดอ่อน + วิธีแก้', 'กลยุทธ์ 5 ข้อ', 'Pattern คลิปที่ Perform ดี', 'Risk Alerts'] },
+    { id: 'gap', title: 'Content Gap & Double-Down', subtitle: 'เปรียบ Top 5 vs Bottom 5 + แผน 5 คลิปถัดไป', icon: Target, iconColor: 'text-violet-300', borderColor: 'border-violet-500/30', bgColor: 'bg-violet-500/10', checkColor: 'text-violet-400', category: 'core', checkItems: ['Double-Down Pattern', 'Avoid Pattern', 'Content Gap 3-5 ไอเดีย', 'แผน 5 คลิปถัดไป', 'Naming Strategy'] },
+    { id: 'traffic', title: 'Traffic Source Optimizer', subtitle: 'วิเคราะห์แหล่งที่มา views + แนะนำ SEO/Browse/External', icon: TrendingUp, iconColor: 'text-amber-300', borderColor: 'border-amber-500/30', bgColor: 'bg-amber-500/10', checkColor: 'text-amber-400', category: 'core', checkItems: ['Traffic Health Assessment', 'จุดแข็ง/จุดอ่อน', 'SEO Strategy', 'Browse Optimization', '3 Quick Wins'] },
+    { id: 'upload', title: 'Optimal Upload Time', subtitle: 'วิเคราะห์ Daily Views ตามวัน แนะนำเวลาที่ดีที่สุด', icon: Clock, iconColor: 'text-sky-300', borderColor: 'border-sky-500/30', bgColor: 'bg-sky-500/10', checkColor: 'text-sky-400', category: 'advanced', checkItems: ['Top 3 วันที่ดีที่สุด', 'วันที่ควรหลีกเลี่ยง', 'ช่วงเวลาแนะนำ', 'ตารางอัปโหลด 1 เดือน'] },
+    { id: 'ctr', title: 'Thumbnail CTR Analyzer', subtitle: 'หา pattern Thumbnail ที่ดี แนะนำสูตรชื่อคลิป', icon: Wand2, iconColor: 'text-pink-300', borderColor: 'border-pink-500/30', bgColor: 'bg-pink-500/10', checkColor: 'text-pink-400', category: 'advanced', checkItems: ['CTR Pattern', 'สูตร Thumbnail', '5 Template ชื่อคลิป', 'เป้า CTR'] },
+    { id: 'hook', title: 'Hook Strength Scorer', subtitle: 'ป้อนชื่อ + Script 60 วิแรก ให้คะแนน Hook', icon: Zap, iconColor: 'text-orange-300', borderColor: 'border-orange-500/30', bgColor: 'bg-orange-500/10', checkColor: 'text-orange-400', category: 'advanced', checkItems: ['Hook Score 1-100', 'จุดแข็ง/อ่อน', 'Hook version ใหม่', 'Pattern & Formula'] },
+    { id: 'forecast', title: 'Subscriber Growth Forecast', subtitle: 'วิเคราะห์ trajectory + forecast milestone ถัดไป', icon: Users, iconColor: 'text-teal-300', borderColor: 'border-teal-500/30', bgColor: 'bg-teal-500/10', checkColor: 'text-teal-400', category: 'advanced', checkItems: ['Growth Trajectory', 'Milestone Forecast', 'Risk Factors', 'แผน 90 วัน'] },
+];
 
 /* ── Periods ── */
 const PERIODS = [{ v: 7, l: '7 วัน' }, { v: 28, l: '28 วัน' }, { v: 90, l: '90 วัน' }, { v: 365, l: '1 ปี' }];
@@ -149,18 +98,21 @@ export default function AIGrowthToolsPage() {
     const [channelInfo, setChannelInfo] = useState<any>(null);
     const [analytics, setAnalytics] = useState<any>(null);
 
-    /* Tool states */
-    const [healthR, setHealthR] = useState(''); const [healthL, setHealthL] = useState(false);
-    const [gapR, setGapR] = useState(''); const [gapL, setGapL] = useState(false);
-    const [trafficR, setTrafficR] = useState(''); const [trafficL, setTrafficL] = useState(false);
-    const [uploadR, setUploadR] = useState(''); const [uploadL, setUploadL] = useState(false);
-    const [ctrR, setCtrR] = useState(''); const [ctrL, setCtrL] = useState(false);
-    const [hookR, setHookR] = useState(''); const [hookL, setHookL] = useState(false);
+    /* Active reading panel */
+    const [activeToolId, setActiveToolId] = useState<ToolId | null>(null);
+    const [runningTool, setRunningTool] = useState<ToolId | null>(null);
+
+    /* Cached results: toolId -> { text, timestamp, period } */
+    const [results, setResults] = useState<CacheStore>({});
+
+    /* Hook inputs */
     const [hookTitle, setHookTitle] = useState('');
     const [hookScript, setHookScript] = useState('');
-    const [forecastR, setForecastR] = useState(''); const [forecastL, setForecastL] = useState(false);
 
     const aiConfig = useMemo(() => { try { return getActiveTextAIConfig(); } catch { return null; } }, []);
+
+    // Load cached results from localStorage on mount
+    useEffect(() => { setResults(loadCache()); }, []);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -186,6 +138,16 @@ export default function AIGrowthToolsPage() {
         if (!analytics?.videos?.length) return 0;
         return analytics.videos.reduce((s: number, v: any) => s + v.views, 0) / analytics.videos.length;
     }, [analytics]);
+
+    /* ── Save result helper ── */
+    function setToolResult(toolId: ToolId, text: string) {
+        setResults(prev => ({ ...prev, [toolId]: { text, timestamp: Date.now(), period } }));
+        saveToCache(toolId, text, period);
+    }
+    function clearToolResult(toolId: ToolId) {
+        setResults(prev => { const n = { ...prev }; delete n[toolId]; return n; });
+        clearFromCache(toolId);
+    }
 
     /* ── Prompt Builders ── */
     function buildHealthPrompt() {
@@ -221,7 +183,6 @@ export default function AIGrowthToolsPage() {
 
     function buildUploadTimePrompt() {
         if (!ch || !analytics?.daily?.length) return '';
-        // Group by day of week
         const byDay: Record<string, number[]> = { 'จ': [], 'อ': [], 'พ': [], 'พฤ': [], 'ศ': [], 'ส': [], 'อา': [] };
         analytics.daily.forEach((d: any) => {
             const dow = dayOfWeek(d.date);
@@ -265,28 +226,70 @@ export default function AIGrowthToolsPage() {
         const currentSubs = Number(ch.subscriberCount);
         const milestones = [1000, 5000, 10000, 50000, 100000, 500000, 1000000];
         const nextMilestone = milestones.find(m => m > currentSubs) ?? currentSubs * 2;
-        const dailySubsData = analytics.daily.map((d: any) =>
-            `${d.date}: +${d.subsGained || 0}/-${d.subsLost || 0} (net: ${(d.subsGained || 0) - (d.subsLost || 0)})`
-        ).join('\n');
         const totalNet = analytics.daily.reduce((s: number, d: any) => s + ((d.subsGained || 0) - (d.subsLost || 0)), 0);
         const avgNetPerDay = totalNet / analytics.daily.length;
         return `You are an expert YouTube growth forecaster. Respond in Thai.\n\n=== CHANNEL ===\n"${ch.title}"\nCurrent Subscribers: ${currentSubs.toLocaleString()}\nNext Milestone: ${nextMilestone.toLocaleString()}\nGap to milestone: ${(nextMilestone - currentSubs).toLocaleString()} subs needed\n\n=== LAST ${period} DAYS SUBSCRIBER DATA ===\nTotal net subs: ${totalNet >= 0 ? '+' : ''}${totalNet}\nAvg net per day: ${avgNetPerDay.toFixed(1)}\nGained: +${analytics.daily.reduce((s: number, d: any) => s + (d.subsGained || 0), 0)}\nLost: -${analytics.daily.reduce((s: number, d: any) => s + (d.subsLost || 0), 0)}\n\n=== DAILY DETAIL (last 14 days) ===\n${analytics.daily.slice(-14).map((d: any) => `${d.date}: net ${(d.subsGained || 0) - (d.subsLost || 0) >= 0 ? '+' : ''}${(d.subsGained || 0) - (d.subsLost || 0)}`).join('\n')}\n\n=== PERFORMANCE ===\nRetention: ${ov?.averageViewPercentage?.toFixed(1) ?? 'N/A'}% | AvgViews: ${Math.round(avgViews)} per video\nEngagement: ${ov && ov.views > 0 ? ((ov.likes + ov.comments) / ov.views * 100).toFixed(2) : 0}%\n\nRespond in Thai:\n1. **📈 Growth Trajectory** — Momentum ตอนนี้เป็นแบบไหน (เร่งขึ้น/ช้าลง/คงที่)\n2. **🎯 Milestone Forecast** — ถ้า continue rate นี้ จะถึง ${nextMilestone.toLocaleString()} subs เมื่อไร\n3. **🚀 Accelerated Forecast** — ถ้าปรับกลยุทธ์ตามที่แนะนำ จะถึงได้เร็วขึ้นแค่ไหน\n4. **⚠️ Risk Factors** — อะไรที่อาจทำให้การเติบโตช้าลง\n5. **🗓️ แผน 90 วัน** — ต้องทำอะไรบ้างเพื่อ maximize subscriber growth\n\nอ้างอิงตัวเลขจริง คำนวณจากข้อมูลที่ให้`;
     }
 
+    /* ── Prompt getter by tool id ── */
+    function getPromptForTool(toolId: ToolId): string {
+        switch (toolId) {
+            case 'health': return buildHealthPrompt();
+            case 'gap': return buildGapPrompt();
+            case 'traffic': return buildTrafficPrompt();
+            case 'upload': return buildUploadTimePrompt();
+            case 'ctr': return buildCTRPrompt();
+            case 'hook': return buildHookPrompt(hookTitle, hookScript);
+            case 'forecast': return buildForecastPrompt();
+            default: return '';
+        }
+    }
+
+    /* ── Can run check ── */
+    function canRunTool(toolId: ToolId): boolean {
+        switch (toolId) {
+            case 'health': return !!hasData;
+            case 'gap': return !!hasData && (analytics?.videos?.length ?? 0) >= 5;
+            case 'traffic': return !!hasData && (analytics?.trafficSources?.length ?? 0) > 0;
+            case 'upload': return !!hasData && (analytics?.daily?.length ?? 0) >= 7;
+            case 'ctr': return !!hasData && (analytics?.videos?.length ?? 0) > 0;
+            case 'hook': return hookTitle.trim().length > 0 && hookScript.trim().length > 0;
+            case 'forecast': return !!hasData && (analytics?.daily?.length ?? 0) >= 7;
+            default: return false;
+        }
+    }
+
     /* ── Run Tool ── */
-    async function runTool(getPrompt: () => string, setR: (r: string) => void, setL: (b: boolean) => void) {
-        const prompt = getPrompt();
+    async function runTool(toolId: ToolId) {
+        const prompt = getPromptForTool(toolId);
         if (!prompt) return;
         if (!aiConfig?.apiKey) {
-            try { await navigator.clipboard.writeText(prompt); setR('📋 Copied prompt! วางใน ChatGPT / Claude เพื่อวิเคราะห์'); }
-            catch { setR(prompt); }
+            try { await navigator.clipboard.writeText(prompt); setToolResult(toolId, '📋 Copied prompt! วางใน ChatGPT / Claude เพื่อวิเคราะห์'); }
+            catch { setToolResult(toolId, prompt); }
             return;
         }
-        setL(true); setR('');
-        try { setR(await callAI(prompt)); }
-        catch (err: unknown) { setR(`❌ Error: ${err instanceof Error ? err.message : String(err)}`); }
-        finally { setL(false); }
+        setRunningTool(toolId);
+        try {
+            const result = await callAI(prompt);
+            setToolResult(toolId, result);
+        } catch (err: unknown) {
+            setToolResult(toolId, `❌ Error: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+            setRunningTool(null);
+        }
     }
+
+    /* ── Copy result ── */
+    const [copied, setCopied] = useState(false);
+    async function copyResult(text: string) {
+        await navigator.clipboard.writeText(text).catch(() => {});
+        setCopied(true); setTimeout(() => setCopied(false), 2000);
+    }
+
+    const activeTool = TOOLS.find(t => t.id === activeToolId);
+    const activeResult = activeToolId ? results[activeToolId] : null;
+    const coreTools = TOOLS.filter(t => t.category === 'core');
+    const advancedTools = TOOLS.filter(t => t.category === 'advanced');
 
     /* ── Render ── */
     return (
@@ -301,7 +304,7 @@ export default function AIGrowthToolsPage() {
                         <p className="text-[11px] uppercase tracking-[0.28em] text-white/25">AI Growth Tools</p>
                         <h1 className="mt-2 text-2xl font-black text-white">AI วิเคราะห์ช่องจากข้อมูลจริง</h1>
                         <p className="mt-2 text-sm text-white/45">
-                            เลือกเครื่องมือ → กด <span className="text-purple-300">เริ่มวิเคราะห์</span> → AI อ่านข้อมูลช่องจริงแล้วให้คำแนะนำเชิงกลยุทธ์
+                            เลือกเครื่องมือ → กด <span className="text-purple-300">วิเคราะห์</span> → ผลจะถูกบันทึกไว้ เปิดอ่านได้ทุกเมื่อ
                         </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -343,96 +346,204 @@ export default function AIGrowthToolsPage() {
                 )}
             </div>
 
-            {/* ── Row 1: 3 Core Tools ── */}
-            <div>
-                <p className="mb-3 text-[11px] uppercase tracking-widest text-white/25">Core Analysis</p>
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-
-                    <ToolCard icon={Activity} iconColor="text-emerald-300" borderColor="border-emerald-500/30" bgColor="bg-emerald-500/10"
-                        title="Channel Health Advisor" subtitle="AI ให้คะแนนสุขภาพช่อง 1-100 จากข้อมูลจริง วิเคราะห์จุดแข็ง/อ่อน + Risk Alerts"
-                        badge="แนะนำ" canRun={!!hasData} loading={healthL} result={healthR} onClear={() => setHealthR('')}
-                        onRun={() => runTool(buildHealthPrompt, setHealthR, setHealthL)}
-                    >
-                        <CheckList color="text-emerald-400" items={['Health Score 1-100', 'จุดแข็ง 3-5 ข้อ (ตัวเลขจริง)', 'จุดอ่อน + วิธีแก้', 'กลยุทธ์ 5 ข้อทำได้ทันที', 'Pattern คลิปที่ Perform ดี', 'Risk Alerts']} />
-                    </ToolCard>
-
-                    <ToolCard icon={Target} iconColor="text-violet-300" borderColor="border-violet-500/30" bgColor="bg-violet-500/10"
-                        title="Content Gap & Double-Down" subtitle="AI เปรียบ Top 5 vs Bottom 5 หาว่าควรทำเนื้อหาแบบไหน + แผน 5 คลิปถัดไป"
-                        canRun={!!hasData && (analytics?.videos?.length ?? 0) >= 5} loading={gapL} result={gapR} onClear={() => setGapR('')}
-                        onRun={() => runTool(buildGapPrompt, setGapR, setGapL)}
-                    >
-                        <CheckList color="text-violet-400" items={['Double-Down Pattern จาก Top 5', 'Avoid Pattern จาก Bottom 5', 'Content Gap ไอเดียใหม่ 3-5 ข้อ', 'แผน 5 คลิปถัดไป + เหตุผล', 'Naming Strategy สูตรตั้งชื่อ']} />
-                    </ToolCard>
-
-                    <ToolCard icon={TrendingUp} iconColor="text-amber-300" borderColor="border-amber-500/30" bgColor="bg-amber-500/10"
-                        title="Traffic Source Optimizer" subtitle="AI วิเคราะห์แหล่งที่มา views ทั้งหมด แนะนำวิธีเพิ่ม Browse, SEO, External"
-                        canRun={!!hasData && (analytics?.trafficSources?.length ?? 0) > 0} loading={trafficL} result={trafficR} onClear={() => setTrafficR('')}
-                        onRun={() => runTool(buildTrafficPrompt, setTrafficR, setTrafficL)}
-                    >
-                        <CheckList color="text-amber-400" items={['Traffic Health Assessment', 'จุดแข็ง/จุดอ่อนแต่ละแหล่ง', 'SEO Strategy', 'Browse & Suggested Optimization', '3 Quick Wins ทำได้ทันที']} />
-                    </ToolCard>
-                </div>
-            </div>
-
-            {/* ── Row 2: 4 Advanced Tools ── */}
-            <div>
-                <p className="mb-3 text-[11px] uppercase tracking-widest text-white/25">Advanced Tools</p>
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-4">
-
-                    {/* Optimal Upload Time */}
-                    <ToolCard icon={Clock} iconColor="text-sky-300" borderColor="border-sky-500/30" bgColor="bg-sky-500/10"
-                        title="Optimal Upload Time" subtitle="AI วิเคราะห์ Daily Views ตามวันในสัปดาห์ แนะนำวัน/เวลาที่ดีที่สุด"
-                        canRun={!!hasData && (analytics?.daily?.length ?? 0) >= 7} loading={uploadL} result={uploadR} onClear={() => setUploadR('')}
-                        onRun={() => runTool(buildUploadTimePrompt, setUploadR, setUploadL)}
-                    >
-                        <CheckList color="text-sky-400" items={['Top 3 วันที่ดีที่สุด', 'วันที่ควรหลีกเลี่ยง', 'ช่วงเวลาแนะนำ', 'Pattern รายสัปดาห์', 'ตารางอัปโหลด 1 เดือน']} />
-                    </ToolCard>
-
-                    {/* Thumbnail CTR Analyzer */}
-                    <ToolCard icon={Wand2} iconColor="text-pink-300" borderColor="border-pink-500/30" bgColor="bg-pink-500/10"
-                        title="Thumbnail CTR Analyzer" subtitle="AI อ่าน CTR แต่ละคลิป หา pattern Thumbnail ที่ดี แนะนำสูตร"
-                        canRun={!!hasData && (analytics?.videos?.length ?? 0) > 0} loading={ctrL} result={ctrR} onClear={() => setCtrR('')}
-                        onRun={() => runTool(buildCTRPrompt, setCtrR, setCtrL)}
-                    >
-                        <CheckList color="text-pink-400" items={['Pattern High CTR vs Low CTR', 'สูตร Thumbnail ที่ได้ผล', 'สิ่งที่ทำให้ CTR ต่ำ', '5 Template ชื่อคลิก-as-hell', 'เป้า CTR สำหรับช่องนี้']} />
-                    </ToolCard>
-
-                    {/* Hook Strength Scorer */}
-                    <ToolCard icon={Zap} iconColor="text-orange-300" borderColor="border-orange-500/30" bgColor="bg-orange-500/10"
-                        title="Hook Strength Scorer" subtitle="ป้อนชื่อคลิป + Script 60 วินาทีแรก AI ให้คะแนน Hook + แนะนำวิธีปรับปรุง"
-                        canRun={hookTitle.trim().length > 0 && hookScript.trim().length > 0} loading={hookL} result={hookR} onClear={() => setHookR('')}
-                        onRun={() => runTool(() => buildHookPrompt(hookTitle, hookScript), setHookR, setHookL)}
-                        runLabel="วิเคราะห์ Hook"
-                        notReadyLabel="กรอก Title และ Script ก่อน"
-                    >
-                        <div className="space-y-2">
-                            <input
-                                value={hookTitle}
-                                onChange={(e) => setHookTitle(e.target.value)}
-                                placeholder="ชื่อคลิป (Title)..."
-                                className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder-white/25 outline-none transition focus:border-orange-500/40 focus:bg-white/[0.06]"
-                            />
-                            <textarea
-                                value={hookScript}
-                                onChange={(e) => setHookScript(e.target.value)}
-                                placeholder="Script 60 วินาทีแรก หรือ Hook ที่จะใช้..."
-                                rows={4}
-                                className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder-white/25 outline-none transition focus:border-orange-500/40 focus:bg-white/[0.06]"
-                            />
-                            <p className="text-[10px] text-white/25">* ไม่ต้องเชื่อมต่อ YouTube ก็ใช้ได้</p>
+            {/* ═══ Reading Panel (full-width, shows when a tool is selected) ═══ */}
+            {activeTool && (
+                <div className={`rounded-3xl border ${activeTool.borderColor} bg-[#0d0d1a] shadow-2xl`}>
+                    {/* Panel Header */}
+                    <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-4">
+                        <div className="flex items-center gap-3">
+                            <button onClick={() => setActiveToolId(null)} className="rounded-xl p-2 text-white/40 transition hover:bg-white/[0.06] hover:text-white">
+                                <ArrowLeft size={16} />
+                            </button>
+                            <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${activeTool.bgColor}`}>
+                                <activeTool.icon size={16} className={activeTool.iconColor} />
+                            </div>
+                            <div>
+                                <h2 className="text-base font-bold text-white">{activeTool.title}</h2>
+                                {activeResult && (
+                                    <p className="text-[11px] text-white/35">
+                                        วิเคราะห์{timeAgo(activeResult.timestamp)} · ข้อมูล {activeResult.period} วัน
+                                    </p>
+                                )}
+                            </div>
                         </div>
-                    </ToolCard>
+                        <div className="flex items-center gap-2">
+                            {activeResult && (
+                                <>
+                                    <button onClick={() => copyResult(activeResult.text)}
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white"
+                                    >
+                                        {copied ? <><CheckCircle2 size={13} className="text-emerald-400" /> Copied!</> : <><ClipboardCopy size={13} /> Copy</>}
+                                    </button>
+                                    <button onClick={() => { clearToolResult(activeTool.id); }}
+                                        className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white/30 transition hover:border-red-500/20 hover:bg-red-500/5 hover:text-red-300"
+                                    >
+                                        ล้างผล
+                                    </button>
+                                </>
+                            )}
+                            <button onClick={() => { runTool(activeTool.id); }}
+                                disabled={!canRunTool(activeTool.id) || runningTool === activeTool.id}
+                                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition disabled:opacity-40 ${activeTool.borderColor} ${activeTool.bgColor} ${activeTool.iconColor} hover:brightness-125`}
+                            >
+                                {runningTool === activeTool.id ? <><Loader2 size={13} className="animate-spin" /> วิเคราะห์อยู่...</>
+                                    : activeResult ? <><RefreshCw size={13} /> วิเคราะห์ใหม่</>
+                                        : <><Sparkles size={13} /> {aiConfig?.apiKey ? 'เริ่มวิเคราะห์' : 'Copy Prompt'}</>}
+                            </button>
+                            <button onClick={() => setActiveToolId(null)} className="rounded-xl p-2 text-white/25 transition hover:bg-white/[0.06] hover:text-white">
+                                <X size={16} />
+                            </button>
+                        </div>
+                    </div>
 
-                    {/* Subscriber Growth Forecast */}
-                    <ToolCard icon={Users} iconColor="text-teal-300" borderColor="border-teal-500/30" bgColor="bg-teal-500/10"
-                        title="Subscriber Growth Forecast" subtitle="AI อ่าน Subs Gained/Lost รายวัน วิเคราะห์ trajectory + forecast milestone"
-                        canRun={!!hasData && (analytics?.daily?.length ?? 0) >= 7} loading={forecastL} result={forecastR} onClear={() => setForecastR('')}
-                        onRun={() => runTool(buildForecastPrompt, setForecastR, setForecastL)}
-                    >
-                        <CheckList color="text-teal-400" items={['Growth Trajectory ตอนนี้', 'Forecast ถึง Milestone ถัดไป', 'Accelerated Forecast', 'Risk Factors', 'แผน 90 วัน maximize growth']} />
-                    </ToolCard>
+                    {/* Hook inputs (only for hook tool) */}
+                    {activeTool.id === 'hook' && (
+                        <div className="border-b border-white/[0.06] px-6 py-4">
+                            <div className="mx-auto max-w-3xl space-y-3">
+                                <input
+                                    value={hookTitle}
+                                    onChange={(e) => setHookTitle(e.target.value)}
+                                    placeholder="ชื่อคลิป (Title)..."
+                                    className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-white/25 outline-none transition focus:border-orange-500/40 focus:bg-white/[0.06]"
+                                />
+                                <textarea
+                                    value={hookScript}
+                                    onChange={(e) => setHookScript(e.target.value)}
+                                    placeholder="Script 60 วินาทีแรก หรือ Hook ที่จะใช้..."
+                                    rows={5}
+                                    className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-white/25 outline-none transition focus:border-orange-500/40 focus:bg-white/[0.06]"
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Panel Body */}
+                    <div className="px-6 py-6">
+                        {runningTool === activeTool.id ? (
+                            <div className="flex flex-col items-center justify-center py-16">
+                                <Loader2 size={32} className={`animate-spin ${activeTool.iconColor}`} />
+                                <p className="mt-4 text-sm text-white/40">AI กำลังวิเคราะห์ข้อมูลช่อง...</p>
+                                <p className="mt-1 text-xs text-white/25">อาจใช้เวลา 10-30 วินาที</p>
+                            </div>
+                        ) : activeResult ? (
+                            <div className="mx-auto max-w-4xl">
+                                <article className="prose prose-invert max-w-none">
+                                    <pre className="whitespace-pre-wrap rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 text-[14px] font-[inherit] leading-8 text-white/80">{activeResult.text}</pre>
+                                </article>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col items-center justify-center py-12">
+                                <div className={`flex h-16 w-16 items-center justify-center rounded-3xl ${activeTool.bgColor}`}>
+                                    <activeTool.icon size={28} className={activeTool.iconColor} />
+                                </div>
+                                <p className="mt-4 text-sm text-white/50">ยังไม่มีผลวิเคราะห์</p>
+                                <p className="mt-1 text-xs text-white/30">กดปุ่ม &quot;{aiConfig?.apiKey ? 'เริ่มวิเคราะห์' : 'Copy Prompt'}&quot; ด้านบนเพื่อเริ่ม</p>
+                                <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-[11px] text-white/40">
+                                    <p className="mb-2 font-semibold text-white/55">จะวิเคราะห์:</p>
+                                    <ul className="space-y-1">
+                                        {activeTool.checkItems.map(item => (
+                                            <li key={item} className="flex items-center gap-1.5"><span className={activeTool.checkColor}>✓</span>{item}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
-            </div>
+            )}
+
+            {/* ═══ Tool Cards Grid ═══ */}
+            {!activeToolId && (
+                <>
+                    {/* Core Analysis */}
+                    <div>
+                        <p className="mb-3 text-[11px] uppercase tracking-widest text-white/25">Core Analysis</p>
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                            {coreTools.map(tool => {
+                                const cached = results[tool.id];
+                                const isRunning = runningTool === tool.id;
+                                return (
+                                    <button key={tool.id} type="button"
+                                        onClick={() => setActiveToolId(tool.id)}
+                                        className={`group relative flex flex-col rounded-3xl border text-left transition-all duration-200 hover:scale-[1.01] hover:shadow-2xl ${cached ? tool.borderColor : 'border-white/10'} bg-[#11111f] p-5 shadow-xl`}
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${tool.bgColor}`}>
+                                                <tool.icon size={18} className={tool.iconColor} />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <h3 className="text-sm font-bold text-white">{tool.title}</h3>
+                                                    {tool.badge && <span className="rounded-full bg-purple-500/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-purple-300">{tool.badge}</span>}
+                                                </div>
+                                                <p className="mt-0.5 text-[11px] leading-5 text-white/40">{tool.subtitle}</p>
+                                            </div>
+                                        </div>
+
+                                        {/* Status badge */}
+                                        <div className="mt-4 flex items-center justify-between">
+                                            {isRunning ? (
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] text-white/40"><Loader2 size={12} className="animate-spin" /> วิเคราะห์อยู่...</span>
+                                            ) : cached ? (
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300/70">
+                                                    <CheckCircle2 size={12} /> วิเคราะห์แล้ว · {timeAgo(cached.timestamp)}
+                                                </span>
+                                            ) : (
+                                                <span className="text-[11px] text-white/25">ยังไม่ได้วิเคราะห์</span>
+                                            )}
+                                            <span className={`rounded-lg px-2.5 py-1 text-[10px] font-medium transition group-hover:brightness-125 ${cached ? 'bg-white/[0.06] text-white/50' : `${tool.bgColor} ${tool.iconColor}`}`}>
+                                                {cached ? 'ดูผล →' : 'วิเคราะห์ →'}
+                                            </span>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Advanced Tools */}
+                    <div>
+                        <p className="mb-3 text-[11px] uppercase tracking-widest text-white/25">Advanced Tools</p>
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4">
+                            {advancedTools.map(tool => {
+                                const cached = results[tool.id];
+                                const isRunning = runningTool === tool.id;
+                                return (
+                                    <button key={tool.id} type="button"
+                                        onClick={() => setActiveToolId(tool.id)}
+                                        className={`group relative flex flex-col rounded-3xl border text-left transition-all duration-200 hover:scale-[1.01] hover:shadow-2xl ${cached ? tool.borderColor : 'border-white/10'} bg-[#11111f] p-5 shadow-xl`}
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tool.bgColor}`}>
+                                                <tool.icon size={16} className={tool.iconColor} />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <h3 className="text-sm font-bold text-white">{tool.title}</h3>
+                                                <p className="mt-0.5 text-[11px] leading-5 text-white/40">{tool.subtitle}</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="mt-3 flex items-center justify-between">
+                                            {isRunning ? (
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] text-white/40"><Loader2 size={12} className="animate-spin" /> วิเคราะห์อยู่...</span>
+                                            ) : cached ? (
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300/70">
+                                                    <CheckCircle2 size={12} /> {timeAgo(cached.timestamp)}
+                                                </span>
+                                            ) : (
+                                                <span className="text-[11px] text-white/25">ยังไม่ได้วิเคราะห์</span>
+                                            )}
+                                            <span className={`rounded-lg px-2.5 py-1 text-[10px] font-medium transition group-hover:brightness-125 ${cached ? 'bg-white/[0.06] text-white/50' : `${tool.bgColor} ${tool.iconColor}`}`}>
+                                                {cached ? 'ดูผล →' : 'วิเคราะห์ →'}
+                                            </span>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </>
+            )}
         </div>
     );
 }
