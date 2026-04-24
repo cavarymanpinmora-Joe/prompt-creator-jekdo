@@ -8,6 +8,7 @@ import {
     Target, TrendingUp, Users, Wand2, X, Youtube, Zap,
 } from 'lucide-react';
 import { callAI, getActiveTextAIConfig } from '@/lib/api';
+import { getCurrentUserId } from '@/lib/user-scoped-storage';
 
 /* ── Helpers ── */
 function fmtNum(n: number) {
@@ -51,22 +52,25 @@ function timeAgo(ts: number) {
 }
 
 /* ── localStorage persistence ── */
-const STORAGE_KEY = 'yt-ai-tools-cache';
+function getStorageKey() {
+    const uid = getCurrentUserId() || 'anon';
+    return `yt-ai-tools-cache-${uid}`;
+}
 interface CachedResult { text: string; timestamp: number; period: number; }
 interface CacheStore { [toolKey: string]: CachedResult; }
 function loadCache(): CacheStore {
     if (typeof window === 'undefined') return {};
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+    try { return JSON.parse(localStorage.getItem(getStorageKey()) || '{}'); } catch { return {}; }
 }
 function saveToCache(key: string, text: string, period: number) {
     const cache = loadCache();
     cache[key] = { text, timestamp: Date.now(), period };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
+    localStorage.setItem(getStorageKey(), JSON.stringify(cache));
 }
 function clearFromCache(key: string) {
     const cache = loadCache();
     delete cache[key];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
+    localStorage.setItem(getStorageKey(), JSON.stringify(cache));
 }
 
 /* ── Tool definitions ── */
