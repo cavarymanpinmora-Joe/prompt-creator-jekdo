@@ -2543,8 +2543,8 @@ STRICT Rules:
     // Remove empty subtitles
     subtitles = subtitles.filter(s => s.text.length > 0);
 
-    // Flat Pre-roll offset: 0.3s (คงที่เท่ากันทั้งคลิปตามที่คุณต้องการ)
-    const PRE_ROLL = 0.3;
+    // Flat Pre-roll offset: 0.4s (คงที่เท่ากันทั้งคลิปตามที่คุณต้องการ)
+    const PRE_ROLL = 0.4;
     for (let i = 0; i < subtitles.length; i++) {
         subtitles[i].start = Math.max(0, subtitles[i].start - PRE_ROLL);
         subtitles[i].end = Math.max(subtitles[i].start + 0.3, subtitles[i].end - PRE_ROLL);
