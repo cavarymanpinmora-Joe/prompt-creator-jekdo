@@ -378,6 +378,35 @@ export default function ExportPage() {
         } finally { setGeneratingSubs(false); }
     }
 
+    // ── Regenerate Subtitle for a Single Scene ─────────────────────────────
+    async function handleRegenerateSceneSubtitle(sceneIndex: number) {
+        setGeneratingSubs(true); setError("");
+        abortSubsRef.current = new AbortController();
+        const signal = abortSubsRef.current.signal;
+        try {
+            const { transcribeAudio, generateSubtitlesWithFallback } = await import('@/lib/api');
+            const latestChunks = useStudioStore.getState().parsedChunks;
+            const chunk = latestChunks[sceneIndex];
+            if (!chunk?.audioBlob) { setError(`ฉาก ${sceneIndex + 1} ไม่มีเสียง`); return; }
+            const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            console.log(`[SubtitleDebug] regenerate_scene`, { runId, sceneIndex });
+
+            // Clear existing subtitles for this scene
+            useStudioStore.getState().updateChunk(sceneIndex, { subtitles: [] });
+            setSubsProgress(10);
+
+            const whisperSegments = await transcribeAudio(chunk.audioBlob, { runId, sceneIndex, sceneText: chunk.text }, signal);
+            setSubsProgress(50);
+            const audioDuration = whisperSegments.length > 0 ? Math.max(...whisperSegments.map((s: any) => s.end)) : undefined;
+            const subtitles = await generateSubtitlesWithFallback(chunk.text, whisperSegments, audioDuration, { runId, sceneIndex, sceneText: chunk.text }, signal);
+            useStudioStore.getState().updateChunk(sceneIndex, { subtitles });
+            setSubsProgress(100);
+            setTimeout(() => setSubsProgress(0), 3000);
+        } catch (e: unknown) {
+            setError(`Subtitle Error (ฉาก ${sceneIndex + 1}): ${e instanceof Error ? e.message : String(e)}`);
+        } finally { setGeneratingSubs(false); }
+    }
+
     // ── DNA Export / Import ──────────────────────────────────────────────────
 
     function handleExportDNA() {
@@ -1759,7 +1788,21 @@ export default function ExportPage() {
                         {/* Whisper track */}
                         {parsedChunks[selectedChunkIndex]?.subtitles && parsedChunks[selectedChunkIndex].subtitles!.length > 0 && (
                             <div className="mt-3 pt-3 border-t border-white/5">
-                                <span className="text-[10px] text-orange-400 mb-2 block font-medium">Whisper Timestamps (ฉาก {selectedChunkIndex + 1})</span>
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="text-[10px] text-orange-400 font-medium">Whisper Timestamps (ฉาก {selectedChunkIndex + 1})</span>
+                                    <div className="flex gap-1.5">
+                                        <button onClick={() => handleRegenerateSceneSubtitle(selectedChunkIndex)} disabled={generatingSubs}
+                                            className="text-[9px] px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 hover:bg-orange-500/40 border border-orange-500/30 transition-colors disabled:opacity-40"
+                                            title="สร้าง subtitle ใหม่เฉพาะฉากนี้">
+                                            ⟳ สร้างใหม่ฉากนี้
+                                        </button>
+                                        <button onClick={() => updateChunk(selectedChunkIndex, { subtitles: [] })}
+                                            className="text-[9px] px-2 py-0.5 rounded bg-red-500/20 text-red-300 hover:bg-red-500/40 border border-red-500/30 transition-colors"
+                                            title="ลบ subtitle เฉพาะฉากนี้">
+                                            ✕ ลบฉากนี้
+                                        </button>
+                                    </div>
+                                </div>
                                 <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-none">
                                     {parsedChunks[selectedChunkIndex].subtitles!.map((sub, sIdx) => (
                                         <div key={sIdx} className="shrink-0 bg-white/5 border border-white/10 rounded px-2 py-1">

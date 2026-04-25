@@ -1822,7 +1822,7 @@ function _pushSubtitleDebug(stage: string, payload: Record<string, any>) {
 
 /**
  * Transcribe audio using Whisper (Groq or OpenAI).
- * Automatically splits long audio at silence points (≤20s chunks)
+ * Automatically splits long audio at silence points (≤15s chunks)
  * to prevent 30-second window drift.
  */
 export async function transcribeAudio(
@@ -1846,8 +1846,8 @@ export async function transcribeAudio(
     const apiKey = isOpenAI ? openaiApiKey : groqApiKey;
     const model = isOpenAI ? 'whisper-1' : 'whisper-large-v3';
 
-    // Split long audio at silence points to prevent drift before ~25s
-    const chunks = await splitAudioAtSilence(audioBlob, 20);
+    // Split long audio at silence points to prevent drift before ~15s
+    const chunks = await splitAudioAtSilence(audioBlob, 15);
     _pushSubtitleDebug('transcribe_chunks', {
         runId: debugContext?.runId || null,
         sceneIndex: debugContext?.sceneIndex ?? null,
@@ -1868,7 +1868,25 @@ export async function transcribeAudio(
         const chunk = chunks[i];
         console.log(`[Subtitle] Transcribing chunk ${i + 1}/${chunks.length} (offset ${chunk.offsetSec.toFixed(1)}s)`);
 
-        const segments = await _callWhisperApi(chunk.blob, apiKey, apiUrl, model, abortSignal);
+        // Retry with exponential backoff on 429 (rate limit)
+        let segments: any[];
+        const maxRetries = 3;
+        for (let attempt = 0; ; attempt++) {
+            try {
+                segments = await _callWhisperApi(chunk.blob, apiKey, apiUrl, model, abortSignal);
+                break;
+            } catch (err: any) {
+                const is429 = /429|too many requests|rate.?limit/i.test(err?.message || '');
+                if (is429 && attempt < maxRetries) {
+                    const waitSec = Math.pow(2, attempt + 1); // 2s, 4s, 8s
+                    console.warn(`[Subtitle] Rate limited (429), retrying in ${waitSec}s... (attempt ${attempt + 1}/${maxRetries})`);
+                    await new Promise(r => setTimeout(r, waitSec * 1000));
+                    continue;
+                }
+                throw err;
+            }
+        }
+
         const rawSegments = _subtitleDebugSnapshotSegments(segments);
         const words = _extractWhisperWords(segments);
         const rawWords = _subtitleDebugSnapshotWords(words);
@@ -1900,9 +1918,9 @@ export async function transcribeAudio(
         allSegments.push(...segments);
         allWords.push(...words);
 
-        // Small delay between API calls to avoid rate limits
+        // Delay between API calls to avoid rate limits (4s)
         if (i < chunks.length - 1) {
-            await new Promise(r => setTimeout(r, 500));
+            await new Promise(r => setTimeout(r, 4000));
         }
     }
 
