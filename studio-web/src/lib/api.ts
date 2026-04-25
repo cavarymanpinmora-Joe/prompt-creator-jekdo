@@ -1771,8 +1771,9 @@ function _buildSubtitlePhrases(scriptTrimmed: string, targetMin = 35, targetMax 
         const trimmed = paragraph.trim();
         if (!trimmed) continue;
 
+        // Split by comma (only if not between numbers) or ellipsis
         const parts = trimmed
-            .split(/(?<=,)\s*|(?<=\.{2,})\s*/g)
+            .split(/(?<=,(?!\d))\s*|(?<=\.{2,})\s*/g)
             .map(part => part.replace(/\.+/g, '').replace(/,/g, '').replace(/\s{2,}/g, ' ').trim())
             .filter(part => part.length > 0);
 
@@ -2208,7 +2209,7 @@ function _splitLongSubtitleEntries(
     subtitles: { text: string; start: number; end: number }[],
     maxChars = 60
 ): { text: string; start: number; end: number }[] {
-    const cleanText = (text: string) => text.replace(/\.{2,}/g, '').replace(/,/g, '').replace(/\s{2,}/g, ' ').trim();
+    const cleanText = (text: string) => text.replace(/\.{2,}/g, '').replace(/(?<!\d),(?!\d)/g, '').replace(/\s{2,}/g, ' ').trim();
     const cleanLen = (text: string) => Array.from(text.replace(/\s/g, '')).length;
     const buildBoundaries = (text: string): number[] => {
         const chars = Array.from(text);
@@ -2485,14 +2486,15 @@ ${JSON.stringify(whisperSegments.map(s => ({ start: +s.start.toFixed(2), end: +s
 
 STRICT Rules:
 1. Split the Ground-Truth Script into MEDIUM-LONG phrases (20-50 Thai characters per phrase, max 50). Use ONLY the exact original words — do NOT use Whisper text.
-2. Each phrase's "start" MUST equal the previous phrase's "end" (NO gaps).
-3. Timestamps must be strictly increasing.
-4. The first phrase starts at the earliest Whisper start time.
-5. The last phrase's "end" must equal ${audioDuration ? audioDuration.toFixed(2) : 'the audio duration'}.
-6. CRITICAL: Match each phrase to the Whisper timing entry whose TEXT content best matches that phrase. Thai text in Script and Whisper may differ slightly — match by meaning/position.
-7. Subtitle must appear EXACTLY when speech begins — perfectly synchronized, not delayed.
-8. Return ONLY a valid JSON array: [{"text":"...","start":0.00,"end":1.50}, ...]
-9. Do NOT add any markdown, explanation, or extra text — ONLY the JSON array.`;
+2. NEVER split numbers. Keep numbers (like 10000 or 10,000) entirely within a single phrase.
+3. Each phrase's "start" MUST equal the previous phrase's "end" (NO gaps).
+4. Timestamps must be strictly increasing.
+5. The first phrase starts at the earliest Whisper start time.
+6. The last phrase's "end" must equal ${audioDuration ? audioDuration.toFixed(2) : 'the audio duration'}.
+7. CRITICAL: Match each phrase to the Whisper timing entry whose TEXT content best matches that phrase. Thai text in Script and Whisper may differ slightly — match by meaning/position.
+8. Subtitle must appear EXACTLY when speech begins — perfectly synchronized, not delayed.
+9. Return ONLY a valid JSON array: [{"text":"...","start":0.00,"end":1.50}, ...]
+10. Do NOT add any markdown, explanation, or extra text — ONLY the JSON array.`;
 
     let rawJsonText: string | undefined;
 
@@ -2534,15 +2536,15 @@ STRICT Rules:
 
     subtitles.sort((a, b) => a.start - b.start);
 
-    // Clean "...", commas and dots from subtitle text
+    // Clean "...", commas and dots from subtitle text (but preserve commas in numbers)
     for (const sub of subtitles) {
-        sub.text = sub.text.replace(/\.{2,}/g, '').replace(/,/g, '').replace(/\s{2,}/g, ' ').trim();
+        sub.text = sub.text.replace(/\.{2,}/g, '').replace(/(?<!\d),(?!\d)/g, '').replace(/\s{2,}/g, ' ').trim();
     }
     // Remove empty subtitles
     subtitles = subtitles.filter(s => s.text.length > 0);
 
-    // Flat Pre-roll offset: 0.4s (คงที่เท่ากันทั้งคลิปตามที่คุณต้องการ)
-    const PRE_ROLL = 0.4;
+    // Flat Pre-roll offset: 0.3s (คงที่เท่ากันทั้งคลิปตามที่คุณต้องการ)
+    const PRE_ROLL = 0.3;
     for (let i = 0; i < subtitles.length; i++) {
         subtitles[i].start = Math.max(0, subtitles[i].start - PRE_ROLL);
         subtitles[i].end = Math.max(subtitles[i].start + 0.3, subtitles[i].end - PRE_ROLL);
