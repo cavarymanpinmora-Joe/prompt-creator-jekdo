@@ -1705,7 +1705,7 @@ function _segmentTextBoundaries(text: string): number[] {
     return Array.from(new Set(boundaries)).sort((a, b) => a - b);
 }
 
-function _splitPhraseWithinLine(text: string, targetMin = 15, targetMax = 50): string[] {
+function _splitPhraseWithinLine(text: string, targetMin = 20, targetMax = 65): string[] {
     const normalized = text.replace(/\.{2,}/g, '').replace(/\s{2,}/g, ' ').trim();
     const chars = Array.from(normalized);
     if (!normalized) return [];
@@ -1761,7 +1761,7 @@ function _splitPhraseWithinLine(text: string, targetMin = 15, targetMax = 50): s
     return result.filter(part => part.length > 0);
 }
 
-function _buildSubtitlePhrases(scriptTrimmed: string, targetMin = 15, targetMax = 50): string[] {
+function _buildSubtitlePhrases(scriptTrimmed: string, targetMin = 20, targetMax = 65): string[] {
     const phrases: string[] = [];
 
     // Replace single newlines with a space to allow merging across lines, but keep double newlines (paragraphs)
@@ -2206,7 +2206,7 @@ export function alignSegmentProportional(
 
 function _splitLongSubtitleEntries(
     subtitles: { text: string; start: number; end: number }[],
-    maxChars = 50
+    maxChars = 65
 ): { text: string; start: number; end: number }[] {
     const cleanText = (text: string) => text.replace(/\.{2,}/g, '').replace(/,/g, '').replace(/\s{2,}/g, ' ').trim();
     const cleanLen = (text: string) => Array.from(text.replace(/\s/g, '')).length;
