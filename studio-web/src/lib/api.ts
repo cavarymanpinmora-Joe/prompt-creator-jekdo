@@ -1753,7 +1753,7 @@ function _splitPhraseWithinLine(text: string, targetMin = 35, targetMax = 60): s
     if (result.length > 1) {
         const last = result[result.length - 1];
         const lastLen = Array.from(last.replace(/\s/g, '')).length;
-        if (lastLen < 8) {
+        if (lastLen < 10) {
             result.splice(result.length - 2, 2, `${result[result.length - 2]} ${last}`.replace(/\s{2,}/g, ' ').trim());
         }
     }
@@ -2259,9 +2259,9 @@ function _splitLongSubtitleEntries(
                 break;
             }
 
-            const minSplit = start + 8;
+            const minSplit = start + 10;
             const maxSplit = start + maxChars;
-            const target = start + Math.max(8, Math.min(maxChars, Math.round(remaining / 2)));
+            const target = start + Math.max(10, Math.min(maxChars, Math.round(remaining / 2)));
             const candidates = boundaries.filter(boundary => boundary >= minSplit && boundary <= maxSplit);
             if (candidates.length === 0) return [normalized];
 
@@ -2275,7 +2275,7 @@ function _splitLongSubtitleEntries(
             start = splitAt;
         }
 
-        if (parts.length > 1 && cleanLen(parts[parts.length - 1]) < 8) {
+        if (parts.length > 1 && cleanLen(parts[parts.length - 1]) < 10) {
             const merged = cleanText(parts[parts.length - 2] + parts[parts.length - 1]);
             if (merged) {
                 parts.splice(parts.length - 2, 2, merged);
