@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
     Activity, ArrowLeft, CheckCircle2, ChevronDown, ChevronUp,
-    ClipboardCopy, Clock, Loader2, RefreshCw, Sparkles,
+    ClipboardCopy, Clock, Loader2, RefreshCw, Sparkles, CalendarDays,
     Target, TrendingUp, Users, Wand2, X, Youtube, Zap,
 } from 'lucide-react';
 import { callAI, getActiveTextAIConfig } from '@/lib/api';
@@ -74,7 +74,7 @@ function clearFromCache(key: string) {
 }
 
 /* ── Tool definitions ── */
-type ToolId = 'health' | 'gap' | 'traffic' | 'upload' | 'ctr' | 'hook' | 'forecast';
+type ToolId = 'health' | 'gap' | 'traffic' | 'sprint' | 'upload' | 'ctr' | 'hook' | 'forecast';
 interface ToolDef {
     id: ToolId; title: string; subtitle: string; badge?: string;
     icon: React.ElementType; iconColor: string; borderColor: string; bgColor: string;
@@ -84,6 +84,7 @@ const TOOLS: ToolDef[] = [
     { id: 'health', title: 'Channel Health Advisor', subtitle: 'ให้คะแนนสุขภาพช่อง 1-100 + จุดแข็ง/อ่อน + Risk Alerts', badge: 'แนะนำ', icon: Activity, iconColor: 'text-emerald-300', borderColor: 'border-emerald-500/30', bgColor: 'bg-emerald-500/10', checkColor: 'text-emerald-400', category: 'core', checkItems: ['Health Score 1-100', 'จุดแข็ง 3-5 ข้อ', 'จุดอ่อน + วิธีแก้', 'กลยุทธ์ 5 ข้อ', 'Pattern คลิปที่ Perform ดี', 'Risk Alerts'] },
     { id: 'gap', title: 'Content Gap & Double-Down', subtitle: 'เปรียบ Top 5 vs Bottom 5 + แผน 5 คลิปถัดไป', icon: Target, iconColor: 'text-violet-300', borderColor: 'border-violet-500/30', bgColor: 'bg-violet-500/10', checkColor: 'text-violet-400', category: 'core', checkItems: ['Double-Down Pattern', 'Avoid Pattern', 'Content Gap 3-5 ไอเดีย', 'แผน 5 คลิปถัดไป', 'Naming Strategy'] },
     { id: 'traffic', title: 'Traffic Source Optimizer', subtitle: 'วิเคราะห์แหล่งที่มา views + แนะนำ SEO/Browse/External', icon: TrendingUp, iconColor: 'text-amber-300', borderColor: 'border-amber-500/30', bgColor: 'bg-amber-500/10', checkColor: 'text-amber-400', category: 'core', checkItems: ['Traffic Health Assessment', 'จุดแข็ง/จุดอ่อน', 'SEO Strategy', 'Browse Optimization', '3 Quick Wins'] },
+    { id: 'sprint', title: '7-Day Content Sprint', subtitle: 'ตารางแพลนทำคลิป 7 วัน 7 เรื่อง จาก Data อุดรอยรั่ว+ขยี้จุดแข็ง', badge: 'ใหม่', icon: CalendarDays, iconColor: 'text-fuchsia-300', borderColor: 'border-fuchsia-500/30', bgColor: 'bg-fuchsia-500/10', checkColor: 'text-fuchsia-400', category: 'core', checkItems: ['Weekly Core Strategy', 'ตาราง 7 คลิป 7 วัน', 'Double-Down Ideas', 'Search/SEO Targets', 'The 1% Ultimatum'] },
     { id: 'upload', title: 'Optimal Upload Time', subtitle: 'วิเคราะห์ Daily Views ตามวัน แนะนำเวลาที่ดีที่สุด', icon: Clock, iconColor: 'text-sky-300', borderColor: 'border-sky-500/30', bgColor: 'bg-sky-500/10', checkColor: 'text-sky-400', category: 'advanced', checkItems: ['Top 3 วันที่ดีที่สุด', 'วันที่ควรหลีกเลี่ยง', 'ช่วงเวลาแนะนำ', 'ตารางอัปโหลด 1 เดือน'] },
     { id: 'ctr', title: 'Thumbnail CTR Analyzer', subtitle: 'หา pattern Thumbnail ที่ดี แนะนำสูตรชื่อคลิป', icon: Wand2, iconColor: 'text-pink-300', borderColor: 'border-pink-500/30', bgColor: 'bg-pink-500/10', checkColor: 'text-pink-400', category: 'advanced', checkItems: ['CTR Pattern', 'สูตร Thumbnail', '5 Template ชื่อคลิป', 'เป้า CTR'] },
     { id: 'hook', title: 'Hook Strength Scorer', subtitle: 'ป้อนชื่อ + Script 60 วิแรก ให้คะแนน Hook', icon: Zap, iconColor: 'text-orange-300', borderColor: 'border-orange-500/30', bgColor: 'bg-orange-500/10', checkColor: 'text-orange-400', category: 'advanced', checkItems: ['Hook Score 1-100', 'จุดแข็ง/อ่อน', 'Hook version ใหม่', 'Pattern & Formula'] },
@@ -185,6 +186,56 @@ export default function AIGrowthToolsPage() {
         return `You are an expert YouTube traffic strategist. Respond in Thai.\n\n=== CHANNEL ===\n"${ch.title}" | Subs: ${Number(ch.subscriberCount).toLocaleString()} | Last ${period} days | Total views: ${fmtNum(ov.views)}\n\n=== TRAFFIC SOURCES ===\n${trafficText}\n\n=== METRICS ===\nAvgDuration: ${fmtDuration(ov.averageViewDuration)} | Retention: ${ov.averageViewPercentage.toFixed(1)}% | SubsNet: ${ov.subscribersGained - ov.subscribersLost >= 0 ? '+' : ''}${ov.subscribersGained - ov.subscribersLost}\n\nRespond in Thai:\n1. **📊 Traffic Health Assessment** — สัดส่วนสุขภาพดีหรือไม่\n2. **🔥 จุดแข็ง** — แหล่งที่มาที่ดีที่สุดและทำไม\n3. **⚠️ จุดอ่อน** — แหล่งที่ต่ำผิดปกติ\n4. **🎯 Optimization Plan** — แผนปรับปรุงแยกตามแหล่ง (SEO/Browse/External/Subs)\n5. **🚀 Quick Wins** — 3 สิ่งทำได้ทันที\n\nอ้างอิงตัวเลขจริงทุกข้อ`;
     }
 
+    function buildSprintPrompt() {
+        if (!ch || !ov || !analytics?.videos?.length) return '';
+        const sorted = [...analytics.videos].sort((a: any, b: any) => b.views - a.views);
+        const top3 = sorted.slice(0, 3).map((v: any, i: number) => `${i + 1}. "${v.title || v.videoId}" — ${fmtNum(v.views)} views`).join('\n');
+        const bot3 = sorted.slice(-3).reverse().map((v: any, i: number) => `${i + 1}. "${v.title || v.videoId}" — ${fmtNum(v.views)} views`).join('\n');
+        
+        const totalTraffic = analytics.trafficSources?.reduce((s: number, t: any) => s + t.views, 0) || 1;
+        const topTraffic = analytics.trafficSources?.slice(0, 3).map((t: any) => `- ${trafficLabel(t.source)}: ${(t.views / totalTraffic * 100).toFixed(1)}%`).join('\n') || '';
+
+        return `[Role: 7-Day Sprint Master (ผู้บัญชาการวางกลยุทธ์ช่อง 7 วัน)]
+คุณคือ นักยุทธศาสตร์ YouTube ระดับ Top 1% ที่เก่งด้านการเอา "ข้อมูลดิบ (Data)" มาแปลงเป็น "แผนลงมือทำ (Execution Plan)" สำหรับช่องอายุน้อยที่ใช้กลยุทธ์ลงคลิปแบบ "วันละ 1 คลิป (Daily Upload)" 
+พันธกิจของคุณคือ: จัดตารางไอเดียเนื้อหา 7 วันข้างหน้า ให้กลมกล่อมและกระแทก Algorithm อย่างแม่นยำ
+
+=== CHANNEL DATA ===
+"${ch.title}" | Subs: ${Number(ch.subscriberCount).toLocaleString()} | Last ${period} days
+Avg Views/video: ${Math.round(avgViews)} | Retention: ${ov.averageViewPercentage.toFixed(1)}%
+
+=== WINNING TOPICS (จุดแข็ง) ===
+${top3}
+
+=== LOSING TOPICS (จุดบอด) ===
+${bot3}
+
+=== TOP TRAFFIC SOURCES ===
+${topTraffic}
+
+[Task & Output Format]
+จงประมวลผลข้อมูลที่ได้รับทั้งหมด และสังเคราะห์ **"แผนทำคลิป 7 วัน (7-Day Sprint Plan)"** ตามโครงสร้างด้านล่างนี้อย่างเคร่งครัด อธิบายออกมาเป็นภาษาไทย:
+
+1. [Weekly Core Strategy - กลยุทธ์เจาะไข่แดงสัปดาห์นี้]
+สรุปเฉียบขาด 2-3 บรรทัด จาก Data ล่าสุด: สัปดาห์นี้ช่องต้อง "เน้นขยี้จุดแข็งเรื่องอะไร" และ "รีบอุดรอยรั่วเรื่องไหน" เพื่อรักษาโมเมนตัมของอัลกอริทึม
+
+2. [The 7-Day Sprint Blueprint - ตาราง 7 คลิป 7 วัน]
+ออกแบบไอเดียทำคลิปตั้งแต่วันที่ 1 - 7 โดยต้องเรียงสลับหมวดหมู่เป้าหมาย (Objective) ให้สมดุลกัน เพื่อไม่ให้ช่องตัน:
+- [A] สายขยี้ (Double-Down): ต่อยอดหัวข้อที่ปังจากวีคที่แล้ว หรือทำภาค 2
+- [B] สายดักจับ (SEO/Search): เจาะ Keyword หรือช่องว่างเนื้อหาที่คนกำลังค้นหาเข้าช่อง
+- [C] สายแหกคอก (Experimental): ไอเดียดาร์กๆ เรื่องจิตวิทยาความเชื่อ เพื่อเจาะระบบ Browse Features หน้าแรก
+
+รูปแบบข้อความที่จะแสดงในตารางทั้ง 7 วัน:
+---
+**วันที่ [X]: [ระบุ Objective เช่น สายขยี้ (Double-Down) / สายดักจับ (SEO)]**
+- **Core Idea (แก่นเรื่อง):** [เสนอแก่นของคลิป 1 บรรทัดที่เข้ากับ DNA ช่อง]
+- **Hook Angle (มุมดึงดูด):** [อธิบายมุมมองจิตวิทยาที่จะเอามาเล่า เช่น เปิดโปง, เตือนภัย, สะกิดแผลความเชื่อ]
+- **Why this works? (ทำไมถึงเวิร์ก):** [อธิบายสั้นๆ ว่าอ้างอิงจาก Data ช่องส่วนไหน เช่น อ้างอิงจากยอด Search หรืออิงจาก Losing Topic ที่แป้ก]
+---
+
+3. [The 1% Ultimatum - กฎเหล็กห้ามแหกประจำสัปดาห์]
+สรุป "สิ่งที่ห้ามทำเด็ดขาด" 1 ข้อใน 7 วันนี้ (คำนวณจากข้อผิดพลาดในข้อมูลจุดบอด Losing Topics หรือ Traffic ของสัปดาห์ก่อน) ถ้านำไปทำ พังแน่นอน!`;
+    }
+
     function buildUploadTimePrompt() {
         if (!ch || !analytics?.daily?.length) return '';
         const byDay: Record<string, number[]> = { 'จ': [], 'อ': [], 'พ': [], 'พฤ': [], 'ศ': [], 'ส': [], 'อา': [] };
@@ -241,6 +292,7 @@ export default function AIGrowthToolsPage() {
             case 'health': return buildHealthPrompt();
             case 'gap': return buildGapPrompt();
             case 'traffic': return buildTrafficPrompt();
+            case 'sprint': return buildSprintPrompt();
             case 'upload': return buildUploadTimePrompt();
             case 'ctr': return buildCTRPrompt();
             case 'hook': return buildHookPrompt(hookTitle, hookScript);
@@ -255,6 +307,7 @@ export default function AIGrowthToolsPage() {
             case 'health': return !!hasData;
             case 'gap': return !!hasData && (analytics?.videos?.length ?? 0) >= 5;
             case 'traffic': return !!hasData && (analytics?.trafficSources?.length ?? 0) > 0;
+            case 'sprint': return !!hasData && (analytics?.videos?.length ?? 0) >= 3;
             case 'upload': return !!hasData && (analytics?.daily?.length ?? 0) >= 7;
             case 'ctr': return !!hasData && (analytics?.videos?.length ?? 0) > 0;
             case 'hook': return hookTitle.trim().length > 0 && hookScript.trim().length > 0;
@@ -462,7 +515,7 @@ export default function AIGrowthToolsPage() {
                     {/* Core Analysis */}
                     <div>
                         <p className="mb-3 text-[11px] uppercase tracking-widest text-white/25">Core Analysis</p>
-                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4">
                             {coreTools.map(tool => {
                                 const cached = results[tool.id];
                                 const isRunning = runningTool === tool.id;
