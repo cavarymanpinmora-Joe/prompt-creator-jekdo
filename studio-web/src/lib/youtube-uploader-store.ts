@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { userScopedStorage, registerStoreForRehydration } from '@/lib/user-scoped-storage';
 import { useYoutubeWorkspaceStore } from '@/lib/youtube-store';
+import { deleteFileFromDb } from '@/lib/indexeddb';
 
 export type YoutubePrivacy = 'private' | 'unlisted' | 'public' | 'scheduled';
 export type YoutubeUploadStatus = 'draft' | 'queued' | 'ready' | 'uploaded' | 'failed';
@@ -17,6 +18,7 @@ export interface YoutubeUploadItem {
     privacy: YoutubePrivacy;
     scheduledFor: string;
     playlist: string;
+    alteredContent: boolean;
     status: YoutubeUploadStatus;
     createdAt: number;
     updatedAt: number;
@@ -33,6 +35,7 @@ interface CreateUploadInput {
     privacy?: YoutubePrivacy;
     scheduledFor?: string;
     playlist?: string;
+    alteredContent?: boolean;
 }
 
 interface YoutubeUploaderState {
@@ -69,6 +72,7 @@ export const useYoutubeUploaderStore = create<YoutubeUploaderState>()(
                     privacy: input.privacy || 'private',
                     scheduledFor: input.scheduledFor || '',
                     playlist: input.playlist?.trim() || '',
+                    alteredContent: input.alteredContent || false,
                     status: 'draft',
                     createdAt: now,
                     updatedAt: now,
@@ -97,6 +101,11 @@ export const useYoutubeUploaderStore = create<YoutubeUploaderState>()(
                 if (updatedUpload) {
                     useYoutubeWorkspaceStore.getState().updateWorkspace(updatedUpload.workspaceId, { lastUploadedAt: updatedAt });
                 }
+                
+                // Cleanup heavy files from DB to save space
+                deleteFileFromDb(`${id}_video`).catch(console.error);
+                deleteFileFromDb(`${id}_thumb`).catch(console.error);
+
                 return {
                     uploads: nextUploads,
                 };
@@ -106,9 +115,14 @@ export const useYoutubeUploaderStore = create<YoutubeUploaderState>()(
                     upload.id === id ? { ...upload, status: 'failed' as const, error, updatedAt: Date.now() } : upload
                 )),
             })),
-            removeUpload: (id) => set((state) => ({
-                uploads: state.uploads.filter((upload) => upload.id !== id),
-            })),
+            removeUpload: (id) => set((state) => {
+                // Free up disk space!
+                deleteFileFromDb(`${id}_video`).catch(console.error);
+                deleteFileFromDb(`${id}_thumb`).catch(console.error);
+                return {
+                    uploads: state.uploads.filter((upload) => upload.id !== id),
+                };
+            }),
         }),
         { name: 'youtube-uploader', storage: createJSONStorage(() => userScopedStorage) }
     )

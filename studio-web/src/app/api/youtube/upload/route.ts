@@ -19,6 +19,7 @@ export async function POST(request: Request) {
         const tags = formData.get('tags') as string || '';
         const privacy = formData.get('privacy') as string || 'private';
         const categoryId = formData.get('categoryId') as string || '22';
+        const alteredContent = formData.get('alteredContent') === 'true';
 
         if (!file) {
             return NextResponse.json({ error: 'No video file provided' }, { status: 400 });
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
             status: {
                 privacyStatus: privacy,
                 selfDeclaredMadeForKids: false,
+                containsSyntheticMedia: alteredContent,
             },
         };
 
