@@ -14,6 +14,30 @@ import { useYoutubeAnalyzerStore } from '@/lib/youtube-analyzer-store';
 import { useYoutubeUploaderStore } from '@/lib/youtube-uploader-store';
 import YoutubeConnectButton from '@/components/YoutubeConnectButton';
 
+interface TrafficSource {
+    source: string;
+    views: number;
+    watchMinutes: number;
+}
+
+function trafficSourceLabel(src: string): string {
+    const map: Record<string, string> = {
+        SUBSCRIBER: 'Subscribers',
+        YT_SEARCH: 'YouTube Search',
+        SUGGESTED: 'Related Videos',
+        EXT_URL: 'External',
+        NOTIFICATION: 'Notifications',
+        PLAYLIST: 'Playlists',
+        BROWSE_FEATURES: 'Browse / Home',
+        YT_CHANNEL: 'Channel Page',
+        NO_LINK_OTHER: 'Other',
+        END_SCREEN: 'End Screens',
+        YT_OTHER_PAGE: 'Other YT Pages',
+        SHORTS: 'Shorts Feed',
+    };
+    return map[src] || src;
+}
+
 function parseNum(v: string): number {
     const n = parseInt(v.replace(/[^0-9]/g, ''), 10);
     return isNaN(n) ? 0 : n;
@@ -69,21 +93,25 @@ export default function YoutubePage() {
     const [ytVideos, setYtVideos] = useState<YTVideo[]>([]);
     const [ytLoading, setYtLoading] = useState(true);
     const [disconnecting, setDisconnecting] = useState(false);
+    const [trafficSources, setTrafficSources] = useState<TrafficSource[]>([]);
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const fetchYT = useCallback(async (showLoading = true) => {
         if (showLoading) setYtLoading(true);
         try {
-            const [chRes, vRes] = await Promise.all([
+            const [chRes, vRes, aRes] = await Promise.all([
                 fetch('/api/youtube/channel'),
-                fetch('/api/youtube/videos?max=10'),
+                fetch('/api/youtube/videos?max=7'),
+                fetch('/api/youtube/analytics?period=7'),
             ]);
             const chData = await chRes.json();
             const vData = await vRes.json();
+            const aData = await aRes.json();
             setYtChannel(chData);
             setYtVideos(vData.videos || []);
+            setTrafficSources(aData.trafficSources || []);
         } catch {
-            setYtChannel(null); setYtVideos([]);
+            setYtChannel(null); setYtVideos([]); setTrafficSources([]);
         } finally {
             setYtLoading(false);
         }
@@ -263,15 +291,18 @@ export default function YoutubePage() {
                         </div>
                     ) : isConnected && ytVideos.length > 0 ? (
                         <div className="space-y-2">
-                            {ytVideos.slice(0, 6).map((v, i) => (
+                            {ytVideos.slice(0, 7).map((v, i) => (
                                 <a
                                     key={v.videoId}
                                     href={`https://www.youtube.com/watch?v=${v.videoId}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="group flex gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 transition-all hover:border-emerald-500/25 hover:bg-white/[0.045]"
+                                    className="group flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 transition-all hover:border-emerald-500/25 hover:bg-white/[0.045]"
                                 >
-                                    <div className="relative shrink-0">
+                                    {/* Rank number - outside thumbnail */}
+                                    <span className="w-6 shrink-0 text-center text-xs font-black text-white/30">{i + 1}</span>
+                                    {/* Thumbnail */}
+                                    <div className="shrink-0">
                                         {v.thumbnail ? (
                                             <img src={v.thumbnail} alt="" className="h-[54px] w-[96px] rounded-xl object-cover" />
                                         ) : (
@@ -279,9 +310,6 @@ export default function YoutubePage() {
                                                 <Film size={18} className="text-white/20" />
                                             </div>
                                         )}
-                                        <span className="absolute left-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white/70">
-                                            #{i + 1}
-                                        </span>
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <p className="line-clamp-2 text-sm font-semibold text-white/90 leading-snug group-hover:text-white transition-colors">{v.title}</p>
@@ -327,73 +355,121 @@ export default function YoutubePage() {
                 {/* Right sidebar: Pipeline + mini stats */}
                 <div className="flex flex-col gap-5">
 
-                    {/* Content Pipeline */}
+                    {/* Video Views Bar Chart (last 7 videos) */}
                     <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
-                        <div className="mb-4 flex items-center gap-2">
-                            <CalendarDays size={15} className="text-cyan-300" />
-                            <h2 className="text-sm font-bold text-white">Content Pipeline</h2>
-                            <span className="ml-auto text-xs text-white/30">{wsPlannerItems.length} items</span>
+                        <div className="mb-3 flex items-center gap-2">
+                            <BarChart3 size={15} className="text-emerald-400" />
+                            <h2 className="text-sm font-bold text-white">Daily Views (7 วิดีโอล่าสุด)</h2>
+                            <span className="ml-auto text-[10px] text-white/30">Views / Video</span>
                         </div>
 
-                        {wsPlannerItems.length === 0 ? (
-                            <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-5 text-center">
-                                <CalendarDays size={20} className="mx-auto mb-2 text-white/20" />
-                                <p className="text-xs text-white/35">ยังไม่มี content</p>
-                                <Link href="/youtube/planner" className="mt-2 inline-flex items-center gap-1 text-xs text-cyan-300 hover:underline">
-                                    เพิ่มเลย <ArrowRight size={10} />
-                                </Link>
-                            </div>
-                        ) : (
-                            <div className="space-y-2.5">
-                                {CONTENT_STATUSES.map((s) => {
-                                    const colors = PIPELINE_COLORS[s.value] || PIPELINE_COLORS.idea;
-                                    const count = pipelineCounts[s.value] || 0;
-                                    const pct = wsPlannerItems.length > 0 ? (count / wsPlannerItems.length) * 100 : 0;
-                                    return (
-                                        <div key={s.value} className="flex items-center gap-2.5">
-                                            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${colors.badge}`}>
-                                                {s.label}
-                                            </span>
-                                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-                                                <div
-                                                    className={`h-full rounded-full bg-gradient-to-r ${colors.bar} transition-all duration-500`}
-                                                    style={{ width: `${pct}%` }}
-                                                />
+                        {isConnected && ytVideos.length > 0 ? (() => {
+                            const chartData = ytVideos.slice(0, 7).map(v => ({
+                                label: new Date(v.publishedAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }),
+                                views: parseNum(v.views),
+                            }));
+                            const maxViews = Math.max(...chartData.map(d => d.views), 1);
+                            const totalViews = chartData.reduce((s, d) => s + d.views, 0);
+                            const avgViews = Math.round(totalViews / chartData.length);
+                            const topViews = Math.max(...chartData.map(d => d.views));
+
+                            return (
+                                <div>
+                                    {/* Bar chart */}
+                                    <div className="flex h-32 items-end gap-1.5 px-1">
+                                        {chartData.map((d, i) => {
+                                            const heightPct = Math.max((d.views / maxViews) * 100, 4);
+                                            const isTop = d.views === topViews;
+                                            return (
+                                                <div key={i} className="group relative flex h-full flex-1 flex-col items-center justify-end">
+                                                    {/* Tooltip */}
+                                                    <div className="pointer-events-none absolute -top-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                                        {formatCompact(d.views)}
+                                                    </div>
+                                                    <div
+                                                        className={`w-full rounded-t-md transition-all duration-500 ${isTop ? 'bg-gradient-to-t from-emerald-600 to-emerald-400' : 'bg-gradient-to-t from-emerald-800/60 to-emerald-600/40'}`}
+                                                        style={{ height: `${heightPct}%` }}
+                                                    />
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                    {/* Date labels */}
+                                    <div className="mt-1.5 flex gap-1.5 px-1">
+                                        {chartData.map((d, i) => (
+                                            <span key={i} className="flex-1 text-center text-[8px] text-white/25 truncate">{d.label}</span>
+                                        ))}
+                                    </div>
+                                    {/* Summary stats */}
+                                    <div className="mt-4 grid grid-cols-3 gap-2">
+                                        {[
+                                            { label: 'Total', value: formatCompact(totalViews), color: 'text-emerald-300' },
+                                            { label: 'Avg', value: formatCompact(avgViews), color: 'text-blue-300' },
+                                            { label: 'Top', value: formatCompact(topViews), color: 'text-amber-300' },
+                                        ].map(s => (
+                                            <div key={s.label} className="rounded-xl bg-white/[0.03] py-2 text-center">
+                                                <p className="text-[9px] uppercase tracking-wider text-white/30">{s.label}</p>
+                                                <p className={`text-base font-black ${s.color}`}>{s.value}</p>
                                             </div>
-                                            <span className="w-5 text-right text-xs font-bold text-white/50">{count}</span>
-                                        </div>
-                                    );
-                                })}
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })() : (
+                            <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] py-10 text-center">
+                                <BarChart3 size={20} className="text-white/20" />
+                                <p className="text-xs text-white/30">เชื่อมต่อ YouTube เพื่อดูกราฟ</p>
                             </div>
                         )}
-                        <Link href="/youtube/planner" className="mt-4 inline-flex items-center gap-1 text-xs text-cyan-300 hover:underline">
-                            Planner <ArrowRight size={11} />
-                        </Link>
                     </div>
 
-                    {/* Mini Stats */}
-                    <div className="grid grid-cols-2 gap-3">
-                        {[
-                            { label: 'Analyzer', value: wsAnalyzer.length, color: 'text-amber-300', href: '/youtube/analyzer', icon: BarChart3 },
-                            { label: 'Upload Queue', value: uploadQueue, color: 'text-blue-300', href: '/youtube/uploader', icon: Tv },
-                            { label: 'Ideas', value: pipelineCounts['idea'] || 0, color: 'text-cyan-300', href: '/youtube/planner', icon: Lightbulb },
-                            { label: 'Published', value: pipelineCounts['published'] || 0, color: 'text-emerald-300', href: '/youtube/planner', icon: TrendingUp },
-                        ].map((m) => {
-                            const Icon = m.icon;
+                    {/* Traffic Sources (7 days) */}
+                    <div className="rounded-3xl border border-white/10 bg-[#11111f] p-5 shadow-xl">
+                        <div className="mb-3 flex items-center gap-2">
+                            <TrendingUp size={15} className="text-amber-400" />
+                            <h2 className="text-sm font-bold text-white">Traffic Sources</h2>
+                            <span className="ml-auto text-[10px] text-white/30">7 วันล่าสุด</span>
+                        </div>
+
+                        {isConnected && trafficSources.length > 0 ? (() => {
+                            const total = trafficSources.reduce((s, t) => s + t.views, 0) || 1;
+                            const top5 = [...trafficSources]
+                                .sort((a, b) => b.views - a.views)
+                                .slice(0, 5);
                             return (
-                                <Link
-                                    key={m.label}
-                                    href={m.href}
-                                    className="group flex flex-col gap-2 rounded-2xl border border-white/10 bg-[#11111f] p-4 shadow-lg transition hover:border-white/20 hover:bg-white/[0.04]"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <p className="text-[10px] uppercase tracking-widest text-white/30">{m.label}</p>
-                                        <Icon size={13} className={`${m.color} opacity-60`} />
-                                    </div>
-                                    <p className={`text-2xl font-black ${m.color}`}>{m.value}</p>
-                                </Link>
+                                <div className="space-y-2.5">
+                                    {top5.map((t) => {
+                                        const pct = (t.views / total) * 100;
+                                        return (
+                                            <div key={t.source}>
+                                                <div className="mb-1 flex items-center justify-between">
+                                                    <span className="text-[11px] text-white/60 truncate max-w-[140px]">{trafficSourceLabel(t.source)}</span>
+                                                    <span className="text-[11px] font-bold text-white/50">{pct.toFixed(1)}%</span>
+                                                </div>
+                                                <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                                                    <div
+                                                        className="h-full rounded-full bg-gradient-to-r from-amber-500/70 to-amber-400/40 transition-all duration-500"
+                                                        style={{ width: `${pct}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                    <Link href="/youtube/intelligence" className="mt-2 inline-flex items-center gap-1 text-[11px] text-amber-300/70 hover:text-amber-300 transition">
+                                        ดูทั้งหมด <ArrowRight size={10} />
+                                    </Link>
+                                </div>
                             );
-                        })}
+                        })() : ytLoading ? (
+                            <div className="flex justify-center py-6">
+                                <Loader2 size={16} className="animate-spin text-white/20" />
+                            </div>
+                        ) : (
+                            <div className="flex flex-col items-center gap-2 py-6 text-center">
+                                <TrendingUp size={18} className="text-white/20" />
+                                <p className="text-xs text-white/30">เชื่อมต่อ YouTube เพื่อดูแหล่งที่มา</p>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

@@ -238,6 +238,8 @@ export default function YoutubeIntelligencePage() {
     const [channelInfo, setChannelInfo] = useState<ChannelInfo | null>(null);
     const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
     const [expandedVideoId, setExpandedVideoId] = useState<string | null>(null);
+    const [sortKey, setSortKey] = useState<'views' | 'engage' | 'avgWatch' | 'retention'>('views');
+    const [sortDesc, setSortDesc] = useState(true);
 
     // AI Advisor
     const [aiResult, setAiResult] = useState('');
@@ -296,6 +298,22 @@ export default function YoutubeIntelligencePage() {
         if (!analytics?.videos.length) return 0;
         return analytics.videos.reduce((s, v) => s + v.views, 0) / analytics.videos.length;
     }, [analytics?.videos]);
+
+    const sortedVideos = useMemo(() => {
+        if (!analytics?.videos) return [];
+        return [...analytics.videos].sort((a, b) => {
+            let valA = 0; let valB = 0;
+            if (sortKey === 'views') { valA = a.views; valB = b.views; }
+            else if (sortKey === 'engage') {
+                valA = a.views > 0 ? (a.likes + a.comments) / a.views : 0;
+                valB = b.views > 0 ? (b.likes + b.comments) / b.views : 0;
+            }
+            else if (sortKey === 'avgWatch') { valA = a.avgViewDuration; valB = b.avgViewDuration; }
+            else if (sortKey === 'retention') { valA = a.avgViewPercentage; valB = b.avgViewPercentage; }
+            
+            return sortDesc ? valB - valA : valA - valB;
+        });
+    }, [analytics?.videos, sortKey, sortDesc]);
 
     // ── Build AI prompt from real data ──
     function buildAdvisorPrompt(): string {
@@ -771,18 +789,25 @@ Please respond in Thai with these sections:
                         {analytics && analytics.videos.length > 0 ? (
                             <div className="space-y-2">
                                 {/* Header */}
-                                <div className="hidden items-center gap-3 rounded-xl bg-white/[0.03] px-4 py-2 text-[10px] uppercase tracking-widest text-white/30 lg:flex">
+                                <div className="hidden items-center gap-3 rounded-xl bg-white/[0.05] border border-white/10 px-4 py-3 text-[11px] uppercase tracking-wider text-white/50 font-bold lg:flex">
                                     <span className="w-8">#</span>
                                     <span className="flex-1">Video</span>
-                                    <span className="w-20 text-right">Views</span>
-                                    <span className="w-16 text-right">Engage%</span>
-                                    <span className="w-20 text-right">Avg Watch</span>
-                                    <span className="w-20 text-right">Retention</span>
-                                    <span className="w-20 text-right">Engagement</span>
-                                    <span className="w-20 text-right">Status</span>
+                                    <button onClick={() => { if(sortKey==='views') setSortDesc(!sortDesc); else { setSortKey('views'); setSortDesc(true); } }} className={`w-20 justify-center hover:text-white transition flex items-center flex-shrink-0 ${sortKey === 'views' ? 'text-purple-300' : ''}`}>
+                                        Views <span className={`ml-1 transition-opacity ${sortKey === 'views' ? 'opacity-100' : 'opacity-0'}`}>{sortKey === 'views' && !sortDesc ? <ArrowUp size={14}/> : <ArrowDown size={14}/>}</span>
+                                    </button>
+                                    <button onClick={() => { if(sortKey==='engage') setSortDesc(!sortDesc); else { setSortKey('engage'); setSortDesc(true); } }} className={`w-20 justify-center hover:text-white transition flex items-center flex-shrink-0 ${sortKey === 'engage' ? 'text-purple-300' : ''}`}>
+                                        Engage% <span className={`ml-1 transition-opacity ${sortKey === 'engage' ? 'opacity-100' : 'opacity-0'}`}>{sortKey === 'engage' && !sortDesc ? <ArrowUp size={14}/> : <ArrowDown size={14}/>}</span>
+                                    </button>
+                                    <button onClick={() => { if(sortKey==='avgWatch') setSortDesc(!sortDesc); else { setSortKey('avgWatch'); setSortDesc(true); } }} className={`w-24 justify-center hover:text-white transition flex items-center flex-shrink-0 ${sortKey === 'avgWatch' ? 'text-purple-300' : ''}`}>
+                                        Avg Watch <span className={`ml-1 transition-opacity ${sortKey === 'avgWatch' ? 'opacity-100' : 'opacity-0'}`}>{sortKey === 'avgWatch' && !sortDesc ? <ArrowUp size={14}/> : <ArrowDown size={14}/>}</span>
+                                    </button>
+                                    <button onClick={() => { if(sortKey==='retention') setSortDesc(!sortDesc); else { setSortKey('retention'); setSortDesc(true); } }} className={`w-24 justify-center hover:text-white transition flex items-center flex-shrink-0 ${sortKey === 'retention' ? 'text-purple-300' : ''}`}>
+                                        Retention <span className={`ml-1 transition-opacity ${sortKey === 'retention' ? 'opacity-100' : 'opacity-0'}`}>{sortKey === 'retention' && !sortDesc ? <ArrowUp size={14}/> : <ArrowDown size={14}/>}</span>
+                                    </button>
+                                    <span className="w-24 text-center flex-shrink-0">Status</span>
                                 </div>
 
-                                {analytics.videos.map((video, idx) => {
+                                {sortedVideos.map((video, idx) => {
                                     const isExpanded = expandedVideoId === video.videoId;
                                     const engRate = video.views > 0 ? ((video.likes + video.comments) / video.views * 100) : 0;
                                     return (
@@ -803,12 +828,11 @@ Please respond in Thai with these sections:
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <span className="hidden w-20 text-right text-sm font-bold text-emerald-200 lg:block">{fmtNum(video.views)}</span>
-                                                <span className="hidden w-16 text-right text-sm text-amber-200 lg:block">{video.views > 0 ? ((video.likes + video.comments) / video.views * 100).toFixed(1) : '0'}%</span>
-                                                <span className="hidden w-20 text-right text-sm text-blue-200 lg:block">{fmtDuration(video.avgViewDuration)}</span>
-                                                <span className="hidden w-20 text-right text-sm text-pink-200 lg:block">{video.avgViewPercentage.toFixed(1)}%</span>
-                                                <span className="hidden w-20 text-right text-sm text-white/50 lg:block">{engRate.toFixed(2)}%</span>
-                                                <span className="hidden w-20 text-right lg:block"><PerfTag video={video} avgViews={avgViews} /></span>
+                                                <span className="hidden w-20 flex-shrink-0 text-right text-sm font-bold text-emerald-200 lg:block">{fmtNum(video.views)}</span>
+                                                <span className="hidden w-20 flex-shrink-0 text-right text-sm text-amber-200 lg:block">{video.views > 0 ? ((video.likes + video.comments) / video.views * 100).toFixed(1) : '0'}%</span>
+                                                <span className="hidden w-24 flex-shrink-0 text-right text-sm text-blue-200 lg:block">{fmtDuration(video.avgViewDuration)}</span>
+                                                <span className="hidden w-24 flex-shrink-0 text-right text-sm text-pink-200 lg:block">{video.avgViewPercentage.toFixed(1)}%</span>
+                                                <span className="hidden w-24 flex-shrink-0 justify-end lg:flex"><PerfTag video={video} avgViews={avgViews} /></span>
                                                 {isExpanded ? <ChevronUp size={14} className="text-white/30" /> : <ChevronDown size={14} className="text-white/30" />}
                                             </button>
 
