@@ -227,6 +227,7 @@ ${topTraffic}
 รูปแบบข้อความที่จะแสดงในตารางทั้ง 7 วัน:
 ---
 **วันที่ [X]: [ระบุ Objective เช่น สายขยี้ (Double-Down) / สายดักจับ (SEO)]**
+- **หัวข้อ (Title):** [คิดชื่อคลิปมาให้เลย พร้อมนำไปทำปกหรือค้นหาต่อ]
 - **Core Idea (แก่นเรื่อง):** [เสนอแก่นของคลิป 1 บรรทัดที่เข้ากับ DNA ช่อง]
 - **Hook Angle (มุมดึงดูด):** [อธิบายมุมมองจิตวิทยาที่จะเอามาเล่า เช่น เปิดโปง, เตือนภัย, สะกิดแผลความเชื่อ]
 - **Why this works? (ทำไมถึงเวิร์ก):** [อธิบายสั้นๆ ว่าอ้างอิงจาก Data ช่องส่วนไหน เช่น อ้างอิงจากยอด Search หรืออิงจาก Losing Topic ที่แป้ก]
@@ -364,17 +365,23 @@ ${topTraffic}
                             เลือกเครื่องมือ → กด <span className="text-purple-300">วิเคราะห์</span> → ผลจะถูกบันทึกไว้ เปิดอ่านได้ทุกเมื่อ
                         </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                        <div className="flex rounded-xl border border-white/10 bg-white/[0.04]">
-                            {PERIODS.map((p) => (
-                                <button key={p.v} onClick={() => setPeriod(p.v)}
-                                    className={`px-3 py-2 text-xs transition ${period === p.v ? 'bg-purple-500/20 text-purple-200 font-semibold' : 'text-white/40 hover:text-white/70'} ${p.v === 7 ? 'rounded-l-xl' : ''} ${p.v === 365 ? 'rounded-r-xl' : ''}`}
-                                >{p.l}</button>
-                            ))}
+                    <div className="flex flex-col items-end gap-2">
+                        <div className="flex items-center gap-1.5 mr-12">
+                            <Sparkles size={13} className="text-purple-400" />
+                            <p className="text-xs font-semibold text-purple-200">เลือกช่วงเวลาที่ต้องการวิเคราะห์</p>
                         </div>
-                        <button onClick={fetchData} disabled={loading} className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-white/40 transition hover:text-white disabled:opacity-40">
-                            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-                        </button>
+                        <div className="flex items-center gap-3">
+                            <div className="flex rounded-xl border border-white/10 bg-white/[0.04]">
+                                {PERIODS.map((p) => (
+                                    <button key={p.v} onClick={() => setPeriod(p.v)}
+                                        className={`px-3 py-2 text-xs transition ${period === p.v ? 'bg-purple-500/20 text-purple-200 font-semibold shadow-[0_0_15px_rgba(168,85,247,0.15)] ring-1 ring-purple-500/50 z-10' : 'text-white/40 hover:text-white/70'} ${p.v === 7 ? 'rounded-l-xl' : ''} ${p.v === 365 ? 'rounded-r-xl' : ''}`}
+                                    >{p.l}</button>
+                                ))}
+                            </div>
+                            <button onClick={fetchData} disabled={loading} className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-white/40 transition hover:text-white disabled:opacity-40">
+                                <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+                            </button>
+                        </div>
                     </div>
                 </div>
 
