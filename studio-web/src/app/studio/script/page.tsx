@@ -37,7 +37,7 @@ function parseScript(text: string): SceneChunk[] {
 
         // 🔹 Extract B-Rolls
         const visualCues: VisualCue[] = [];
-        const brollRegex = /\[B-ROLL:\s*(.*?)\]/gi;
+        const brollRegex = /\[B-ROLL:\s*(.*)\]/gi;
         let brollMatch;
         while ((brollMatch = brollRegex.exec(rawBody)) !== null) {
             // Find text AFTER the B-ROLL tag for triggering (more reliable for subtitle matching)
@@ -53,7 +53,7 @@ function parseScript(text: string): SceneChunk[] {
         }
 
         // 🔹 Strip B-Roll tags from the text for TTS
-        const cleanText = rawBody.replace(/\[B-ROLL:.*?\]/gi, "").replace(/\n\s*\n/g, "\n").trim();
+        const cleanText = rawBody.replace(/\[B-ROLL:.*\]/gi, "").replace(/\n\s*\n/g, "\n").trim();
 
         if (cue || cleanText) {
             chunks.push({
@@ -67,7 +67,7 @@ function parseScript(text: string): SceneChunk[] {
     if (chunks.length === 0 && text.trim()) {
         chunks.push({
             cue: "Full Script",
-            text: text.trim().replace(/\[B-ROLL:.*?\]/gi, ""),
+            text: text.trim().replace(/\[B-ROLL:.*\]/gi, ""),
             visualCues: []
         });
     }
