@@ -1872,8 +1872,8 @@ export async function transcribeAudio(
     const apiKey = isOpenAI ? openaiApiKey : groqApiKey;
     const model = isOpenAI ? 'whisper-1' : 'whisper-large-v3';
 
-    // Split long audio at silence points to prevent drift before ~15s
-    const chunks = await splitAudioAtSilence(audioBlob, 15);
+    // Split long audio at silence points (≤8s chunks for stable Thai segmentation)
+    const chunks = await splitAudioAtSilence(audioBlob, 8);
     _pushSubtitleDebug('transcribe_chunks', {
         runId: debugContext?.runId || null,
         sceneIndex: debugContext?.sceneIndex ?? null,
