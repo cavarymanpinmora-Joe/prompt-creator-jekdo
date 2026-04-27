@@ -1101,7 +1101,7 @@ async function callKieTTS(text: string, voiceId: string, apiKey: string): Promis
         body: JSON.stringify({
             model: 'elevenlabs/text-to-dialogue-v3',
             input: {
-                stability: 0.5,
+                stability: 0.75,
                 dialogue: dialogueEntries
             }
         })
@@ -1188,7 +1188,7 @@ async function callElevenLabsTTS(text: string, voiceId: string, apiKey: string):
         body: JSON.stringify({
             text: text,
             model_id: "eleven_v3",
-            voice_settings: { stability: 0.5, similarity_boost: 0.75 }
+            voice_settings: { stability: 0.75, similarity_boost: 0.75 }
         })
     });
 
