@@ -1804,7 +1804,33 @@ function _buildSubtitlePhrases(scriptTrimmed: string, targetMin = 35, targetMax 
         phrases.push(...linePhrases.filter(part => part.length > 0));
     }
 
-    return phrases;
+    // Post-merge: merge phrases that are too short (< 15 visible chars) with neighbor
+    const MIN_PHRASE_CHARS = 15;
+    const merged: string[] = [];
+    for (let i = 0; i < phrases.length; i++) {
+        const visLen = Array.from(phrases[i].replace(/\s/g, '')).length;
+        if (visLen < MIN_PHRASE_CHARS && merged.length > 0) {
+            // Merge with previous phrase if combined length is within limit
+            const prev = merged[merged.length - 1];
+            const combinedLen = Array.from(prev.replace(/\s/g, '')).length + visLen;
+            if (combinedLen <= targetMax) {
+                merged[merged.length - 1] = `${prev} ${phrases[i]}`.replace(/\s{2,}/g, ' ').trim();
+                continue;
+            }
+        }
+        if (visLen < MIN_PHRASE_CHARS && i + 1 < phrases.length) {
+            // Merge with next phrase if can't merge with previous
+            const next = phrases[i + 1];
+            const combinedLen = visLen + Array.from(next.replace(/\s/g, '')).length;
+            if (combinedLen <= targetMax) {
+                phrases[i + 1] = `${phrases[i]} ${next}`.replace(/\s{2,}/g, ' ').trim();
+                continue;
+            }
+        }
+        merged.push(phrases[i]);
+    }
+
+    return merged;
 }
 
 function _pushSubtitleDebug(stage: string, payload: Record<string, any>) {
@@ -1918,9 +1944,9 @@ export async function transcribeAudio(
         allSegments.push(...segments);
         allWords.push(...words);
 
-        // Delay between API calls to avoid rate limits (4s)
+        // Delay between API calls to avoid rate limits (2s)
         if (i < chunks.length - 1) {
-            await new Promise(r => setTimeout(r, 4000));
+            await new Promise(r => setTimeout(r, 2000));
         }
     }
 
