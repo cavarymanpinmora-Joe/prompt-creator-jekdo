@@ -12,7 +12,6 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
     const [showKieKey, setShowKieKey] = useState(false);
     const [showElevenLabsKey, setShowElevenLabsKey] = useState(false);
     const [showWavespeedKey, setShowWavespeedKey] = useState(false);
-    const [showHyperealKey, setShowHyperealKey] = useState(false);
 
     const handleLogout = () => {
         if (confirm("คุณต้องการล้างข้อมูลการตั้งค่าและ API Key ทั้งหมดใช่หรือไม่?")) {
@@ -50,13 +49,12 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                 <span className="text-sm">⚙️</span> เลือก AI สำหรับสร้างข้อความ
                             </label>
                             <div className="flex gap-2 mb-5 flex-wrap sm:flex-nowrap">
-                                {(["gemini", "openai", "wavespeed", "kie", "hypereal"] as const).map((p) => {
+                                {(["gemini", "openai", "wavespeed", "kie"] as const).map((p) => {
                                     const colors: Record<string, { active: string; dot: string }> = {
                                         gemini: { active: 'border-blue-500', dot: 'bg-blue-500' },
                                         openai: { active: 'border-emerald-500', dot: 'bg-emerald-500' },
                                         wavespeed: { active: 'border-sky-500', dot: 'bg-sky-500' },
                                         kie: { active: 'border-purple-500', dot: 'bg-purple-500' },
-                                        hypereal: { active: 'border-cyan-400', dot: 'bg-cyan-400' },
                                     };
                                     const c = colors[p];
                                     return (
@@ -71,7 +69,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                             <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${s.aiProvider === p ? c.active : 'border-slate-600'}`}>
                                                 {s.aiProvider === p && <div className={`w-2.5 h-2.5 rounded-full ${c.dot}`} />}
                                             </div>
-                                            {p === "gemini" ? "Gemini" : p === "openai" ? "OpenAI" : p === "wavespeed" ? "WaveSpeed" : p === "hypereal" ? "Hypereal" : "KIE"}
+                                            {p === "gemini" ? "Gemini" : p === "openai" ? "OpenAI" : p === "wavespeed" ? "WaveSpeed" : "KIE"}
                                         </button>
                                     );
                                 })}
@@ -230,44 +228,6 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                 </div>
                             )}
 
-                            {s.aiProvider === "hypereal" && (
-                                <div className="space-y-4 mb-6">
-                                    <div>
-                                        <label className="block text-slate-400 mb-2">Hypereal API Key</label>
-                                        <div className="relative">
-                                            <input
-                                                type={showHyperealKey ? "text" : "password"}
-                                                value={s.hyperealApiKey}
-                                                onChange={(e) => s.setSettings({ hyperealApiKey: e.target.value })}
-                                                placeholder="ck_.........................................."
-                                                className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 placeholder:text-slate-600 pr-10 focus:outline-none focus:border-cyan-500/50"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowHyperealKey(!showHyperealKey)}
-                                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
-                                            >
-                                                {showHyperealKey ? <EyeOff size={16} /> : <Eye size={16} />}
-                                            </button>
-                                        </div>
-                                        <p className="text-xs text-slate-500 mt-2">สำหรับขอ APIKEY · <a href="https://hypereal.cloud/manage-api-keys" target="_blank" className="underline hover:text-cyan-400">ขอ Key</a></p>
-                                    </div>
-                                    <div>
-                                        <label className="block text-slate-400 mb-2">โมเดล</label>
-                                        <select
-                                            value={s.hyperealModel}
-                                            onChange={(e) => s.setSettings({ hyperealModel: e.target.value })}
-                                            className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:border-cyan-500/50 appearance-none"
-                                        >
-                                            <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (Default)</option>
-                                            <option value="gpt-5.5">GPT-5.5</option>
-                                            <option value="gpt-5.4">GPT-5.4</option>
-                                            <option value="gemini-3.1-pro">Gemini 3.1 Pro</option>
-                                            <option value="gemini-3-flash">Gemini 3 Flash</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            )}
                         </div>
 
                     </section>
