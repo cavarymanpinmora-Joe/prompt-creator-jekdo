@@ -478,8 +478,6 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     wavespeedLlmApiKey: state.wavespeedLlmApiKey,
                                     wavespeedLlmModel: state.wavespeedLlmModel,
                                     kieClaudeModel: state.kieClaudeModel,
-                                    hyperealApiKey: state.hyperealApiKey,
-                                    hyperealModel: state.hyperealModel,
                                     ttsProvider: state.ttsProvider,
                                     kieApiKey: state.kieApiKey,
                                     elevenLabsApiKey: state.elevenLabsApiKey,
