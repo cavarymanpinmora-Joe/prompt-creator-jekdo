@@ -130,7 +130,7 @@ export const TTS_TONE_PRESETS = {
 
 interface SettingsState {
     // AI Provider
-    aiProvider: 'gemini' | 'openai' | 'wavespeed' | 'kie';
+    aiProvider: 'gemini' | 'openai' | 'wavespeed' | 'kie' | 'hypereal';
     geminiApiKey: string;
     geminiModel: string;
     openaiApiKey: string;
@@ -139,6 +139,9 @@ interface SettingsState {
     wavespeedLlmModel: string;
     // KIE Claude
     kieClaudeModel: string;
+    // Hypereal
+    hyperealApiKey: string;
+    hyperealModel: string;
     // TTS
     ttsProvider: 'gemini' | 'kie' | 'elevenlabs';
     kieApiKey: string;
@@ -177,6 +180,8 @@ export const useSettingsStore = create<SettingsState>()(
             wavespeedLlmApiKey: '',
             wavespeedLlmModel: 'anthropic/claude-sonnet-4.6',
             kieClaudeModel: 'claude-sonnet-4-6',
+            hyperealApiKey: '',
+            hyperealModel: 'claude-sonnet-4-6',
             ttsProvider: 'gemini',
             kieApiKey: '',
             elevenLabsApiKey: '',
@@ -204,7 +209,7 @@ export const useSettingsStore = create<SettingsState>()(
             storage: createJSONStorage(() => userScopedStorage),
             merge: (persistedState: any, currentState) => {
                 const merged = { ...currentState, ...persistedState };
-                const validAiProviders = ['gemini', 'openai', 'wavespeed', 'kie'];
+                const validAiProviders = ['gemini', 'openai', 'wavespeed', 'kie', 'hypereal'];
                 if (!validAiProviders.includes(merged.aiProvider)) {
                     merged.aiProvider = 'gemini';
                 }
@@ -220,6 +225,10 @@ export const useSettingsStore = create<SettingsState>()(
 
                 if (!merged.kieClaudeModel) {
                     merged.kieClaudeModel = 'claude-sonnet-4-6';
+                }
+
+                if (!merged.hyperealModel) {
+                    merged.hyperealModel = 'claude-sonnet-4-6';
                 }
 
                 const obsoleteTtsModels = ['gemini-2.5-flash-tts', 'gemini-2.5-flash-preview-tts-exp'];

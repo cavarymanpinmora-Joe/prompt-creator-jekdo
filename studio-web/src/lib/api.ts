@@ -239,6 +239,8 @@ export function getActiveTextAIConfig() {
         openaiModel,
         wavespeedLlmApiKey,
         wavespeedLlmModel,
+        hyperealApiKey,
+        hyperealModel,
     } = useSettingsStore.getState();
 
     if (aiProvider === 'openai') {
@@ -269,6 +271,15 @@ export function getActiveTextAIConfig() {
         };
     }
 
+    if (aiProvider === 'hypereal') {
+        return {
+            provider: aiProvider,
+            apiKey: hyperealApiKey,
+            model: hyperealModel,
+            label: 'Hypereal API Key',
+        };
+    }
+
     return {
         provider: aiProvider,
         apiKey: geminiApiKey,
@@ -290,6 +301,10 @@ export async function callAI(prompt: string): Promise<string> {
 
     if (provider === 'kie') {
         return callKieClaude(prompt, apiKey, model);
+    }
+
+    if (provider === 'hypereal') {
+        return callHyperealLlm(prompt, apiKey, model);
     }
 
     return callGemini(prompt, apiKey, model);
@@ -785,6 +800,22 @@ async function callWaveSpeedLlm(prompt: string, apiKey: string, model: string): 
     }
     const data = await res.json();
     if (data.error) throw new Error(`WaveSpeed LLM Error: ${typeof data.error === 'string' ? data.error.substring(0, 200) : JSON.stringify(data.error).substring(0, 200)}`);
+    return data.choices?.[0]?.message?.content ?? '';
+}
+
+async function callHyperealLlm(prompt: string, apiKey: string, model: string): Promise<string> {
+    if (!apiKey) throw new Error('กรุณาใส่ Hypereal API Key ในหน้า Settings');
+    const res = await fetch('/api/ai/hypereal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 65536, stream: false }),
+    });
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Hypereal LLM Error ${res.status}: ${err.substring(0, 200)}`);
+    }
+    const data = await res.json();
+    if (data.error) throw new Error(`Hypereal LLM Error: ${typeof data.error === 'string' ? data.error.substring(0, 200) : JSON.stringify(data.error).substring(0, 200)}`);
     return data.choices?.[0]?.message?.content ?? '';
 }
 

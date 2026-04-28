@@ -12,6 +12,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
     const [showKieKey, setShowKieKey] = useState(false);
     const [showElevenLabsKey, setShowElevenLabsKey] = useState(false);
     const [showWavespeedKey, setShowWavespeedKey] = useState(false);
+    const [showHyperealKey, setShowHyperealKey] = useState(false);
 
     const handleLogout = () => {
         if (confirm("คุณต้องการล้างข้อมูลการตั้งค่าและ API Key ทั้งหมดใช่หรือไม่?")) {
@@ -48,22 +49,32 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                             <label className="block text-slate-300 mb-3 flex items-center gap-2">
                                 <span className="text-sm">⚙️</span> เลือก AI สำหรับสร้างข้อความ
                             </label>
-                            <div className="flex gap-4 mb-5 flex-wrap sm:flex-nowrap">
-                                {(["gemini", "openai", "wavespeed", "kie"] as const).map((p) => (
-                                    <button
-                                        key={p}
-                                        onClick={() => s.setSettings({ aiProvider: p })}
-                                        className={`flex-1 min-w-[140px] py-3 px-4 rounded-xl font-medium border transition-all flex items-center gap-3 ${s.aiProvider === p
-                                            ? "bg-[#111827] border-blue-500 text-white"
-                                            : "bg-[#111827] border-slate-800 text-slate-400 hover:bg-slate-800"
-                                            }`}
-                                    >
-                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${s.aiProvider === p ? 'border-blue-500' : 'border-slate-600'}`}>
-                                            {s.aiProvider === p && <div className="w-2 h-2 rounded-full bg-blue-500" />}
-                                        </div>
-                                        {p === "gemini" ? "🔷 Gemini" : p === "openai" ? "🟢 OpenAI" : p === "wavespeed" ? "🌊 WaveSpeed" : "🟣 KIE"}
-                                    </button>
-                                ))}
+                            <div className="flex gap-2 mb-5 flex-wrap sm:flex-nowrap">
+                                {(["gemini", "openai", "wavespeed", "kie", "hypereal"] as const).map((p) => {
+                                    const colors: Record<string, { active: string; dot: string }> = {
+                                        gemini: { active: 'border-blue-500', dot: 'bg-blue-500' },
+                                        openai: { active: 'border-emerald-500', dot: 'bg-emerald-500' },
+                                        wavespeed: { active: 'border-sky-500', dot: 'bg-sky-500' },
+                                        kie: { active: 'border-purple-500', dot: 'bg-purple-500' },
+                                        hypereal: { active: 'border-cyan-400', dot: 'bg-cyan-400' },
+                                    };
+                                    const c = colors[p];
+                                    return (
+                                        <button
+                                            key={p}
+                                            onClick={() => s.setSettings({ aiProvider: p })}
+                                            className={`flex-1 min-w-0 py-3 px-3 rounded-xl font-medium border transition-all flex items-center gap-2 text-xs ${s.aiProvider === p
+                                                ? `bg-[#111827] ${c.active} text-white`
+                                                : "bg-[#111827] border-slate-800 text-slate-400 hover:bg-slate-800"
+                                                }`}
+                                        >
+                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${s.aiProvider === p ? c.active : 'border-slate-600'}`}>
+                                                {s.aiProvider === p && <div className={`w-2.5 h-2.5 rounded-full ${c.dot}`} />}
+                                            </div>
+                                            {p === "gemini" ? "Gemini" : p === "openai" ? "OpenAI" : p === "wavespeed" ? "WaveSpeed" : p === "hypereal" ? "Hypereal" : "KIE"}
+                                        </button>
+                                    );
+                                })}
                             </div>
 
                             {/* Dynamic Text AI Config */}
@@ -182,9 +193,26 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
 
                             {s.aiProvider === "kie" && (
                                 <div className="space-y-4 mb-6">
-                                    <p className="text-sm text-purple-400/80 flex items-center gap-1.5 p-3 bg-purple-900/10 rounded-xl border border-purple-900/30">
-                                        <LinkIcon size={14} /> ใช้ Kie.ai API Key จากด้านล่าง (ใช้ร่วม TTS + Image + Claude)
-                                    </p>
+                                    <div>
+                                        <label className="block text-slate-400 mb-2">Kie.ai API Key</label>
+                                        <div className="relative">
+                                            <input
+                                                type={showKieKey ? "text" : "password"}
+                                                value={s.kieApiKey}
+                                                onChange={(e) => s.setSettings({ kieApiKey: e.target.value })}
+                                                placeholder="วาง API Key จาก kie.ai"
+                                                className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 placeholder:text-slate-600 pr-10 focus:outline-none focus:border-purple-500/50"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowKieKey(!showKieKey)}
+                                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                                            >
+                                                {showKieKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                                            </button>
+                                        </div>
+                                        <p className="text-xs text-slate-500 mt-2">ใช้ร่วม TTS + Image + Claude · <a href="https://kie.ai" target="_blank" className="underline hover:text-purple-400">ขอ Key</a></p>
+                                    </div>
                                     <div>
                                         <label className="block text-slate-400 mb-2">โมเดล</label>
                                         <select
@@ -201,34 +229,47 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     </div>
                                 </div>
                             )}
+
+                            {s.aiProvider === "hypereal" && (
+                                <div className="space-y-4 mb-6">
+                                    <div>
+                                        <label className="block text-slate-400 mb-2">Hypereal API Key</label>
+                                        <div className="relative">
+                                            <input
+                                                type={showHyperealKey ? "text" : "password"}
+                                                value={s.hyperealApiKey}
+                                                onChange={(e) => s.setSettings({ hyperealApiKey: e.target.value })}
+                                                placeholder="ck_.........................................."
+                                                className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 placeholder:text-slate-600 pr-10 focus:outline-none focus:border-cyan-500/50"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowHyperealKey(!showHyperealKey)}
+                                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                                            >
+                                                {showHyperealKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                                            </button>
+                                        </div>
+                                        <p className="text-xs text-slate-500 mt-2">สำหรับขอ APIKEY · <a href="https://hypereal.cloud/manage-api-keys" target="_blank" className="underline hover:text-cyan-400">ขอ Key</a></p>
+                                    </div>
+                                    <div>
+                                        <label className="block text-slate-400 mb-2">โมเดล</label>
+                                        <select
+                                            value={s.hyperealModel}
+                                            onChange={(e) => s.setSettings({ hyperealModel: e.target.value })}
+                                            className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:border-cyan-500/50 appearance-none"
+                                        >
+                                            <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (Default)</option>
+                                            <option value="gpt-5.5">GPT-5.5</option>
+                                            <option value="gpt-5.4">GPT-5.4</option>
+                                            <option value="gemini-3.1-pro">Gemini 3.1 Pro</option>
+                                            <option value="gemini-3-flash">Gemini 3 Flash</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
-                        <div className="h-px bg-slate-800/80 my-7 mx-[-24px]"></div>
-
-                        {/* Shared Kie.ai Key */}
-                        <div>
-                            <label className="block text-slate-300 mb-3 font-medium flex items-center gap-2">
-                                <span className="text-purple-400">🟣 Kie.ai API Key</span>
-                                <span className="text-xs text-slate-500 font-normal">(ใช้ร่วม TTS + Image)</span>
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type={showKieKey ? "text" : "password"}
-                                    value={s.kieApiKey}
-                                    onChange={(e) => s.setSettings({ kieApiKey: e.target.value })}
-                                    placeholder="วาง API Key จาก kie.ai"
-                                    className="w-full bg-[#111827] border border-slate-800 rounded-xl px-4 py-3 placeholder:text-slate-600 pr-10 focus:outline-none focus:border-purple-500/50"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowKieKey(!showKieKey)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
-                                >
-                                    {showKieKey ? <EyeOff size={16} /> : <Eye size={16} />}
-                                </button>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-2">ใช้สำหรับ เสียง Kie.ai TTS และ สร้างรูปภาพ Kie.ai · <a href="https://kie.ai" target="_blank" className="underline hover:text-purple-400">ขอ Key</a></p>
-                        </div>
                     </section>
 
                     {/* ─ Section 2: Text-to-Speech ─ */}
@@ -477,6 +518,8 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     wavespeedLlmApiKey: state.wavespeedLlmApiKey,
                                     wavespeedLlmModel: state.wavespeedLlmModel,
                                     kieClaudeModel: state.kieClaudeModel,
+                                    hyperealApiKey: state.hyperealApiKey,
+                                    hyperealModel: state.hyperealModel,
                                     ttsProvider: state.ttsProvider,
                                     kieApiKey: state.kieApiKey,
                                     elevenLabsApiKey: state.elevenLabsApiKey,
@@ -491,6 +534,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     whisperProvider: state.whisperProvider,
                                     groqApiKey: state.groqApiKey,
                                     cloudRenderApi: state.cloudRenderApi,
+                                    autoShutdownEnabled: state.autoShutdownEnabled,
                                     hostGender: state.hostGender,
                                     ttsCustomRules: state.ttsCustomRules,
                                 };
