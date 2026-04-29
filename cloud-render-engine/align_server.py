@@ -14,7 +14,7 @@ from transformers import AutoModelForCTC, AutoProcessor
 
 MODEL_ID = os.getenv("ALIGN_MODEL_ID", "airesearch/wav2vec2-large-xlsr-53-th")
 TARGET_SAMPLE_RATE = int(os.getenv("ALIGN_SAMPLE_RATE", "16000"))
-SUBTITLE_OFFSET_SECONDS = float(os.getenv("ALIGN_SUBTITLE_OFFSET", "-0.15"))
+SUBTITLE_OFFSET_SECONDS = float(os.getenv("ALIGN_SUBTITLE_OFFSET", "-0.20"))
 
 app = FastAPI(title="Force Alignment API")
 app.add_middleware(
@@ -65,7 +65,12 @@ def clean_script(script: str) -> str:
 
 
 def split_phrases(script: str, max_chars: int = 46) -> List[str]:
-    parts = [p.strip() for p in re.split(r"[\n\r]+|(?<=[.!?\u2026])\s+|[,;]\s*", script) if p.strip()]
+    # Keep commas that are part of numbers like 1,000 or 1,100 inside the same phrase.
+    parts = [
+        p.strip()
+        for p in re.split(r"[\n\r]+|(?<=[.!?\u2026])\s+|(?<!\d),(?!\d)\s*|;\s*", script)
+        if p.strip()
+    ]
     phrases: List[str] = []
     for part in parts:
         current = ""

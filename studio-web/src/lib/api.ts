@@ -2427,12 +2427,17 @@ type ForceAlignResponse = {
     duration?: number;
 };
 
+const FORCE_ALIGN_TIMEOUT_MS = 5 * 60 * 1000;
+
 function _buildAbortSignalWithTimeout(parentSignal: AbortSignal | undefined, timeoutMs: number): { signal: AbortSignal; cleanup: () => void } {
     const controller = new AbortController();
-    const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
-    const abortFromParent = () => controller.abort();
+    const timeout = globalThis.setTimeout(
+        () => controller.abort(new Error(`Force Alignment timed out after ${Math.round(timeoutMs / 1000)}s`)),
+        timeoutMs
+    );
+    const abortFromParent = () => controller.abort(parentSignal?.reason || new Error('Subtitle generation was cancelled'));
     if (parentSignal) {
-        if (parentSignal.aborted) controller.abort();
+        if (parentSignal.aborted) abortFromParent();
         else parentSignal.addEventListener('abort', abortFromParent, { once: true });
     }
 
@@ -2461,7 +2466,7 @@ export async function forceAlignSubtitles(
     formData.append('script', originalScript);
     formData.append('language', 'th');
 
-    const { signal, cleanup } = _buildAbortSignalWithTimeout(abortSignal, 60000);
+    const { signal, cleanup } = _buildAbortSignalWithTimeout(abortSignal, FORCE_ALIGN_TIMEOUT_MS);
     try {
         const res = await fetch(`${baseUrl}/api/align`, {
             method: 'POST',
@@ -2513,6 +2518,13 @@ export async function forceAlignSubtitles(
 
         if (subtitles.length === 0) throw new Error('Alignment server returned no usable subtitles');
         return subtitles;
+    } catch (error) {
+        if (signal.aborted) {
+            const reason = signal.reason;
+            if (reason instanceof Error) throw reason;
+            throw new Error(typeof reason === 'string' ? reason : 'Force Alignment request was aborted');
+        }
+        throw error;
     } finally {
         cleanup();
     }
