@@ -1944,9 +1944,9 @@ export async function transcribeAudio(
         allSegments.push(...segments);
         allWords.push(...words);
 
-        // Delay between API calls to avoid rate limits (2s)
+        // Delay between API calls to avoid rate limits (3s)
         if (i < chunks.length - 1) {
-            await new Promise(r => setTimeout(r, 2000));
+            await new Promise(r => setTimeout(r, 3000));
         }
     }
 
