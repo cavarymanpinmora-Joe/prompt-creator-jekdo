@@ -1,0 +1,18 @@
+[Unit]
+Description=Force Alignment Server
+After=network.target
+
+[Service]
+Type=simple
+User=jekdogravity2
+WorkingDirectory=/home/jekdogravity2/prompt-creator-jekdo/cloud-render-engine
+Environment=ALIGN_MODEL_ID=airesearch/wav2vec2-large-xlsr-53-th
+Environment=ALIGN_SAMPLE_RATE=16000
+Environment=ALIGN_SUBTITLE_OFFSET=-0.20
+Environment=PORT=8765
+ExecStart=/home/jekdogravity2/prompt-creator-jekdo/cloud-render-engine/start_align.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
