@@ -186,24 +186,36 @@ def char_spans_to_segments(script: str, char_spans: List[Tuple[str, float, float
         len([ch for ch in normalize_symbols(phrase, vocab, delimiter) if ch != delimiter])
         for phrase in phrases
     ]
+    plain_counts = [max(1, len(phrase.replace(" ", ""))) for phrase in phrases]
     total_count = sum(phrase_counts)
     if total_count <= 0:
         return proportional_segments(script, duration)
 
+    supported_plain_total = sum(
+        plain_counts[index]
+        for index, count in enumerate(phrase_counts)
+        if count > 0
+    )
+    fallback_scale = (total_count / supported_plain_total) if supported_plain_total > 0 else 1.0
+    effective_counts = [
+        count if count > 0 else max(1.0, plain_counts[index] * fallback_scale)
+        for index, count in enumerate(phrase_counts)
+    ]
+    effective_total = sum(effective_counts)
+    if effective_total <= 0:
+        return proportional_segments(script, duration)
+
     total_spans = len(char_spans)
-    consumed = 0
+    consumed = 0.0
     segments: List[TimedSegment] = []
     for index, phrase in enumerate(phrases):
-        count = phrase_counts[index]
-        if count <= 0:
-            continue
-
-        start_idx = min(total_spans - 1, consumed)
+        count = effective_counts[index]
+        start_idx = min(total_spans - 1, int(consumed))
         if index == len(phrases) - 1:
             end_idx = total_spans - 1
         else:
             consumed += count
-            end_idx = min(total_spans - 1, max(start_idx, consumed - 1))
+            end_idx = min(total_spans - 1, max(start_idx, int(consumed) - 1))
 
         segments.append(
             TimedSegment(
@@ -213,7 +225,7 @@ def char_spans_to_segments(script: str, char_spans: List[Tuple[str, float, float
             )
         )
         if index != len(phrases) - 1:
-            consumed = end_idx + 1
+            consumed = max(consumed, end_idx + 1)
 
     return segments or proportional_segments(script, duration)
 
