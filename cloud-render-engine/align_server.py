@@ -14,6 +14,7 @@ from transformers import AutoModelForCTC, AutoProcessor
 
 MODEL_ID = os.getenv("ALIGN_MODEL_ID", "airesearch/wav2vec2-large-xlsr-53-th")
 TARGET_SAMPLE_RATE = int(os.getenv("ALIGN_SAMPLE_RATE", "16000"))
+SUBTITLE_OFFSET_SECONDS = float(os.getenv("ALIGN_SUBTITLE_OFFSET", "-0.15"))
 
 app = FastAPI(title="Force Alignment API")
 app.add_middleware(
@@ -120,6 +121,33 @@ def segment_to_words(segments: List[TimedSegment]) -> List[TimedWord]:
             end = segment.start + span * (index + 1) / len(tokens)
             words.append(TimedWord(word=token, start=round(start, 3), end=round(end, 3)))
     return words
+
+
+def apply_timing_offset(
+    segments: List[TimedSegment],
+    words: List[TimedWord],
+    duration: float,
+    offset: float = SUBTITLE_OFFSET_SECONDS,
+) -> Tuple[List[TimedSegment], List[TimedWord]]:
+    if abs(offset) < 0.001:
+        return segments, words
+
+    def shift(start: float, end: float) -> Tuple[float, float]:
+        shifted_start = min(duration, max(0.0, start + offset))
+        shifted_end = min(duration, max(shifted_start + 0.05, end + offset))
+        return round(shifted_start, 3), round(shifted_end, 3)
+
+    shifted_segments: List[TimedSegment] = []
+    for segment in segments:
+        start, end = shift(segment.start, segment.end)
+        shifted_segments.append(TimedSegment(text=segment.text, start=start, end=end))
+
+    shifted_words: List[TimedWord] = []
+    for word in words:
+        start, end = shift(word.start, word.end)
+        shifted_words.append(TimedWord(word=word.word, start=start, end=end))
+
+    return shifted_segments, shifted_words
 
 
 def build_words_from_char_spans(script: str, char_spans: List[Tuple[str, float, float]], vocab: dict, delimiter: str) -> List[TimedWord]:
@@ -273,6 +301,7 @@ async def align(audio: UploadFile = File(...), script: str = Form(...), language
             vocab = tokenizer.get_vocab() if tokenizer is not None else {}
             delimiter = getattr(tokenizer, "word_delimiter_token", "|") or "|"
             segments = char_spans_to_segments(cleaned, char_spans, duration, vocab, delimiter)
+        segments, words = apply_timing_offset(segments, words, duration)
 
         return AlignResponse(
             words=words,
