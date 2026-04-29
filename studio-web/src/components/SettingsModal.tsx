@@ -393,7 +393,37 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                         <h3 className="text-lg font-bold text-teal-400 mb-5 flex items-center gap-2">
                             <span className="text-xl">📝</span> ระบบแปลงเสียงเป็นข้อความ (Whisper)
                         </h3>
+                        <label className="block text-slate-400 mb-3">Subtitle Provider</label>
+                        <div className="flex gap-4 mb-5 flex-wrap sm:flex-nowrap">
+                            {(["whisper", "force-align"] as const).map((p) => (
+                                <button
+                                    key={p}
+                                    onClick={() => s.setSettings({ subtitleProvider: p })}
+                                    className={`flex-1 min-w-[140px] py-3 px-4 rounded-xl font-medium border transition-all flex items-center justify-center sm:justify-start gap-3 ${s.subtitleProvider === p
+                                        ? "bg-[#111827] border-cyan-500 text-white"
+                                        : "bg-[#111827] border-slate-800 text-slate-400 hover:bg-slate-800"
+                                        }`}
+                                >
+                                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${s.subtitleProvider === p ? 'border-cyan-500' : 'border-slate-600'}`}>
+                                        {s.subtitleProvider === p && <div className="w-2 h-2 rounded-full bg-cyan-500" />}
+                                    </div>
+                                    {p === "whisper" ? "Whisper" : "Force Alignment"}
+                                </button>
+                            ))}
+                        </div>
 
+                        {s.subtitleProvider === "force-align" && (
+                            <div className="mt-4 mb-5 p-4 rounded-xl bg-[#111827] border border-cyan-900/60">
+                                <label className="block text-slate-300 mb-2 font-medium">Alignment Server URL</label>
+                                <input
+                                    value={s.alignmentServerUrl}
+                                    onChange={(e) => s.setSettings({ alignmentServerUrl: e.target.value })}
+                                    placeholder="http://your-render-server:8765"
+                                    className="w-full bg-[#0d1117] border border-slate-700 rounded-xl px-4 py-3 placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50"
+                                />
+                                <p className="text-xs text-slate-500 mt-2">Calls POST /api/align. If it fails, the app falls back to Whisper automatically.</p>
+                            </div>
+                        )}
                         <label className="block text-slate-400 mb-3">เลือกแบบ Provider</label>
                         <div className="flex gap-4 mb-5 flex-wrap sm:flex-nowrap">
                             {(["groq", "openai"] as const).map((p) => (
@@ -489,6 +519,8 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     googleImageModel: state.googleImageModel,
                                     wavespeedApiKey: state.wavespeedApiKey,
                                     wavespeedImageModel: state.wavespeedImageModel,
+                                    subtitleProvider: state.subtitleProvider,
+                                    alignmentServerUrl: state.alignmentServerUrl,
                                     whisperProvider: state.whisperProvider,
                                     groqApiKey: state.groqApiKey,
                                     cloudRenderApi: state.cloudRenderApi,

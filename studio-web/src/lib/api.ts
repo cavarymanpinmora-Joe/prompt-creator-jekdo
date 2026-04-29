@@ -2419,6 +2419,105 @@ function _assessSubtitleTimingQuality(
     };
 }
 
+type SubtitleEntry = { text: string; start: number; end: number };
+type ForceAlignWord = { word?: string; text?: string; start: number; end: number };
+type ForceAlignResponse = {
+    words?: ForceAlignWord[];
+    segments?: SubtitleEntry[];
+    duration?: number;
+};
+
+function _buildAbortSignalWithTimeout(parentSignal: AbortSignal | undefined, timeoutMs: number): { signal: AbortSignal; cleanup: () => void } {
+    const controller = new AbortController();
+    const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+    const abortFromParent = () => controller.abort();
+    if (parentSignal) {
+        if (parentSignal.aborted) controller.abort();
+        else parentSignal.addEventListener('abort', abortFromParent, { once: true });
+    }
+
+    return {
+        signal: controller.signal,
+        cleanup: () => {
+            globalThis.clearTimeout(timeout);
+            if (parentSignal) parentSignal.removeEventListener('abort', abortFromParent);
+        },
+    };
+}
+
+export async function forceAlignSubtitles(
+    audioBlob: Blob,
+    originalScript: string,
+    audioDuration?: number,
+    debugContext?: { runId?: string; sceneIndex?: number; sceneText?: string },
+    abortSignal?: AbortSignal
+): Promise<SubtitleEntry[]> {
+    const { alignmentServerUrl } = useSettingsStore.getState();
+    const baseUrl = alignmentServerUrl.trim().replace(/\/+$/, '');
+    if (!baseUrl) throw new Error('Alignment Server URL is empty');
+
+    const formData = new FormData();
+    formData.append('audio', audioBlob, 'scene.wav');
+    formData.append('script', originalScript);
+    formData.append('language', 'th');
+
+    const { signal, cleanup } = _buildAbortSignalWithTimeout(abortSignal, 60000);
+    try {
+        const res = await fetch(`${baseUrl}/api/align`, {
+            method: 'POST',
+            body: formData,
+            signal,
+        });
+
+        if (!res.ok) {
+            const errText = await res.text().catch(() => '');
+            throw new Error(`Alignment API Error ${res.status}: ${errText.substring(0, 200)}`);
+        }
+
+        const data = await res.json() as ForceAlignResponse;
+        const serverDuration = typeof data.duration === 'number' ? data.duration : audioDuration;
+        let subtitles = Array.isArray(data.segments) && data.segments.length > 0
+            ? data.segments
+            : alignScriptWithWords(
+                originalScript,
+                (data.words || []).map(w => ({
+                    word: w.word || w.text || '',
+                    start: Number(w.start),
+                    end: Number(w.end),
+                })),
+                serverDuration
+            );
+
+        subtitles = _splitLongSubtitleEntries(
+            subtitles
+                .map(sub => ({
+                    text: String(sub.text || '').replace(/\.{2,}/g, '').replace(/(?<!\d),(?!\d)/g, '').replace(/\s{2,}/g, ' ').trim(),
+                    start: Number(sub.start),
+                    end: Number(sub.end),
+                }))
+                .filter(sub => sub.text && Number.isFinite(sub.start) && Number.isFinite(sub.end) && sub.end > sub.start)
+        );
+
+        const quality = _assessSubtitleTimingQuality(subtitles, serverDuration);
+        _pushSubtitleDebug('force_align_generation', {
+            runId: debugContext?.runId || null,
+            sceneIndex: debugContext?.sceneIndex ?? null,
+            audioDuration: serverDuration ?? null,
+            scriptPreview: originalScript.slice(0, 160),
+            wordCount: data.words?.length || 0,
+            segmentCount: data.segments?.length || 0,
+            score: quality.score,
+            suspicious: quality.suspicious,
+            reasons: quality.reasons,
+        });
+
+        if (subtitles.length === 0) throw new Error('Alignment server returned no usable subtitles');
+        return subtitles;
+    } finally {
+        cleanup();
+    }
+}
+
 export async function generateSubtitlesWithFallback(
     originalScript: string,
     whisperSegments: any[],

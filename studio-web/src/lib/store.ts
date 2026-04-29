@@ -153,6 +153,8 @@ interface SettingsState {
     wavespeedApiKey: string;
     wavespeedImageModel: string;
     // Whisper Engine
+    subtitleProvider: 'whisper' | 'force-align';
+    alignmentServerUrl: string;
     whisperProvider: 'groq' | 'openai';
     groqApiKey: string;
     // Cloud Render
@@ -188,6 +190,8 @@ export const useSettingsStore = create<SettingsState>()(
             googleImageModel: 'gemini-3.1-flash-image-preview',
             wavespeedApiKey: '',
             wavespeedImageModel: 'wavespeed-ai/z-image/turbo',
+            subtitleProvider: 'whisper',
+            alignmentServerUrl: 'http://34.87.147.12:8765',
             whisperProvider: 'groq',
             groqApiKey: '',
             cloudRenderApi: 'http://34.87.147.12:3001',
@@ -233,6 +237,12 @@ export const useSettingsStore = create<SettingsState>()(
 
                 if (!merged.whisperProvider) {
                     merged.whisperProvider = 'groq';
+                }
+                if (!['whisper', 'force-align'].includes(merged.subtitleProvider)) {
+                    merged.subtitleProvider = 'whisper';
+                }
+                if (!merged.alignmentServerUrl) {
+                    merged.alignmentServerUrl = 'http://34.87.147.12:8765';
                 }
 
                 return merged;
