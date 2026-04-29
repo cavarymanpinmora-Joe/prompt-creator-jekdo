@@ -34,7 +34,7 @@ export const HARDCODED_SCRIPT_RULES = `
 กฎ B-Roll Default (ห้ามฝ่าฝืนเด็ดขาด):
 1. ห้ามวาง [B-ROLL:] ไว้ต้นย่อหน้าหรือบรรทัดแรกของแต่ละท่อนเด็ดขาด ให้วางไว้ช่วงกลางหรือปลายเนื้อหาเท่านั้น
 2. ห้ามวาง [B-ROLL:] เป็นบรรทัดสุดท้ายของท่อนเด็ดขาด ต้องมีข้อความบทพูดต่อท้ายหลัง Tag เสมออย่างน้อย 1 ประโยค
-3. บังคับแทรก [B-ROLL: ...] ไม่เกิน 2 ครั้งในแต่ละข้อเนื้อหาหลัก (เพื่อควบคุมต้นทุนการสร้างภาพ) ห้ามใส่เกินนี้เด็ดขาด
+3. จำนวน [B-ROLL:] ต่อข้อเนื้อหา: ⚠️ ถ้า Persona กำหนด [B-ROLL PLACEMENT STRATEGY] หรือ [B-ROLL OVERRIDE] ไว้ ให้ยึดจำนวนของ Persona นั้นเป็นหลักเด็ดขาด (เช่น บังคับ 2-3 ครั้งต่อข้อ) — กรณีที่ Persona ไม่ได้กำหนดจำนวนไว้ ให้แทรก 1-2 ครั้งต่อข้อ
 4. ⚠️ [B-ROLL: ...] ต้องอยู่ในบรรทัดเดียวเท่านั้น ห้ามตัดขึ้นบรรทัดใหม่กลาง Tag เด็ดขาด เพราะระบบสร้างภาพจะ parse ไม่ได้ทันที
    ❌ ผิด (ห้ามทำ):
    [B-ROLL: broken scales lying on dusty concrete
@@ -44,21 +44,21 @@ export const HARDCODED_SCRIPT_RULES = `
    [B-ROLL: broken scales lying on dusty concrete floor inside an empty hall, dark cinematic, photorealistic 8K]
 
 [Content Density Rule]
-อัตราส่วนเนื้อหาต่อเวลา: 1 นาที = ประมาณ 870 ตัวอักษร
+อัตราส่วนเนื้อหาต่อเวลา: 1 นาที = ประมาณ 950 ตัวอักษร
 ⚠️ กฎสำคัญสุด — วิธีนับตัวอักษร:
 - นับเฉพาะ "บทพูด/สคริปต์" เท่านั้น (ตัวอักษรที่ผู้พูดจะอ่านออกเสียงจริง)
 - ห้ามนับบรรทัด [ON-SCREEN TEXT: ...] เข้าจำนวนตัวอักษรเด็ดขาด
 - ห้ามนับบรรทัด [B-ROLL: ...] เข้าจำนวนตัวอักษรเด็ดขาด
 - พูดง่ายๆ: ถ้าลบ [ON-SCREEN TEXT] และ [B-ROLL] ออกทั้งหมด ตัวอักษรที่เหลือ = ตัวอักษรที่นับ
 บังคับความยาวขั้นต่ำตาม Requirement (ห้ามเขียนน้อยกว่านี้เด็ดขาด):
-- 5-8 นาที = 4,400 - 7,000 ตัวอักษร (เฉพาะบทพูด)
-- 8-12 นาที = 7,000 - 10,400 ตัวอักษร (เฉพาะบทพูด)
-- 12-18 นาที = 10,400 - 15,700 ตัวอักษร (เฉพาะบทพูด)
-- 20-25 นาที = 17,400 - 21,700 ตัวอักษร (เฉพาะบทพูด)
+- 5-8 นาที = 4,750 - 7,600 ตัวอักษร (เฉพาะบทพูด)
+- 8-12 นาที = 7,600 - 11,400 ตัวอักษร (เฉพาะบทพูด)
+- 12-18 นาที = 11,400 - 17,100 ตัวอักษร (เฉพาะบทพูด)
+- 20-25 นาที = 19,000 - 23,750 ตัวอักษร (เฉพาะบทพูด)
 (หากเนื้อหาสั้นเกินไป ให้บังคับขยายความโดยเพิ่ม Case Study เชิงลึก, ผลกระทบระยะยาว, หรือแตกประเด็นย่อยในแต่ละข้อให้ละเอียดยิบ)
 
 *กฎสำคัญ (NO WATERED-DOWN CONTENT):
-- ห้ามสรุปรวบรัดเด็ดขาด หากผู้ใช้ขอ 20-25 นาที สคริปต์ต้องยาวทะลุ 17,000 อักษร
+- ห้ามสรุปรวบรัดเด็ดขาด หากผู้ใช้ขอ 20-25 นาที สคริปต์ต้องยาวทะลุ 19,000 อักษร
 - เนื้อหาห้ามเป็นน้ำท่วมทุ่ง ห้ามใช้ภาษาบรรยายสวยหรูแต่กลวง ต้องเข้าประเด็นทันที
 - ยิ่งกำหนดเวลาเยอะ ต้องยิ่ง Deep Dive ลงลึกถึงแก่น
 - แต่ละข้อต้องมี Metaphor (คำเปรียบเปรย) และยกตัวอย่าง Case Study ขั้นต่ำ 1 เคสเสมอ
@@ -215,7 +215,7 @@ ${part1}
 - เริ่มด้วย [ON-SCREEN TEXT: ${midpoint + 1}. ...] ทันที (ห้ามเขียน Hook/Intro ซ้ำ)
 - ห้ามเขียนซ้ำเนื้อหาจากส่วนที่ 1 เด็ดขาด
 - รักษา format: [ON-SCREEN TEXT: ...], [B-ROLL: ...], 1 บรรทัด ≤ 50 ตัวอักษร
-- [B-ROLL: ...] ไม่เกิน 2 ครั้งต่อข้อ
+- [B-ROLL: ...] ให้ยึดจำนวนตาม Persona ที่กำหนดไว้ใน [B-ROLL PLACEMENT STRATEGY] หรือ [B-ROLL OVERRIDE] เด็ดขาด (ห้ามลดลงเอง)
 - ทุกข้อต้องมี: Micro-Hook ต้นข้อ + Metaphor + Case Study + Transition Bridge
 === จบคำสั่ง ===`;
 
@@ -365,7 +365,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 ⚠️ กฎทางเทคนิคต่อไปนี้ระบบจะ inject เข้าสู่ prompt โดยอัตโนมัติตอน runtime — ห้ามรวมไว้ใน rolePrompt ที่คุณสร้าง เพื่อลด token overhead:
 - On-Screen Text Format & Numbering Rule
 - Topic Announcement Rule
-- B-Roll placement rules
+- B-Roll default placement rules (กฎ Default ทั่วไปเท่านั้น) ⚠️ ข้อยกเว้นสำคัญ: หากผู้ใช้ระบุ DNA-specific B-Roll rules มาใน Input เช่น [B-ROLL OVERRIDE], [B-ROLL PLACEMENT STRATEGY], SECTION F (Behavioral Metaphor), SECTION G (Visual Matrix) หรือกฎการสุ่มภาพเฉพาะช่อง — ต้องคง preserve ทั้งหมดนั้นไว้ใน rolePrompt เสมอ ห้ามตัดออกเด็ดขาด
 - Content Density Rule & NO WATERED-DOWN CONTENT rules
 
 สิ่งที่คุณต้องรวมไว้ใน rolePrompt มี 2 ส่วน:
@@ -541,7 +541,7 @@ export async function generateAutoPersona(channelName: string, toneStyle: string
 - ย่อหน้า 3: ประโยคปิดที่ทำให้รู้สึกว่า "ถ้าดูไม่จบจะพลาดอะไรบางอย่างสำคัญมาก" — ห้ามใช้ประโยคสำเร็จรูปอย่าง "อย่าลืมกดไลก์"
 
 ส่วน 3 — Chapters/Timestamps:
-คำนวณเวลาของแต่ละ section จากสคริปต์โดยใช้อัตรา 870 ตัวอักษร ≈ 1 นาที นับตัวอักษรสะสมจากต้นสคริปต์ถึงแต่ละ [ON-SCREEN TEXT] แล้วแปลงเป็นรูปแบบ M:SS
+คำนวณเวลาของแต่ละ section จากสคริปต์โดยใช้อัตรา 950 ตัวอักษร ≈ 1 นาที นับตัวอักษรสะสมจากต้นสคริปต์ถึงแต่ละ [ON-SCREEN TEXT] แล้วแปลงเป็นรูปแบบ M:SS
 แสดงผลในรูปแบบ:
 0:00 - Hook/Intro
 X:XX - [หัวข้อจาก ON-SCREEN TEXT ข้อที่ 1]
@@ -795,139 +795,139 @@ async function callKieClaude(prompt: string, apiKey: string, model: string): Pro
     const timeout = setTimeout(() => controller.abort(), 400_000); // 400s
 
     try {
-    // ── GPT 5.4 via KIE (Codex Responses API) ──
-    if (model === 'gpt-5-4') {
-        const res = await fetch('https://api.kie.ai/codex/v1/responses', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${apiKey}`,
-            },
-            body: JSON.stringify({
-                model: 'gpt-5-4',
-                stream: false,
-                input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }],
-                reasoning: { effort: 'high' },
-            }),
-            signal: controller.signal,
-        });
-        if (!res.ok) {
-            const err = await res.text();
-            throw new Error(`KIE GPT 5.4 Error ${res.status}: ${err.substring(0, 300)}`);
-        }
-        const data = await res.json();
-        // Response format: output[].type === 'message' → content[].type === 'output_text'
-        if (Array.isArray(data.output)) {
-            const msg = data.output.find((o: any) => o.type === 'message');
-            if (msg && Array.isArray(msg.content)) {
-                return msg.content
-                    .filter((c: any) => c.type === 'output_text')
-                    .map((c: any) => c.text)
-                    .join('\n')
-                    .trim();
-            }
-        }
-        return '';
-    }
-
-    // ── Gemini 3.1 Pro via KIE (OpenAI-compatible format) ──
-    if (model === 'gemini-3.1-pro') {
-        const res = await fetch('https://api.kie.ai/gemini-3.1-pro/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${apiKey}`,
-            },
-            body: JSON.stringify({
-                messages: [{ role: 'user', content: prompt }],
-                stream: false,
-                include_thoughts: true,
-                reasoning_effort: 'high',
-                max_tokens: 65536,
-            }),
-            signal: controller.signal,
-        });
-        if (!res.ok) {
-            const err = await res.text();
-            throw new Error(`KIE Gemini 3.1 Pro Error ${res.status}: ${err.substring(0, 300)}`);
-        }
-        const data = await res.json();
-        // OpenAI-compatible format may include thinking in content — strip it
-        let content = data.choices?.[0]?.message?.content ?? '';
-        // Some models wrap thinking in <thinking>...</thinking> or similar blocks
-        content = content.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
-        return content;
-    }
-
-    // ── Gemini 3 Flash via KIE (Gemini-native format) ──
-    if (model === 'gemini-3-flash') {
-        const res = await fetch('https://api.kie.ai/gemini/v1/models/gemini-3-flash-v1betamodels:generateContent', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${apiKey}`,
-            },
-            body: JSON.stringify({
-                stream: false,
-                contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                generationConfig: {
-                    maxOutputTokens: 65536,
-                    thinkingConfig: {
-                        includeThoughts: true,
-                        thinkingLevel: 'high',
-                    },
+        // ── GPT 5.4 via KIE (Codex Responses API) ──
+        if (model === 'gpt-5-4') {
+            const res = await fetch('https://api.kie.ai/codex/v1/responses', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${apiKey}`,
                 },
+                body: JSON.stringify({
+                    model: 'gpt-5-4',
+                    stream: false,
+                    input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }],
+                    reasoning: { effort: 'high' },
+                }),
+                signal: controller.signal,
+            });
+            if (!res.ok) {
+                const err = await res.text();
+                throw new Error(`KIE GPT 5.4 Error ${res.status}: ${err.substring(0, 300)}`);
+            }
+            const data = await res.json();
+            // Response format: output[].type === 'message' → content[].type === 'output_text'
+            if (Array.isArray(data.output)) {
+                const msg = data.output.find((o: any) => o.type === 'message');
+                if (msg && Array.isArray(msg.content)) {
+                    return msg.content
+                        .filter((c: any) => c.type === 'output_text')
+                        .map((c: any) => c.text)
+                        .join('\n')
+                        .trim();
+                }
+            }
+            return '';
+        }
+
+        // ── Gemini 3.1 Pro via KIE (OpenAI-compatible format) ──
+        if (model === 'gemini-3.1-pro') {
+            const res = await fetch('https://api.kie.ai/gemini-3.1-pro/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${apiKey}`,
+                },
+                body: JSON.stringify({
+                    messages: [{ role: 'user', content: prompt }],
+                    stream: false,
+                    include_thoughts: true,
+                    reasoning_effort: 'high',
+                    max_tokens: 65536,
+                }),
+                signal: controller.signal,
+            });
+            if (!res.ok) {
+                const err = await res.text();
+                throw new Error(`KIE Gemini 3.1 Pro Error ${res.status}: ${err.substring(0, 300)}`);
+            }
+            const data = await res.json();
+            // OpenAI-compatible format may include thinking in content — strip it
+            let content = data.choices?.[0]?.message?.content ?? '';
+            // Some models wrap thinking in <thinking>...</thinking> or similar blocks
+            content = content.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
+            return content;
+        }
+
+        // ── Gemini 3 Flash via KIE (Gemini-native format) ──
+        if (model === 'gemini-3-flash') {
+            const res = await fetch('https://api.kie.ai/gemini/v1/models/gemini-3-flash-v1betamodels:generateContent', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${apiKey}`,
+                },
+                body: JSON.stringify({
+                    stream: false,
+                    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        maxOutputTokens: 65536,
+                        thinkingConfig: {
+                            includeThoughts: true,
+                            thinkingLevel: 'high',
+                        },
+                    },
+                }),
+                signal: controller.signal,
+            });
+            if (!res.ok) {
+                const err = await res.text();
+                throw new Error(`KIE Gemini 3 Flash Error ${res.status}: ${err.substring(0, 300)}`);
+            }
+            const data = await res.json();
+            // Gemini format: candidates[0].content.parts[].text
+            // IMPORTANT: Filter out thinking/thought parts — only keep actual response text
+            const parts = data.candidates?.[0]?.content?.parts;
+            if (Array.isArray(parts)) {
+                return parts
+                    .filter((p: any) => p.text && !p.thought)
+                    .map((p: any) => p.text)
+                    .join('\n') || '';
+            }
+            return '';
+        }
+
+        // ── Claude models via KIE (Claude Messages API) ──
+        const res = await fetch('https://api.kie.ai/claude/v1/messages', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+                model,
+                messages: [{ role: 'user', content: prompt }],
+                max_tokens: 65536,
+                thinkingFlag: true,
+                stream: false,
             }),
             signal: controller.signal,
         });
         if (!res.ok) {
             const err = await res.text();
-            throw new Error(`KIE Gemini 3 Flash Error ${res.status}: ${err.substring(0, 300)}`);
+            throw new Error(`KIE Claude Error ${res.status}: ${err.substring(0, 300)}`);
         }
         const data = await res.json();
-        // Gemini format: candidates[0].content.parts[].text
-        // IMPORTANT: Filter out thinking/thought parts — only keep actual response text
-        const parts = data.candidates?.[0]?.content?.parts;
-        if (Array.isArray(parts)) {
-            return parts
-                .filter((p: any) => p.text && !p.thought)
-                .map((p: any) => p.text)
-                .join('\n') || '';
+        // Claude API returns content as array of blocks
+        if (Array.isArray(data.content)) {
+            const textBlock = data.content.find((b: any) => b.type === 'text');
+            if (textBlock?.text) return textBlock.text;
+            return data.content
+                .filter((b: any) => b.type === 'text')
+                .map((b: any) => b.text)
+                .join('\n');
         }
-        return '';
-    }
-
-    // ── Claude models via KIE (Claude Messages API) ──
-    const res = await fetch('https://api.kie.ai/claude/v1/messages', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-            model,
-            messages: [{ role: 'user', content: prompt }],
-            max_tokens: 65536,
-            thinkingFlag: true,
-            stream: false,
-        }),
-        signal: controller.signal,
-    });
-    if (!res.ok) {
-        const err = await res.text();
-        throw new Error(`KIE Claude Error ${res.status}: ${err.substring(0, 300)}`);
-    }
-    const data = await res.json();
-    // Claude API returns content as array of blocks
-    if (Array.isArray(data.content)) {
-        const textBlock = data.content.find((b: any) => b.type === 'text');
-        if (textBlock?.text) return textBlock.text;
-        return data.content
-            .filter((b: any) => b.type === 'text')
-            .map((b: any) => b.text)
-            .join('\n');
-    }
-    return typeof data.content === 'string' ? data.content : '';
+        return typeof data.content === 'string' ? data.content : '';
 
     } finally {
         clearTimeout(timeout);
@@ -1742,7 +1742,7 @@ function _splitPhraseWithinLine(text: string, targetMin = 35, targetMax = 60): s
 
         const splitAt = candidates.reduce((best, current) =>
             Math.abs(current - target) < Math.abs(best - target) ? current : best,
-        candidates[0]);
+            candidates[0]);
 
         const piece = chars.slice(start, splitAt).join('').trim();
         if (!piece) return [normalized];
@@ -2312,7 +2312,7 @@ function _splitLongSubtitleEntries(
 
             const splitAt = candidates.reduce((best, current) =>
                 Math.abs(current - target) < Math.abs(best - target) ? current : best,
-            candidates[0]);
+                candidates[0]);
 
             const piece = cleanText(chars.slice(start, splitAt).join(''));
             if (!piece) return [normalized];
@@ -2368,10 +2368,10 @@ function _splitLongSubtitleEntries(
     return result;
 }
 
- function _assessSubtitleTimingQuality(
+function _assessSubtitleTimingQuality(
     subtitles: { text: string; start: number; end: number }[],
     audioDuration?: number
- ): { suspicious: boolean; score: number; reasons: string[] } {
+): { suspicious: boolean; score: number; reasons: string[] } {
     if (!subtitles || subtitles.length === 0) {
         return { suspicious: true, score: 0, reasons: ['empty_subtitles'] };
     }
@@ -2417,15 +2417,15 @@ function _splitLongSubtitleEntries(
         score,
         reasons,
     };
- }
+}
 
- export async function generateSubtitlesWithFallback(
+export async function generateSubtitlesWithFallback(
     originalScript: string,
     whisperSegments: any[],
     audioDuration?: number,
     debugContext?: { runId?: string; sceneIndex?: number; sceneText?: string },
     abortSignal?: AbortSignal
- ): Promise<{ text: string; start: number; end: number }[]> {
+): Promise<{ text: string; start: number; end: number }[]> {
     const candidates: {
         name: string;
         subtitles: { text: string; start: number; end: number }[];
@@ -2507,7 +2507,7 @@ function _splitLongSubtitleEntries(
     candidates.sort((a, b) => b.score - a.score);
     console.warn('[Subtitle] Using best available fallback:', candidates[0]?.name, candidates[0]?.reasons || []);
     return finish(candidates[0]?.name || 'none', candidates[0]?.subtitles || []);
- }
+}
 
 /**
  * Legacy Gemini-based subtitle refinement (kept as fallback).

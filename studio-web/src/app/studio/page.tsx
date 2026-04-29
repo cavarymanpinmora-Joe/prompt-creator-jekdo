@@ -473,10 +473,10 @@ export default function IdeatorPage() {
             const ideatorSystem = currentPersona?.ideatorPrompt || "คุณคือผู้เชี่ยวชาญคิดหัวข้อคลิป YouTube";
 
             const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
-                '5-8': { min: 4400, max: 7000, label: '5-8 นาที' },
-                '8-12': { min: 7000, max: 10400, label: '8-12 นาที' },
-                '12-18': { min: 10400, max: 15700, label: '12-18 นาที' },
-                '20-25': { min: 17400, max: 21700, label: '20-25 นาที' }
+                '5-8': { min: 4750, max: 7600, label: '5-8 นาที' },
+                '8-12': { min: 7600, max: 11400, label: '8-12 นาที' },
+                '12-18': { min: 11400, max: 17100, label: '12-18 นาที' },
+                '20-25': { min: 19000, max: 23750, label: '20-25 นาที' }
             };
 
             const len = LENGTH_MAP[length];
@@ -574,10 +574,10 @@ ${lengthInstruction}
         setError("");
         try {
             const LENGTH_MAP: Record<string, { min: number, max: number, label: string }> = {
-                '5-8': { min: 4400, max: 7000, label: '5-8 นาที' },
-                '8-12': { min: 7000, max: 10400, label: '8-12 นาที' },
-                '12-18': { min: 10400, max: 15700, label: '12-18 นาที' },
-                '20-25': { min: 17400, max: 21700, label: '20-25 นาที' }
+                '5-8': { min: 4750, max: 7600, label: '5-8 นาที' },
+                '8-12': { min: 7600, max: 11400, label: '8-12 นาที' },
+                '12-18': { min: 11400, max: 17100, label: '12-18 นาที' },
+                '20-25': { min: 19000, max: 23750, label: '20-25 นาที' }
             };
             let lengthInstruction = "ความยาวที่ต้องการ: ไม่ระบุ";
             if (length && LENGTH_MAP[length]) {
