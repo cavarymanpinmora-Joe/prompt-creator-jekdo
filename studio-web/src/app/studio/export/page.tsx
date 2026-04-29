@@ -349,21 +349,15 @@ export default function ExportPage() {
                 if (!chunk.audioBlob) continue;
                 if (!forceRegenerate && chunk.subtitles && chunk.subtitles.length > 0) continue;
 
-                let subtitles;
                 if (subtitleProvider === 'force-align') {
-                    try {
-                        const audioDuration = chunk.audioDuration || await getAudioDuration(chunk.audioBlob);
-                        subtitles = await forceAlignSubtitles(chunk.audioBlob, chunk.text, audioDuration, {
-                            runId,
-                            sceneIndex: i,
-                            sceneText: chunk.text,
-                        }, signal);
-                    } catch (alignError) {
-                        console.warn('[Subtitle] Force Align failed, falling back to Whisper:', alignError);
-                    }
-                }
-
-                if (!subtitles) {
+                    const audioDuration = chunk.audioDuration || await getAudioDuration(chunk.audioBlob);
+                    const subtitles = await forceAlignSubtitles(chunk.audioBlob, chunk.text, audioDuration, {
+                        runId,
+                        sceneIndex: i,
+                        sceneText: chunk.text,
+                    }, signal);
+                    useStudioStore.getState().updateChunk(i, { subtitles });
+                } else {
                     // VAD-chunked Whisper -> segment-proportional alignment.
                     const whisperSegments = await transcribeAudio(chunk.audioBlob, {
                         runId,
@@ -373,13 +367,13 @@ export default function ExportPage() {
                     const audioDuration = whisperSegments.length > 0
                         ? Math.max(...whisperSegments.map((s: any) => s.end))
                         : undefined;
-                    subtitles = await generateSubtitlesWithFallback(chunk.text, whisperSegments, audioDuration, {
+                    const subtitles = await generateSubtitlesWithFallback(chunk.text, whisperSegments, audioDuration, {
                         runId,
                         sceneIndex: i,
                         sceneText: chunk.text,
                     }, signal);
+                    useStudioStore.getState().updateChunk(i, { subtitles });
                 }
-                useStudioStore.getState().updateChunk(i, { subtitles });
                 processed++;
                 setSubsProgress(Math.round((processed / totalToProcess) * 100));
 
@@ -413,24 +407,18 @@ export default function ExportPage() {
             useStudioStore.getState().updateChunk(sceneIndex, { subtitles: [] });
             setSubsProgress(10);
 
-            let subtitles;
             if (subtitleProvider === 'force-align') {
-                try {
-                    const audioDuration = chunk.audioDuration || await getAudioDuration(chunk.audioBlob);
-                    subtitles = await forceAlignSubtitles(chunk.audioBlob, chunk.text, audioDuration, { runId, sceneIndex, sceneText: chunk.text }, signal);
-                    setSubsProgress(80);
-                } catch (alignError) {
-                    console.warn('[Subtitle] Force Align failed, falling back to Whisper:', alignError);
-                }
-            }
-
-            if (!subtitles) {
+                const audioDuration = chunk.audioDuration || await getAudioDuration(chunk.audioBlob);
+                const subtitles = await forceAlignSubtitles(chunk.audioBlob, chunk.text, audioDuration, { runId, sceneIndex, sceneText: chunk.text }, signal);
+                setSubsProgress(80);
+                useStudioStore.getState().updateChunk(sceneIndex, { subtitles });
+            } else {
                 const whisperSegments = await transcribeAudio(chunk.audioBlob, { runId, sceneIndex, sceneText: chunk.text }, signal);
                 setSubsProgress(50);
                 const audioDuration = whisperSegments.length > 0 ? Math.max(...whisperSegments.map((s: any) => s.end)) : undefined;
-                subtitles = await generateSubtitlesWithFallback(chunk.text, whisperSegments, audioDuration, { runId, sceneIndex, sceneText: chunk.text }, signal);
+                const subtitles = await generateSubtitlesWithFallback(chunk.text, whisperSegments, audioDuration, { runId, sceneIndex, sceneText: chunk.text }, signal);
+                useStudioStore.getState().updateChunk(sceneIndex, { subtitles });
             }
-            useStudioStore.getState().updateChunk(sceneIndex, { subtitles });
             setSubsProgress(100);
             setTimeout(() => setSubsProgress(0), 3000);
         } catch (e: unknown) {

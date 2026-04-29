@@ -2,7 +2,7 @@ import os
 import re
 import tempfile
 import time
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import torch
 import torchaudio
@@ -80,6 +80,11 @@ def split_phrases(script: str, max_chars: int = 46) -> List[str]:
     return phrases or ([script] if script else [])
 
 
+def normalize_symbols(text: str, vocab: dict, delimiter: str) -> List[str]:
+    normalized = clean_script(text).lower().replace(" ", delimiter)
+    return [ch for ch in normalized if ch in vocab]
+
+
 def load_audio(path: str):
     waveform, sample_rate = torchaudio.load(path)
     if waveform.shape[0] > 1:
@@ -117,7 +122,70 @@ def segment_to_words(segments: List[TimedSegment]) -> List[TimedWord]:
     return words
 
 
-def try_ctc_align(audio_path: str, script: str, duration: float) -> Optional[List[TimedWord]]:
+def build_words_from_char_spans(script: str, char_spans: List[Tuple[str, float, float]], vocab: dict, delimiter: str) -> List[TimedWord]:
+    words: List[TimedWord] = []
+    tokens = [token for token in clean_script(script).split() if token.strip()]
+    cursor = 0
+    for token in tokens:
+        symbol_count = len([ch for ch in normalize_symbols(token, vocab, delimiter) if ch != delimiter])
+        if symbol_count <= 0:
+            continue
+        token_spans = char_spans[cursor : cursor + symbol_count]
+        cursor += symbol_count
+        if not token_spans:
+            continue
+        words.append(
+            TimedWord(
+                word=token,
+                start=round(token_spans[0][1], 3),
+                end=round(token_spans[-1][2], 3),
+            )
+        )
+    return words
+
+
+def char_spans_to_segments(script: str, char_spans: List[Tuple[str, float, float]], duration: float, vocab: dict, delimiter: str) -> List[TimedSegment]:
+    phrases = split_phrases(script)
+    if not char_spans or not phrases:
+        return proportional_segments(script, duration)
+
+    phrase_counts = [
+        len([ch for ch in normalize_symbols(phrase, vocab, delimiter) if ch != delimiter])
+        for phrase in phrases
+    ]
+    total_count = sum(phrase_counts)
+    if total_count <= 0:
+        return proportional_segments(script, duration)
+
+    total_spans = len(char_spans)
+    consumed = 0
+    segments: List[TimedSegment] = []
+    for index, phrase in enumerate(phrases):
+        count = phrase_counts[index]
+        if count <= 0:
+            continue
+
+        start_idx = min(total_spans - 1, consumed)
+        if index == len(phrases) - 1:
+            end_idx = total_spans - 1
+        else:
+            consumed += count
+            end_idx = min(total_spans - 1, max(start_idx, consumed - 1))
+
+        segments.append(
+            TimedSegment(
+                text=phrase,
+                start=round(char_spans[start_idx][1], 3),
+                end=round(max(char_spans[start_idx][1] + 0.25, char_spans[end_idx][2]), 3),
+            )
+        )
+        if index != len(phrases) - 1:
+            consumed = end_idx + 1
+
+    return segments or proportional_segments(script, duration)
+
+
+def try_ctc_align(audio_path: str, script: str, duration: float) -> Optional[Tuple[List[TimedWord], List[Tuple[str, float, float]]]]:
     proc, ctc_model = get_model()
     tokenizer = getattr(proc, "tokenizer", None)
     if tokenizer is None:
@@ -127,8 +195,8 @@ def try_ctc_align(audio_path: str, script: str, duration: float) -> Optional[Lis
     delimiter = getattr(tokenizer, "word_delimiter_token", "|") or "|"
     blank_id = getattr(tokenizer, "pad_token_id", 0) or 0
 
-    transcript = clean_script(script).lower().replace(" ", delimiter)
-    token_ids = [vocab[ch] for ch in transcript if ch in vocab and vocab[ch] != blank_id]
+    transcript_symbols = normalize_symbols(script, vocab, delimiter)
+    token_ids = [vocab[ch] for ch in transcript_symbols if vocab[ch] != blank_id]
     if not token_ids:
         return None
 
@@ -168,47 +236,9 @@ def try_ctc_align(audio_path: str, script: str, duration: float) -> Optional[Lis
         (id_to_token.get(token_id, ""), start * seconds_per_frame, max(end + 1, start + 1) * seconds_per_frame)
         for token_id, start, end in spans
     ]
-
-    words: List[TimedWord] = []
-    current = ""
-    start_time = None
-    end_time = None
-    for token, start, end in timed_chars:
-        if token == delimiter:
-            if current and start_time is not None and end_time is not None:
-                words.append(TimedWord(word=current, start=round(start_time, 3), end=round(end_time, 3)))
-            current = ""
-            start_time = None
-            end_time = None
-            continue
-        if start_time is None:
-            start_time = start
-        current += token
-        end_time = end
-    if current and start_time is not None and end_time is not None:
-        words.append(TimedWord(word=current, start=round(start_time, 3), end=round(end_time, 3)))
-
-    return words or None
-
-
-def words_to_segments(script: str, words: List[TimedWord], duration: float) -> List[TimedSegment]:
-    phrases = split_phrases(script)
-    if not words:
-        return proportional_segments(script, duration)
-
-    total_chars = sum(max(1, len(p.replace(" ", ""))) for p in phrases) or 1
-    total_words = len(words)
-    cursor = 0
-    segments: List[TimedSegment] = []
-    for index, phrase in enumerate(phrases):
-        weight = max(1, len(phrase.replace(" ", ""))) / total_chars
-        count = total_words - cursor if index == len(phrases) - 1 else max(1, round(total_words * weight))
-        slice_words = words[cursor : min(total_words, cursor + count)]
-        cursor += count
-        if not slice_words:
-            continue
-        segments.append(TimedSegment(text=phrase, start=slice_words[0].start, end=slice_words[-1].end))
-    return segments or proportional_segments(script, duration)
+    char_spans = [item for item in timed_chars if item[0] and item[0] != delimiter]
+    words = build_words_from_char_spans(script, char_spans, vocab, delimiter)
+    return (words, char_spans) if char_spans else None
 
 
 @app.get("/health")
@@ -230,14 +260,19 @@ async def align(audio: UploadFile = File(...), script: str = Form(...), language
 
     try:
         _, duration = load_audio(audio_path)
-        words = try_ctc_align(audio_path, cleaned, duration)
+        aligned = try_ctc_align(audio_path, cleaned, duration)
         method = "ctc"
-        if not words:
+        if not aligned:
             segments = proportional_segments(cleaned, duration)
             words = segment_to_words(segments)
             method = "proportional_fallback"
         else:
-            segments = words_to_segments(cleaned, words, duration)
+            words, char_spans = aligned
+            proc, _ = get_model()
+            tokenizer = getattr(proc, "tokenizer", None)
+            vocab = tokenizer.get_vocab() if tokenizer is not None else {}
+            delimiter = getattr(tokenizer, "word_delimiter_token", "|") or "|"
+            segments = char_spans_to_segments(cleaned, char_spans, duration, vocab, delimiter)
 
         return AlignResponse(
             words=words,

@@ -421,7 +421,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                                     placeholder="http://your-render-server:8765"
                                     className="w-full bg-[#0d1117] border border-slate-700 rounded-xl px-4 py-3 placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50"
                                 />
-                                <p className="text-xs text-slate-500 mt-2">Calls POST /api/align. If it fails, the app falls back to Whisper automatically.</p>
+                                <p className="text-xs text-slate-500 mt-2">Calls POST /api/align. Errors are shown directly while testing Force Alignment.</p>
                             </div>
                         )}
                         <label className="block text-slate-400 mb-3">เลือกแบบ Provider</label>
