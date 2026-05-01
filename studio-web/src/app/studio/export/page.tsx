@@ -934,7 +934,7 @@ export default function ExportPage() {
                 bgmOutroDelay: outroDuration || 0,
                 overlayOpacity: overlayEnabled ? (overlayOpacity / 100 || 0.5) : 0,
                 enableDarkStrip: shortMode ? enableDarkStrip : undefined,
-                skipGdriveUpload: window.location.hostname !== 'localhost',
+                skipGdriveUpload: process.env.NEXT_PUBLIC_ENABLE_GDRIVE !== 'true',
             }));
             const renderEndpoint = shortMode ? '/render-shorts' : '/render';
             const fetchUrl = `${CLOUD_RENDER_API}${renderEndpoint}`;
