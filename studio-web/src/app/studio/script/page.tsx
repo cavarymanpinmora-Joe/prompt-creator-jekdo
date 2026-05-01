@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Scroll, Loader2, ArrowLeft, ArrowRight } from "lucide-react";
+import { Scroll, Loader2, ArrowLeft, ArrowRight, ClipboardPaste, Sparkles, Info, ChevronDown, ChevronUp } from "lucide-react";
 import { useStudioStore, useSettingsStore, usePersonaStore, SceneChunk, VisualCue } from "@/lib/store";
 import { callAI, getActiveTextAIConfig, HARDCODED_SCRIPT_RULES, cleanScriptOutput, countScriptChars, expandScript, generateLongScriptParts } from "@/lib/api";
 import LoadingOverlay from "@/components/LoadingOverlay";
@@ -94,6 +94,9 @@ export default function ScriptPage() {
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [scriptMode, setScriptMode] = useState<'ai' | 'paste'>('ai');
+    const [pasteText, setPasteText] = useState("");
+    const [showGuide, setShowGuide] = useState(true);
 
     const personaNames = Object.keys(studioPersonas);
     const currentPersona = studioPersonas[activeStudioPersona];
@@ -228,10 +231,18 @@ ${lengthInstruction}
         }
     }
 
+    function handlePasteConfirm() {
+        if (!pasteText.trim()) return setError("กรุณาวางบทก่อน");
+        setError("");
+        const cleaned = pasteText.trim();
+        setScriptText(cleaned);
+        const chunks = parseScript(cleaned);
+        setParsedChunks(chunks);
+    }
+
     function goNext() {
         if (!scriptText) return;
         const newChunks = parseScript(scriptText);
-        // Preserve existing chunks if text is exactly the same to prevent losing audio/image state
         const updatedChunks = newChunks.map((newChunk, i) => {
             const oldChunk = parsedChunks[i];
             if (oldChunk && oldChunk.text === newChunk.text && oldChunk.cue === newChunk.cue) {
@@ -248,10 +259,37 @@ ${lengthInstruction}
         <div className="step-panel min-h-[calc(100vh-132px)] pt-4">
             <div className="grid min-h-[calc(100vh-148px)] items-start gap-6 xl:grid-cols-[minmax(300px,1.5fr)_minmax(0,3.5fr)] xl:items-stretch">
                 <div className="space-y-4 xl:sticky xl:top-24">
+                    {/* ── Tab Toggle: AI vs Paste ── */}
+                    <div className="flex rounded-2xl border border-white/10 bg-white/[0.04] p-1 gap-1">
+                        <button
+                            onClick={() => setScriptMode('ai')}
+                            className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all ${
+                                scriptMode === 'ai'
+                                    ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-500/20'
+                                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                            }`}
+                        >
+                            <Sparkles size={14} /> สร้างด้วย AI
+                        </button>
+                        <button
+                            onClick={() => setScriptMode('paste')}
+                            className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all ${
+                                scriptMode === 'paste'
+                                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-500/20'
+                                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                            }`}
+                        >
+                            <ClipboardPaste size={14} /> วางบทเอง
+                        </button>
+                    </div>
+
                     <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+                        {scriptMode === 'ai' ? (
+                        /* ── AI Mode ── */
+                        <>
                         <div>
                             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Script Setup</div>
-                            <h2 className="mt-2 text-xl font-bold text-white">ตั้งค่าก่อนให้ AI เขียนบท</h2>                            
+                            <h2 className="mt-2 text-xl font-bold text-white">ตั้งค่าก่อนให้ AI เขียนบท</h2>
                         </div>
 
                         <div className="mt-5 space-y-4">
@@ -299,6 +337,90 @@ ${lengthInstruction}
                                 {loading ? <><Loader2 size={16} className="animate-spin" /> กำลังสร้างบท...</> : <><Scroll size={16} /> สร้างบท</>}
                             </button>
                         </div>
+                        </>
+                        ) : (
+                        /* ── Paste Mode ── */
+                        <>
+                        <div>
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-400">Paste Script</div>
+                            <h2 className="mt-2 text-xl font-bold text-white">วางบทที่สร้างจากภายนอก</h2>
+                            <p className="mt-1 text-xs text-slate-500">Copy บทจาก ChatGPT หรือเว็บอื่น แล้ววางที่ช่องด้านขวา</p>
+                        </div>
+
+                        <div className="mt-5 space-y-4">
+                            {/* ── Collapsible Format Guide ── */}
+                            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5">
+                                <button
+                                    onClick={() => setShowGuide(!showGuide)}
+                                    className="flex w-full items-center justify-between px-4 py-3 text-sm font-semibold text-emerald-300 hover:text-emerald-200 transition"
+                                >
+                                    <span className="flex items-center gap-2"><Info size={14} /> คำแนะนำรูปแบบบทที่จำเป็น</span>
+                                    {showGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                </button>
+                                {showGuide && (
+                                <div className="px-4 pb-4 space-y-3">
+                                    <div className="rounded-xl bg-black/30 p-3">
+                                        <div className="text-[11px] font-bold text-amber-400 mb-1.5">✅ 1. แบ่งหัวข้อด้วย [ON-SCREEN TEXT]</div>
+                                        <p className="text-[11px] leading-5 text-slate-400">ใช้แบ่งเนื้อหาแต่ละข้อ — ระบบจะตัด scene ตาม tag นี้</p>
+                                        <code className="mt-1.5 block rounded-lg bg-black/50 px-3 py-2 text-[10px] text-emerald-300 font-mono">[ON-SCREEN TEXT: 1. หัวข้อแรก]</code>
+                                    </div>
+                                    <div className="rounded-xl bg-black/30 p-3">
+                                        <div className="text-[11px] font-bold text-amber-400 mb-1.5">✅ 2. ใส่ B-ROLL เพื่อสร้างภาพประกอบ</div>
+                                        <p className="text-[11px] leading-5 text-slate-400">แทรกไว้ระหว่างเนื้อหา — ระบบจะดึง prompt ไปสร้างภาพอัตโนมัติ ให้เขียนเป็นภาษาอังกฤษ</p>
+                                        <code className="mt-1.5 block rounded-lg bg-black/50 px-3 py-2 text-[10px] text-emerald-300 font-mono whitespace-pre-wrap">[B-ROLL: Thai man sitting alone in dark room checking phone, cinematic 8K]</code>
+                                    </div>
+                                    <div className="rounded-xl bg-black/30 p-3">
+                                        <div className="text-[11px] font-bold text-amber-400 mb-1.5">✅ 3. ใช้ ...... สำหรับ Long Pause</div>
+                                        <p className="text-[11px] leading-5 text-slate-400">วางบรรทัดเดี่ยว <code className="text-emerald-300">......</code> (6 จุด) ระหว่าง section เพื่อให้ TTS หยุดพักยาว</p>
+                                    </div>
+                                    <div className="rounded-xl bg-black/30 p-3">
+                                        <div className="text-[11px] font-bold text-red-400 mb-1.5">❌ สิ่งที่ห้ามมี</div>
+                                        <ul className="text-[11px] leading-5 text-slate-400 space-y-1">
+                                            <li>• ห้ามมี Markdown เช่น <code className="text-red-300"># ## ** ```</code></li>
+                                            <li>• ห้ามมีข้อความ meta เช่น &quot;หมายเหตุ...&quot; &quot;กำลังเขียนต่อ...&quot;</li>
+                                            <li>• ห้ามเว้น 2 บรรทัดติดกัน (TTS จะ pause นานเกิน)</li>
+                                            <li>• ห้ามบรรทัดยาวเกิน 50 ตัวอักษร (ตัดเป็นบรรทัดสั้นๆ)</li>
+                                        </ul>
+                                    </div>
+                                    <div className="rounded-xl bg-black/30 p-3">
+                                        <div className="text-[11px] font-bold text-sky-400 mb-1.5">📋 โครงสร้างตัวอย่าง</div>
+                                        <pre className="text-[10px] leading-5 text-slate-400 font-mono whitespace-pre-wrap">{`ประโยค Hook เปิดเรื่อง
+ดึงดูดคนดูให้อยากดูต่อครับ
+
+......
+
+ยินดีต้อนรับเข้าสู่ช่อง...
+
+[ON-SCREEN TEXT: 1. หัวข้อแรก]
+
+เนื้อหาข้อ 1...
+
+[B-ROLL: prompt ภาพ EN]
+
+เนื้อหาต่อ...
+
+......
+
+[ON-SCREEN TEXT: 2. หัวข้อสอง]
+
+เนื้อหาข้อ 2...`}</pre>
+                                    </div>
+                                </div>
+                                )}
+                            </div>
+
+                            {error && <p className="text-sm text-red-400">{error}</p>}
+
+                            <button
+                                onClick={handlePasteConfirm}
+                                disabled={!pasteText.trim()}
+                                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50"
+                            >
+                                <ClipboardPaste size={16} /> ยืนยันบท
+                            </button>
+                        </div>
+                        </>
+                        )}
                     </div>
 
                     <div className="studio-nav-row">
@@ -330,13 +452,28 @@ ${lengthInstruction}
                             />
                             </div>
                         </>
+                    ) : scriptMode === 'paste' ? (
+                        /* ── Paste Textarea (right panel) ── */
+                        <div className="rounded-[24px] border border-emerald-500/20 bg-white/[0.04] p-4 shadow-[0_16px_50px_rgba(0,0,0,0.16)] xl:flex xl:h-full xl:flex-col">
+                            <div className="mb-3 flex items-center justify-between">
+                                <span className="text-sm font-semibold text-emerald-300">📋 วางบทที่นี่</span>
+                                <span className="text-[11px] text-slate-500">{pasteText.length.toLocaleString()} ตัวอักษร</span>
+                            </div>
+                            <textarea
+                                rows={18}
+                                value={pasteText}
+                                onChange={(e) => setPasteText(e.target.value)}
+                                placeholder={"Copy บทจาก ChatGPT แล้ววางที่นี่...\n\nตัวอย่าง:\nคุณไม่ใช่คนเห็นแก่ตัว\nถ้าคุณปฏิเสธคนที่กำลังยื่นมือเข้ามาในกระเป๋าคุณ\n\n......\n\n[ON-SCREEN TEXT: 1. หัวข้อแรก]\n\nเนื้อหาข้อ 1...\n\n[B-ROLL: Thai man in dark room, cinematic 8K]"}
+                                className="custom-scrollbar min-h-[440px] w-full rounded-[20px] border border-emerald-500/10 bg-[#0a0a14] px-5 py-4 font-mono text-[12px] leading-6 text-white/90 shadow-inner shadow-black/30 focus:outline-none focus:border-emerald-400/70 xl:min-h-0 xl:flex-1"
+                            />
+                        </div>
                     ) : (
                         <div className="rounded-[24px] border border-dashed border-white/12 bg-white/[0.03] p-8 text-center shadow-[0_16px_50px_rgba(0,0,0,0.12)]">
                             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-300">
                                 <Scroll size={24} />
                             </div>
                             <h3 className="mt-4 text-xl font-bold text-white">ยังไม่มีสคริปต์ที่สร้างไว้</h3>
-                            <p className="mt-2 text-sm leading-6 text-slate-400">กรอกหัวข้อทางซ้ายแล้วกด `สร้างบท` เพื่อให้ AI สร้างสคริปต์ จากนั้นผลลัพธ์จะมาแสดงในฝั่งนี้ทั้งหมด</p>
+                            <p className="mt-2 text-sm leading-6 text-slate-400">กรอกหัวข้อทางซ้ายแล้วกด &quot;สร้างบท&quot; เพื่อให้ AI สร้างสคริปต์ หรือสลับไปแท็บ &quot;วางบทเอง&quot; เพื่อ paste บทจากภายนอก</p>
                         </div>
                     )}
                 </div>
