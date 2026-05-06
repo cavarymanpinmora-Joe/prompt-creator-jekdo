@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+Thumbs.db
+.env
+.vscode/
+.idea/
+*.log
+Shorty_V61_windows/
+Video-Custom/
+
+studio-web/*.json
+

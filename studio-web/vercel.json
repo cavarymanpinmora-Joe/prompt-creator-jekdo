@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/render-proxy/:path*",
+      "destination": "http://34.87.147.12:3001/:path*"
+    }
+  ]
+}

@@ -1,0 +1,226 @@
+/* --- On-Screen Text Editor (Director Mode) --- */
+
+.scene-preview-wrapper {
+    position: relative;
+    width: 100%;
+    flex-shrink: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: #000;
+}
+
+.scene-preview-wrapper .scene-thumbnail {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
+.ost-draggable {
+    position: absolute;
+    color: white;
+    font-weight: 700;
+    text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.8);
+    cursor: grab;
+    user-select: none;
+    padding: 4px 10px;
+    border: 2px dashed rgba(255, 255, 255, 0.5);
+    border-radius: 4px;
+    white-space: normal;
+    word-wrap: break-word;
+    z-index: 10;
+    max-width: 80%;
+    background: rgba(0, 0, 0, 0.25);
+    line-height: 1.3;
+    isolation: isolate;
+}
+
+.ost-draggable:hover {
+    border-color: #6366f1;
+    background: rgba(99, 102, 241, 0.2);
+}
+
+.ost-draggable:active {
+    cursor: grabbing;
+    border-color: #34d399;
+    background: rgba(52, 211, 153, 0.2);
+}
+
+.ost-draggable::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 4px 10px;
+    font: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+    white-space: pre-line;
+    color: transparent;
+    pointer-events: none;
+    opacity: 0;
+}
+
+.ost-effect-glow {
+    color: #fffdf6;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.88), 0 0 10px rgba(255, 231, 168, 0.18);
+}
+
+.ost-effect-glow::after {
+    color: rgba(255, 219, 128, 0.58);
+    filter: blur(8px);
+    opacity: 0.72;
+}
+
+.ost-effect-shimmer {
+    color: #fffdf8;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 6px rgba(255, 240, 200, 0.08);
+}
+
+.ost-effect-shimmer::after {
+    background: linear-gradient(110deg, rgba(255, 255, 255, 0) 28%, rgba(255, 243, 199, 0.12) 43%, rgba(255, 253, 240, 0.88) 50%, rgba(255, 227, 150, 0.26) 57%, rgba(255, 255, 255, 0) 72%);
+    background-size: 220% 100%;
+    background-position: 130% 50%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    opacity: 0.95;
+    animation: ostShimmerSweep 3.6s ease-in-out infinite;
+}
+
+@keyframes ostShimmerSweep {
+
+    0%,
+    20% {
+        background-position: 130% 50%;
+    }
+
+    55% {
+        background-position: 50% 50%;
+    }
+
+    100% {
+        background-position: -130% 50%;
+    }
+}
+
+/* Breathing Glow Animation */
+.ost-breathing {
+    animation: breathingGlow 3s ease-in-out infinite;
+}
+
+@keyframes breathingGlow {
+
+    0%,
+    100% {
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    50% {
+        text-shadow: 0 0 20px rgba(255, 255, 255, 0.6),
+            0 0 40px rgba(255, 255, 255, 0.3),
+            2px 2px 4px rgba(0, 0, 0, 0.8);
+    }
+}
+
+.ost-glow-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem !important;
+    color: #94a3b8 !important;
+    cursor: pointer;
+}
+
+.ost-glow-label input[type="checkbox"] {
+    accent-color: #6366f1;
+}
+
+/* Controls */
+.ost-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    background: rgba(99, 102, 241, 0.08);
+    border-radius: 6px;
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    margin-bottom: 8px;
+}
+
+.ost-controls>label {
+    font-size: 0.8rem;
+    color: #6366f1;
+    font-weight: 600;
+}
+
+.ost-text-input {
+    font-size: 0.9rem;
+}
+
+.ost-options {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.ost-font-select {
+    width: 120px;
+    font-size: 0.85rem;
+}
+
+.ost-size-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem !important;
+    color: #94a3b8 !important;
+}
+
+.ost-effect-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem !important;
+    color: #94a3b8 !important;
+}
+
+.ost-effect-select {
+    width: 110px;
+    font-size: 0.8rem;
+}
+
+.ost-size-slider {
+    width: 80px;
+}
+
+.ost-size-value {
+    color: #f8fafc;
+    font-weight: 500;
+    min-width: 40px;
+}
+
+/* Director Mode layout adjustments */
+.scene-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background-color: #1e293b;
+    padding: 15px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+}
+
+.scene-details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.scene-details>label {
+    font-size: 0.8rem;
+    color: #6366f1;
+    font-weight: 600;
+    margin-top: 4px;
+}

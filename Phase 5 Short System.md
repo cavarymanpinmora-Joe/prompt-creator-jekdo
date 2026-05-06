@@ -1,0 +1,140 @@
+# 🎬 Phase 5: Short System — 1-Minute Short Automation
+
+> **เป้าหมาย:** สร้าง Short 1 นาทีจาก Main Video อัตโนมัติ — script → b-roll → render → upload  
+> **กลยุทธ์:** แยกปุ่ม "สร้าง Short Script" ออกจาก Packaging + ใช้ pipeline render เดิมทั้งหมด  
+> **Workflow:** สร้าง Main Video → Upload → กลับมากด Short Script → อัพ .zip → Render
+
+### 🏗️ Architecture
+
+```
+[Packaging Engine - กล่อง 3]
+    ↓ กด "🎬 สร้าง Short Script" (ปุ่มใหม่)
+    ↓
+[short_script.txt] ← structured format [LINE]/[BROLL]/[TEXT]
+    ↓ รวมใน .zip หรือ download แยก
+    ↓
+[Shorts Queue] ← อัพ .zip จาก GDrive
+    ↓
+[TTS] → [Whisper Timestamp] → [Image Gen] → [Render 9:16]
+         (ใช้ pipeline เดิมทั้งหมด)
+```
+
+---
+
+## ✅ Checklist ภาพรวม
+
+- [x] **Step 1:** แก้ Packaging — ตัด [1-Minute Short Script] ออก
+- [x] **Step 2:** เพิ่มปุ่ม "🎬 สร้าง Short Script" แยก
+- [ ] **Step 3:** แก้ Prompt กล่อง 3 → output `[LINE]` / `[BROLL]` / `[TEXT]`
+- [x] **Step 4:** สร้าง Shorts Queue UI (รับ .zip → parse → แสดงรายการ)
+- [x] **Step 5:** เพิ่ม Shorts Render Profile (1080×1920 vertical)
+- [ ] **Step 6:** ทดสอบ End-to-End
+
+---
+
+## 📋 Step 1 — แก้ Packaging ตัด Short Script ออก
+**ความยาก: ⭐☆☆☆☆ | เวลา: ~15 นาที**
+
+- [x] เปิดไฟล์ prompt ของ Packaging Engine (พบใน `store.ts` และ `api.ts`)
+- [x] หาส่วนที่ generate `[1-Minute Short Script]`
+- [x] ตัดออกจาก prompt ทั้งสองไฟล์ เปลี่ยนเลขข้อ 6 → 5
+- [ ] ทดสอบว่า Packaging ยัง output ส่วนอื่นครบ (titles, description, thumbnail, voice guide)
+
+> ✅ ผลลัพธ์: ปุ่ม "สร้าง Packaging" ไม่มี Short Script ใน output อีกต่อไป
+
+---
+
+## 📋 Step 2 — เพิ่มปุ่ม "สร้าง Short Script"
+**ความยาก: ⭐⭐☆☆☆ | เวลา: ~30 นาที**
+
+- [x] เพิ่มปุ่ม `🎬 สร้าง Short Script` ข้างปุ่ม "สร้าง Packaging" ใน UI (pink theme)
+- [x] ปุ่มนี้ call AI ด้วย short script prompt + format [LINE]/[BROLL]/[TEXT]
+- [x] Output เป็นไฟล์ `short_script.txt` — ปุ่ม download ใน UI
+- [x] แสดง preview โดย output section สี pink (bg-pink-900/10)
+
+> ✅ ผลลัพธ์: กดปุ่มได้ → ได้ `short_script.txt` พร้อมใช้
+
+---
+
+## 📋 Step 3 — แก้ Prompt กล่อง 3 (Short Script Prompt ใหม่)
+**ความยาก: ⭐⭐⭐☆☆ | เวลา: ~1 ชั่วโมง**
+
+> 💡 **นี่คือหัวใจหลัก** — prompt ต้องสร้าง structured output ที่ render engine อ่านได้
+
+- [x] ออกแบบ prompt ให้ output format `[LINE]` / `[BROLL]` / `[TEXT]` (ทำควบคูใน Step 2)
+- [x] กำหนด rules ใน prompt: `[BROLL]` ภาษาอังกฤษ ≤15 คำ, `[TEXT]` ภาษาไทย ≤5 คำ punchy
+- [ ] ทดสอบ quality ของ broll prompts กับ image gen จริง (ทดสอบ manual)
+- [ ] ทดสอบว่า trigger text สื่อความหมายได้ดี (ทดสอบ manual)
+
+> ✅ ผลลัพธ์: `short_script.txt` พร้อม structured data ครบทุกบรรทัด
+
+---
+
+## 📋 Step 4 — Shorts Queue UI
+**ความยาก: ⭐⭐⭐☆☆ | เวลา: ~1.5 ชั่วโมง**
+
+> 💡 ดึง .zip จาก GDrive → อัพเข้า Queue → กด Render
+
+- [x] สร้างหน้า `/studio/shorts-queue/page.tsx` + เพิ่มใน Sidebar (ไอคอน 📱)
+- [x] UI รับ .zip upload (drag-drop หรือ click) รองรับหลายไฟล์พร้อมกัน
+- [x] Parse `short_script.txt` จาก .zip → เพิ่มใน Queue + preview [LINE] lines
+- [x] ปุ่ม Render / ลบ / ขยาย Script + stats counter
+- [x] Status badge: pending / rendering / done / error + persist ใน localStorage
+
+> ✅ ผลลัพธ์: สามารถ batch render Short หลาย EP ได้จากหน้าเดียว
+
+---
+
+## 📋 Step 5 — Shorts Render Profile (9:16 Vertical)
+**ความยาก: ⭐⭐⭐⭐☆ | เวลา: ~2 ชั่วโมง**
+
+> 💡 ส่วนนี้ยากที่สุด — ต้องแก้ render engine ให้รู้จัก Shorts format
+
+- [x] เพิ่ม `POST /render-shorts` endpoint ใน `server.js` (1080×1920, vertical, enableSubs: false)
+- [x] `buildShortsScriptJson()` ใน `worker.js` — parse `short_script.txt` → scenes array อัตโนมัติ
+- [x] Trigger text ([TEXT]) → `onScreenText` เพิ่มใน scene: upper-center, fontSize 48, color #ffcc00
+- [x] `engine.js` Shorts profile: SCENE_GAP=0, FADE=0.4s ตัดทอน seamless
+- [x] Shorts Queue UI เชื่อม API จริง + poll `/status/:jobId` ทุก 4s + ปุ่ม download MP4
+- [ ] ทดสอบ render ≤60 วิ (YouTube Shorts limit)
+- [ ] ทดสอบ crop/fit ภาพ horizontal → vertical ไม่ให้ตัดส่วนสำคัญ
+
+> ✅ ผลลัพธ์: render engine สร้าง .mp4 vertical 9:16 ได้
+
+---
+
+## 📋 Step 6 — ทดสอบ End-to-End
+**ความยาก: ⭐⭐☆☆☆ | เวลา: ~30 นาที**
+
+- [ ] เลือก EP จริงที่มี Main Video อยู่แล้ว
+- [ ] กด "🎬 สร้าง Short Script" → ตรวจสอบ output format ถูกต้อง
+- [ ] อัพ .zip เข้า Shorts Queue
+- [ ] กด Render → ตรวจสอบ timing, visuals, trigger text
+- [ ] ตรวจสอบ duration ≤60 วิ
+- [ ] Upload ไป YouTube Shorts → ตรวจสอบ format ถูกต้อง
+
+---
+
+## 📊 สรุปเวลาทั้งหมด
+
+| Step | งาน | ความยาก | เวลา |
+|---|---|---|---|
+| 1 | ตัด Short Script จาก Packaging | ⭐☆☆☆☆ | ~15 นาที |
+| 2 | ปุ่ม "สร้าง Short Script" ใหม่ | ⭐⭐☆☆☆ | ~30 นาที |
+| 3 | Prompt กล่อง 3 (structured output) | ⭐⭐⭐☆☆ | ~1 ชั่วโมง |
+| 4 | Shorts Queue UI | ⭐⭐⭐☆☆ | ~1.5 ชั่วโมง |
+| 5 | Shorts Render Profile 9:16 | ⭐⭐⭐⭐☆ | ~2 ชั่วโมง |
+| 6 | ทดสอบ End-to-End | ⭐⭐☆☆☆ | ~30 นาที |
+| **รวม** | | | **~5 ชั่วโมง 45 นาที** |
+
+---
+
+## ⚠️ ข้อควรระวัง
+
+- **Whisper timing:** Short script มีบรรทัดสั้นๆ หลายบรรทัด — ต้องแน่ใจว่า Whisper จับ timestamp ได้ครบ
+- **Image crop:** ภาพที่ gen มาจาก ComfyUI เป็น horizontal — ต้องกำหนด crop strategy สำหรับ vertical
+- **Duration limit:** YouTube Shorts รองรับสูงสุด 3 นาที — ไม่จำเป็นต้องบังคับ 60 วิ สามารถทำ 90-100 วิได้เพื่อให้เนื้อหาสรุปได้ใจความครบ ระบบไม่มีการ cap duration อัตโนมัติ
+- **[BROLL] quality:** prompt ภาษาอังกฤษต้องชัดเจนพอให้ image gen สร้างภาพตรงกับบรรทัด script
+
+---
+
+*อัปเดต: 2026-03-25 | Phase 4 🔜 → Phase 5 📋*

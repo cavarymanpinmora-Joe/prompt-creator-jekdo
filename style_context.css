@@ -1,0 +1,34 @@
+/* Context Panel Styles */
+.context-panel textarea {
+    min-height: 80px;
+    /* Smaller than main prompts */
+}
+
+/* Button Colors */
+.btn-icon.secondary {
+    background: rgba(236, 72, 153, 0.2);
+    /* Pink tint */
+    color: var(--secondary);
+    border-color: var(--secondary);
+}
+
+.btn-icon.secondary:hover {
+    background: var(--secondary);
+    color: white;
+}
+
+.btn-danger {
+    background: rgba(239, 68, 68, 0.2);
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    padding: 0.8rem 1.2rem;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-danger:hover {
+    background: var(--danger);
+    color: white;
+}

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Automation Studio</title>
+    <!-- Use a modern font -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kanit:wght@400;700&family=Prompt:wght@400;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="ost-styles.css">
+</head>
+
+<body>
+    <div id="app-container">
+        <!-- Sidebar Navigation -->
+        <nav id="sidebar">
+            <h1 class="app-title">Video Studio</h1>
+            <ul class="nav-links">
+                <li class="active" data-target="view-process">Process Pipeline</li>
+                <li data-target="view-director">Director Mode</li>
+                <li data-target="view-settings">Settings</li>
+            </ul>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main id="main-content">
+            <!-- Process Pipeline View -->
+            <section id="view-process" class="view active">
+                <header>
+                    <h2>Process Pipeline</h2>
+                    <p>Drop your generated ZIP file here to start the automation process.</p>
+                </header>
+
+                <!-- Output Folder Selector (Top) -->
+                <div class="output-folder-bar" id="output-folder-bar">
+                    <div class="file-picker" style="display: flex; align-items: center; gap: 10px; width: 100%;">
+                        <button class="btn btn-secondary" id="btn-select-output-folder">📂 Choose Output Folder</button>
+                        <span id="label-output-folder" class="file-label"
+                            style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">No folder
+                            selected (will ask on render)</span>
+                        <button class="btn btn-danger btn-sm hidden" id="btn-clear-output-folder">Clear</button>
+                    </div>
+                </div>
+
+                <div class="top-row">
+                    <div class="drop-zone" id="zip-drop-zone">
+                        <div class="drop-content">
+                            <!-- Show this initially -->
+                            <div id="upload-prompt"
+                                style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+                                <svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                                <p>Drag & Drop ZIP file here</p>
+                                <span class="or-divider">or</span>
+                                <button class="btn btn-primary" id="btn-browse-zip">Browse Files</button>
+                            </div>
+                            <!-- Show this after ZIP is loaded -->
+                            <div id="action-prompt" class="hidden"
+                                style="display: flex; flex-direction: column; align-items: center; gap: 15px; width: 100%;">
+                                <p id="loaded-zip-name"
+                                    style="color: var(--accent-color); font-weight: 500; margin-bottom: 5px; word-break: break-all;">
+                                </p>
+                                <!-- The Start Render and Clear buttons will go here via JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Status Console -->
+                    <div class="console-box">
+                        <h3>Processing Log</h3>
+                        <div class="log-output" id="log-output">
+                            <p class="log-entry system">[System] Ready to accept files.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Render Configuration Panel (Hidden by default) -->
+                <div class="render-config hidden" id="render-config-panel">
+                    <h3>Render Options</h3>
+                    <div class="config-grid">
+                        <div class="form-group">
+                            <label for="render-resolution">Resolution (Vertical/Horizontal)</label>
+                            <select id="render-resolution" class="form-select">
+                                <option value="480">480p (Fast Test)</option>
+                                <option value="720">720p (Good)</option>
+                                <option value="1080" selected>1080p (Best)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="render-orientation">Video Orientation</label>
+                            <select id="render-orientation" class="form-select">
+                                <option value="vertical">Vertical (9:16 - TikTok/Shorts)</option>
+                                <option value="horizontal" selected>Horizontal (16:9 - YouTube)</option>
+                            </select>
+                        </div>
+                        <div class="form-group config-toggle">
+                            <label for="toggle-zoom">
+                                <input type="checkbox" id="toggle-zoom">
+                                Enable Zoom/Pan Effect (Ken Burns)
+                            </label>
+                        </div>
+                        <div class="form-group config-toggle">
+                            <label for="toggle-fade">
+                                <input type="checkbox" id="toggle-fade" checked>
+                                Crossfade Transition (Black screen between chapters)
+                            </label>
+                        </div>
+                        <div class="form-group config-toggle">
+                            <label for="toggle-bgm">
+                                <input type="checkbox" id="toggle-bgm" checked>
+                                Enable Background Music & Video Overlay
+                            </label>
+                        </div>
+                        <div class="form-group config-toggle">
+                            <label for="toggle-subs">
+                                <input type="checkbox" id="toggle-subs" checked>
+                                Enable Subtitles (Captions from Script)
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label for="cover-duration" style="display: flex; align-items: center; gap: 8px;">
+                                🎬 Cover Duration (seconds):
+                                <input type="number" id="cover-duration" value="4" min="0" max="60" style="width: 80px;"
+                                    class="form-control">
+                            </label>
+                            <small class="help-text" style="display: block; margin-top: 4px; color: #888;">How long the
+                                DNA cover shows before B-Roll starts</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="broll-duration" style="display: flex; align-items: center; gap: 8px;">
+                                ⏱️ B-Roll Duration (seconds):
+                                <input type="number" id="broll-duration" value="30" min="1" max="300"
+                                    style="width: 80px;" class="form-control">
+                            </label>
+                            <small class="help-text" style="display: block; margin-top: 4px; color: #888;">How long
+                                B-Roll covers the DNA base image</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Global Media Assets Panel (Hidden by default, shown when zip loaded) -->
+                <div class="render-config hidden" id="global-assets-panel">
+                    <h3>Global Media Assets</h3>
+                    <p class="help-text">Select custom files to override the script's default assets (Optional).</p>
+                    <div class="config-grid">
+                        <div class="form-group file-input-group">
+                            <label for="btn-browse-bgm">Custom Background Music</label>
+                            <div class="file-picker">
+                                <span id="label-bgm-file" class="file-label">None selected</span>
+                                <button class="btn btn-secondary btn-sm" id="btn-browse-bgm">Browse Audio</button>
+                                <button class="btn btn-danger btn-sm hidden" id="btn-clear-bgm">Clear</button>
+                            </div>
+                            <div class="bgm-padding-controls mt-2" style="display: flex; gap: 1rem; margin-top: 10px;">
+                                <label style="display: flex; align-items: center; gap: 8px;">
+                                    Intro Delay (s): <input type="number" id="bgm-intro-delay" value="0" min="0"
+                                        max="60" style="width: 60px;" class="form-control">
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px;">
+                                    Outro Delay (s): <input type="number" id="bgm-outro-delay" value="0" min="0"
+                                        max="60" style="width: 60px;" class="form-control">
+                                </label>
+                            </div>
+                            <div class="bgm-volume-controls" style="margin-top: 10px;">
+                                <label style="display: flex; align-items: center; gap: 8px;">
+                                    🔊 BGM Volume (during speech):
+                                    <input type="range" id="bgm-ducking-volume" min="0" max="100" value="15"
+                                        style="width: 120px;">
+                                    <span id="bgm-ducking-label">15%</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="form-group file-input-group">
+                            <label for="btn-browse-overlay">Custom Video Overlay (e.g. Smoke/Dust)</label>
+                            <div class="file-picker">
+                                <span id="label-overlay-file" class="file-label">None selected</span>
+                                <button class="btn btn-secondary btn-sm" id="btn-browse-overlay">Browse Video</button>
+                                <button class="btn btn-danger btn-sm hidden" id="btn-clear-overlay">Clear</button>
+                            </div>
+                            <div class="overlay-opacity-controls hidden" id="overlay-opacity-container"
+                                style="margin-top: 10px;">
+                                <label style="display: flex; align-items: center; gap: 8px;">
+                                    🌫️ Overlay Opacity:
+                                    <input type="range" id="overlay-opacity" min="0" max="100" value="50"
+                                        style="width: 120px;">
+                                    <span id="overlay-opacity-label">50%</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Director Mode View -->
+            <section id="view-director" class="view hidden">
+                <header>
+                    <div class="view-header"
+                        style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                        <h2>Director Mode</h2>
+                        <div style="display: flex; gap: 10px;">
+                            <button id="btn-sync-ost" class="btn btn-secondary"
+                                title="Copy Scene 1 title settings to all scenes">🔄 Sync All Text to Scene 1</button>
+                            <button id="btn-export-dna" class="btn btn-secondary">💾 Export DNA Template</button>
+                            <button id="btn-save-director" class="btn btn-primary" disabled>Save & Go to Render</button>
+                        </div>
+                    </div>
+                    <!-- Subtitle Controls Toolbar -->
+                    <div class="director-subtitle-toolbar" id="director-subtitle-toolbar"
+                        style="display: flex; align-items: center; gap: 16px; margin-top: 10px; padding: 10px 14px; background: var(--bg-surface-light); border-radius: 8px; border: 1px solid var(--border-color);">
+                        <label
+                            style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem; white-space: nowrap;">
+                            🔤 Subtitle Font:
+                            <select id="subtitle-font-select" class="form-select" style="width: 130px; padding: 6px;">
+                                <option value="Inter" selected>Inter</option>
+                                <option value="Kanit">Kanit</option>
+                                <option value="Prompt">Prompt</option>
+                            </select>
+                        </label>
+                        <label
+                            style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem; white-space: nowrap;">
+                            📏 Size:
+                            <input type="range" id="subtitle-size-slider" min="20" max="72" value="36"
+                                style="width: 120px;">
+                            <span id="subtitle-size-label">36px</span>
+                        </label>
+                    </div>
+                </header>
+
+                <div class="director-container">
+                    <div id="director-empty-state" class="director-placeholder">
+                        <p>Waiting for data. Drop a ZIP file in the Process Pipeline first.</p>
+                    </div>
+
+                    <div id="director-editor" class="director-editor hidden">
+                        <!-- Scene cards will be injected here via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings View -->
+            <section id="view-settings" class="view hidden">
+                <header>
+                    <h2>Settings & API Keys</h2>
+                </header>
+                <div class="settings-form">
+                    <div class="form-group">
+                        <label for="api-groq">Groq API Key (Whisper Transcription)</label>
+                        <input type="password" id="api-groq" placeholder="gsk_...">
+                    </div>
+                    <div class="form-group">
+                        <label for="api-gemini">Gemini API Key (Subtitle Correction)</label>
+                        <input type="password" id="api-gemini" placeholder="AIza...">
+                    </div>
+                    <div class="form-group">
+                        <label>YouTube Integration</label>
+                        <button class="btn btn-secondary" id="btn-yt-login">Login to YouTube API</button>
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="btn btn-primary" id="btn-save-settings">Save Settings</button>
+                        <button class="btn btn-danger" id="btn-clear-settings">Clear All</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="renderer.js"></script>
+</body>
+
+</html>

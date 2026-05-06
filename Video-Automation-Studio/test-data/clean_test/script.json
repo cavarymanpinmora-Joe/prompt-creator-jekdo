@@ -1,0 +1,12 @@
+{
+    "projectInfo": {
+        "title": "Custom Voice Project Template"
+    },
+    "scenes": [
+        {
+            "imageFile": "1.jpg",
+            "audioFile": "voice.mp3",
+            "duration": 65
+        }
+    ]
+}
