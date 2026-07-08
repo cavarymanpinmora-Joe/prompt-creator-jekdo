@@ -1,6 +1,5 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { createClient } from 'redis';
 
 export interface Donation {
   id: string;
@@ -20,54 +19,37 @@ interface DatabaseSchema {
 
 const DB_PATH = path.join(process.cwd(), 'donations.json');
 
-// Initialize Redis Client if environment variables are set (Vercel KV / Upstash)
-const redisUrl = process.env.KV_URL || process.env.REDIS_URL || process.env.STORAGE_URL;
-let redisClient: any = null;
-
-async function getConnectedRedisClient() {
-  if (!redisUrl) return null;
-  
-  if (!redisClient) {
-    try {
-      redisClient = createClient({
-        url: redisUrl,
-        socket: {
-          tls: redisUrl.startsWith('rediss:') ? true : undefined,
-          rejectUnauthorized: false
-        } as any
-      });
-      redisClient.on('error', (err: any) => console.error('Redis Client Error:', err));
-      await redisClient.connect();
-    } catch (err) {
-      console.error('Error connecting Redis Client:', err);
-      redisClient = null;
-    }
-  } else if (!redisClient.isOpen) {
-    try {
-      await redisClient.connect();
-    } catch (err) {
-      console.error('Error reconnecting Redis Client:', err);
-    }
-  }
-  return redisClient;
-}
+// Vercel KV REST API credentials (auto-injected by Vercel when connected)
+const restUrl = process.env.STORAGE_REST_API_URL || process.env.KV_REST_API_URL;
+const restToken = process.env.STORAGE_REST_API_TOKEN || process.env.KV_REST_API_TOKEN;
 
 // Helper to read the database
 async function readDb(): Promise<DatabaseSchema> {
-  const client = await getConnectedRedisClient();
-  if (client) {
+  if (restUrl && restToken) {
     try {
-      const data = await client.get('genius_king_donations');
-      if (data) {
-        return JSON.parse(data) as DatabaseSchema;
+      const response = await fetch(`${restUrl}/get/genius_king_donations`, {
+        headers: {
+          Authorization: `Bearer ${restToken}`,
+        },
+        cache: 'no-store', // Disable Next.js cache for real-time reads
+      });
+      
+      if (response.ok) {
+        const resData = await response.json();
+        if (resData.result) {
+          return JSON.parse(resData.result) as DatabaseSchema;
+        }
+      } else {
+        console.error('Vercel KV REST GET returned status:', response.status);
       }
       return { donations: [] };
     } catch (error) {
-      console.error('Error reading from Redis:', error);
+      console.error('Error reading from Vercel KV REST:', error);
       return { donations: [] };
     }
   }
 
+  // Local fallback
   try {
     const data = await fs.readFile(DB_PATH, 'utf-8');
     return JSON.parse(data) as DatabaseSchema;
@@ -85,17 +67,28 @@ async function readDb(): Promise<DatabaseSchema> {
 
 // Helper to write to the database
 async function writeDb(data: DatabaseSchema): Promise<void> {
-  const client = await getConnectedRedisClient();
-  if (client) {
+  if (restUrl && restToken) {
     try {
-      await client.set('genius_king_donations', JSON.stringify(data));
+      const response = await fetch(`${restUrl}/set/genius_king_donations`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${restToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(JSON.stringify(data)), // Upstash REST API expects a JSON-string value
+      });
+      
+      if (!response.ok) {
+        console.error('Vercel KV REST SET returned status:', response.status);
+      }
       return;
     } catch (error) {
-      console.error('Error writing to Redis:', error);
+      console.error('Error writing to Vercel KV REST:', error);
       return;
     }
   }
 
+  // Local fallback
   try {
     await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
   } catch (error) {
