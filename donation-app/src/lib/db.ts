@@ -24,29 +24,40 @@ const DB_PATH = path.join(process.cwd(), 'donations.json');
 const redisUrl = process.env.KV_URL || process.env.REDIS_URL || process.env.STORAGE_URL;
 let redisClient: any = null;
 
-if (redisUrl) {
-  try {
-    redisClient = createClient({
-      url: redisUrl,
-      socket: {
-        tls: redisUrl.startsWith('rediss:') ? true : undefined,
-        rejectUnauthorized: false
-      } as any
-    });
-    redisClient.on('error', (err: any) => console.error('Redis Client Error:', err));
-    redisClient.connect().catch((err: any) => {
-      console.error('Failed to connect to Redis:', err);
-    });
-  } catch (err) {
-    console.error('Error initializing Redis Client:', err);
+async function getConnectedRedisClient() {
+  if (!redisUrl) return null;
+  
+  if (!redisClient) {
+    try {
+      redisClient = createClient({
+        url: redisUrl,
+        socket: {
+          tls: redisUrl.startsWith('rediss:') ? true : undefined,
+          rejectUnauthorized: false
+        } as any
+      });
+      redisClient.on('error', (err: any) => console.error('Redis Client Error:', err));
+      await redisClient.connect();
+    } catch (err) {
+      console.error('Error connecting Redis Client:', err);
+      redisClient = null;
+    }
+  } else if (!redisClient.isOpen) {
+    try {
+      await redisClient.connect();
+    } catch (err) {
+      console.error('Error reconnecting Redis Client:', err);
+    }
   }
+  return redisClient;
 }
 
 // Helper to read the database
 async function readDb(): Promise<DatabaseSchema> {
-  if (redisClient) {
+  const client = await getConnectedRedisClient();
+  if (client) {
     try {
-      const data = await redisClient.get('genius_king_donations');
+      const data = await client.get('genius_king_donations');
       if (data) {
         return JSON.parse(data) as DatabaseSchema;
       }
@@ -74,9 +85,10 @@ async function readDb(): Promise<DatabaseSchema> {
 
 // Helper to write to the database
 async function writeDb(data: DatabaseSchema): Promise<void> {
-  if (redisClient) {
+  const client = await getConnectedRedisClient();
+  if (client) {
     try {
-      await redisClient.set('genius_king_donations', JSON.stringify(data));
+      await client.set('genius_king_donations', JSON.stringify(data));
       return;
     } catch (error) {
       console.error('Error writing to Redis:', error);
