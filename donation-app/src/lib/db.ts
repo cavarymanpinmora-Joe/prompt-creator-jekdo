@@ -1,3 +1,5 @@
+import fs from 'fs/promises';
+import path from 'path';
 import { createClient } from 'redis';
 
 export interface Donation {
@@ -12,53 +14,84 @@ export interface Donation {
   created_at: string;
 }
 
-// สร้างตัวแปร global ไว้เก็บ instance
-let redisClient: any = null;
-
-async function getRedis() {
-  if (!redisClient) {
-    // ดึง URL มาสร้างตรงนี้ เพื่อมั่นใจว่าค่าใน env ถูกโหลดมาแล้วชัวร์ ๆ
-    const redisUrl = process.env.REDIS_URL;
-    if (!redisUrl) {
-      throw new Error("Missing REDIS_URL environment variable");
-    }
-    
-    redisClient = createClient({ url: redisUrl });
-    redisClient.on('error', (err: any) => console.error('Redis Client Error', err));
-    await redisClient.connect();
-  } else if (!redisClient.isOpen) {
-    await redisClient.connect();
-  }
-  return redisClient;
+interface DatabaseSchema {
+  donations: Donation[];
 }
 
-const REDIS_KEY = 'donation_app:database';
+const DB_PATH = path.join(process.cwd(), 'donations.json');
 
-// 🔄 ย้ายจากเขียนไฟล์เปลี่ยนมาดึง/เซฟ บน Cloud แทน
-async function readDb(): Promise<{ donations: Donation[] }> {
+// Initialize Redis Client if environment variables are set (Vercel KV / Upstash)
+const redisUrl = process.env.KV_URL || process.env.REDIS_URL || process.env.STORAGE_URL;
+let redisClient: any = null;
+
+if (redisUrl) {
   try {
-    const client = await getRedis();
-    const data = await client.get(REDIS_KEY);
-    if (!data) {
+    redisClient = createClient({
+      url: redisUrl,
+      socket: {
+        tls: redisUrl.startsWith('rediss:') ? true : undefined,
+        rejectUnauthorized: false
+      } as any
+    });
+    redisClient.on('error', (err: any) => console.error('Redis Client Error:', err));
+    redisClient.connect().catch((err: any) => {
+      console.error('Failed to connect to Redis:', err);
+    });
+  } catch (err) {
+    console.error('Error initializing Redis Client:', err);
+  }
+}
+
+// Helper to read the database
+async function readDb(): Promise<DatabaseSchema> {
+  if (redisClient) {
+    try {
+      const data = await redisClient.get('genius_king_donations');
+      if (data) {
+        return JSON.parse(data) as DatabaseSchema;
+      }
+      return { donations: [] };
+    } catch (error) {
+      console.error('Error reading from Redis:', error);
       return { donations: [] };
     }
-    return JSON.parse(data);
-  } catch (error) {
-    console.error('Error reading from Redis:', error);
+  }
+
+  try {
+    const data = await fs.readFile(DB_PATH, 'utf-8');
+    return JSON.parse(data) as DatabaseSchema;
+  } catch (error: any) {
+    // If file doesn't exist, initialize it
+    if (error.code === 'ENOENT') {
+      const initialData: DatabaseSchema = { donations: [] };
+      await writeDb(initialData);
+      return initialData;
+    }
+    console.error('Error reading database file:', error);
     return { donations: [] };
   }
 }
 
-async function writeDb(data: { donations: Donation[] }): Promise<void> {
+// Helper to write to the database
+async function writeDb(data: DatabaseSchema): Promise<void> {
+  if (redisClient) {
+    try {
+      await redisClient.set('genius_king_donations', JSON.stringify(data));
+      return;
+    } catch (error) {
+      console.error('Error writing to Redis:', error);
+      return;
+    }
+  }
+
   try {
-    const client = await getRedis();
-    await client.set(REDIS_KEY, JSON.stringify(data));
+    await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
   } catch (error) {
-    console.error('Error writing to Redis:', error);
+    console.error('Error writing to database file:', error);
   }
 }
 
-// 📊 ส่วนประมวลผล สถิติ และการจัดอันดับทำงานเหมือนเดิม 100%
+// Get all completed donations, sorted by date (newest first)
 export async function getCompletedDonations(): Promise<Donation[]> {
   const db = await readDb();
   return db.donations
@@ -66,12 +99,13 @@ export async function getCompletedDonations(): Promise<Donation[]> {
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 }
 
+// Get donation statistics
 export async function getDonationStats() {
   const completed = await getCompletedDonations();
-
+  
   const totalRaised = completed.reduce((sum, d) => sum + d.amount, 0);
   const totalDonors = completed.length;
-
+  
   let topDonor: { name: string; amount: number } | null = null;
   if (completed.length > 0) {
     const sortedByAmount = [...completed].sort((a, b) => b.amount - a.amount);
@@ -81,7 +115,7 @@ export async function getDonationStats() {
       amount: top.amount
     };
   }
-
+  
   return {
     totalRaised,
     totalDonors,
@@ -89,6 +123,7 @@ export async function getDonationStats() {
   };
 }
 
+// Create a new donation in 'pending' status
 export async function createPendingDonation(donation: Omit<Donation, 'status' | 'created_at'>): Promise<Donation> {
   const db = await readDb();
   const newDonation: Donation = {
@@ -96,25 +131,27 @@ export async function createPendingDonation(donation: Omit<Donation, 'status' | 
     status: 'pending',
     created_at: new Date().toISOString()
   };
-
+  
   db.donations.push(newDonation);
   await writeDb(db);
   return newDonation;
 }
 
+// Update donation status to completed
 export async function completeDonation(stripeSessionId: string): Promise<Donation | null> {
   const db = await readDb();
   const index = db.donations.findIndex((d) => d.stripe_session_id === stripeSessionId);
-
+  
   if (index !== -1) {
     db.donations[index].status = 'completed';
     await writeDb(db);
     return db.donations[index];
   }
-
+  
   return null;
 }
 
+// Find donation by Stripe Session ID
 export async function getDonationBySessionId(stripeSessionId: string): Promise<Donation | null> {
   const db = await readDb();
   return db.donations.find((d) => d.stripe_session_id === stripeSessionId) || null;
