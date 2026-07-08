@@ -427,8 +427,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             const isShortProfile = config.profile === 'shorts';
 
             // --- Cover DNA (Layer 0) ---
-            let dnaPath = path.join(this.workDir, 'cover_dna.png');
-            if (!fs.existsSync(dnaPath)) dnaPath = path.join(this.workDir, 'cover_dna.jpg');
+            let dnaPath = null;
+            if (this.script.projectInfo && this.script.projectInfo.dnaCover) {
+                const configuredDnaPath = path.join(this.workDir, this.script.projectInfo.dnaCover);
+                if (fs.existsSync(configuredDnaPath)) {
+                    dnaPath = configuredDnaPath;
+                }
+            }
+            if (!dnaPath) {
+                dnaPath = path.join(this.workDir, 'cover_dna.png');
+                if (!fs.existsSync(dnaPath)) dnaPath = path.join(this.workDir, 'cover_dna.jpg');
+            }
+            
             // Fallback 1: scene-level imageFile
             if (!fs.existsSync(dnaPath) && this.script.scenes.length > 0 && this.script.scenes[0].imageFile) {
                 dnaPath = path.join(this.workDir, this.script.scenes[0].imageFile);

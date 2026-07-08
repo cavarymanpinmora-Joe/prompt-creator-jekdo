@@ -189,6 +189,89 @@ export default function ExportPage() {
     const subPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
     const subPreviewTimerRef = useRef<number | null>(null);
     const abortSubsRef = useRef<AbortController | null>(null);
+    const [slideshowActive, setSlideshowActive] = useState(false);
+    const slideshowAbortControllerRef = useRef<AbortController | null>(null);
+
+    const playSlideshow = async () => {
+        if (slideshowActive) {
+            setSlideshowActive(false);
+            slideshowAbortControllerRef.current?.abort();
+            subPreviewAudioRef.current?.pause();
+            return;
+        }
+
+        setSlideshowActive(true);
+        const abortController = new AbortController();
+        slideshowAbortControllerRef.current = abortController;
+
+        const chunks = useStudioStore.getState().parsedChunks;
+        
+        for (let i = 0; i < chunks.length; i++) {
+            if (abortController.signal.aborted) break;
+            
+            setSelectedChunkIndex(i);
+            setSelectedBrollIndex(null);
+            const chunk = chunks[i];
+            
+            await new Promise<void>((resolve) => {
+                const onEnd = () => {
+                    if (subPreviewTimerRef.current) cancelAnimationFrame(subPreviewTimerRef.current);
+                    setSubPreview(null);
+                    resolve();
+                };
+
+                if (abortController.signal.aborted) {
+                    onEnd();
+                    return;
+                }
+
+                if (chunk.audioBlob) {
+                    const audio = new Audio(URL.createObjectURL(chunk.audioBlob));
+                    subPreviewAudioRef.current = audio;
+                    audio.onended = onEnd;
+                    audio.onerror = onEnd;
+                    
+                    if (chunk.subtitles && chunk.subtitles.length > 0) {
+                         setSubPreview({ playing: true, sceneIdx: i, currentText: '...', currentTime: 0 });
+                         const tick = () => {
+                             if (abortController.signal.aborted) return;
+                             const t = audio.currentTime;
+                             const active = chunk.subtitles!.find(s => t >= s.start && t < s.end);
+                             setSubPreview(prev => prev ? { ...prev, currentText: active?.text || '', currentTime: t } : null);
+                             if (!audio.paused && !audio.ended) {
+                                 subPreviewTimerRef.current = requestAnimationFrame(tick);
+                             } else if (audio.ended) {
+                                 setSubPreview(null);
+                             }
+                         };
+                         subPreviewTimerRef.current = requestAnimationFrame(tick);
+                    } else {
+                         setSubPreview(null);
+                    }
+                    audio.play().catch(onEnd);
+                } else {
+                    const timer = setTimeout(() => {
+                        if (!abortController.signal.aborted) onEnd();
+                    }, 3000);
+                    abortController.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+                }
+                
+                abortController.signal.addEventListener('abort', () => {
+                    if (chunk.audioBlob && subPreviewAudioRef.current) subPreviewAudioRef.current.pause();
+                    onEnd();
+                }, { once: true });
+            });
+        }
+        
+        setSlideshowActive(false);
+    };
+
+    useEffect(() => {
+        return () => {
+            slideshowAbortControllerRef.current?.abort();
+            if (subPreviewAudioRef.current) subPreviewAudioRef.current.pause();
+        };
+    }, []);
 
     // Bypass Next.js proxy for large ZIP uploads to prevent 500 errors
     const CLOUD_RENDER_API = 'http://34.87.147.12:3001';
@@ -1522,7 +1605,12 @@ export default function ExportPage() {
 
                     {/* Project Preview card */}
                     <div className="glass-card p-4 rounded-xl border border-white/5 bg-gradient-to-b from-green-900/5 to-black/30">
-                        <h3 className="text-xs font-semibold text-white mb-3 flex items-center gap-2"><ImageIcon className="text-green-400" size={13} /> Project Preview</h3>
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-xs font-semibold text-white flex items-center gap-2"><ImageIcon className="text-green-400" size={13} /> Project Preview</h3>
+                            <button onClick={playSlideshow} className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${slideshowActive ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30' : 'bg-green-500/20 text-green-400 hover:bg-green-500/30 border border-green-500/30'}`}>
+                                {slideshowActive ? <><Square size={12} /> หยุดเล่น</> : <><Play size={12} /> เล่น Slideshow</>}
+                            </button>
+                        </div>
                         <div className="space-y-1 text-[10px] mb-3">
                             <div className="flex justify-between text-white/50"><span>ฉาก:</span><span className="text-white">{parsedChunks.length}</span></div>
                             <div className="flex justify-between text-white/50"><span>เสียง:</span><span className={audioCount === parsedChunks.length && audioCount > 0 ? "text-green-400" : "text-yellow-400"}>{audioCount}/{parsedChunks.length}</span></div>
