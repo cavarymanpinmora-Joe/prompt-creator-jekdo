@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createPendingDonation, completeDonation } from '@/lib/db';
+import { createPendingDonation, completeDonation, isSimulationEnabled } from '@/lib/db';
 import crypto from 'crypto';
 
 // Local database fallback seeds
@@ -41,6 +41,16 @@ function generateWeightedAmount() {
 
 export async function GET() {
   try {
+    // Check if simulation is enabled
+    const enabled = await isSimulationEnabled();
+    if (!enabled) {
+      return NextResponse.json({
+        success: false,
+        error: 'Simulation is currently disabled',
+        simulationEnabled: false,
+      }, { status: 403 });
+    }
+
     // Generate donor name and message
     const name = THAI_NAMES[Math.floor(Math.random() * THAI_NAMES.length)];
     const message = Math.random() > 0.15 
@@ -50,9 +60,9 @@ export async function GET() {
     const isAnon = name === 'Anonymous';
 
     const donationId = crypto.randomUUID();
-    const sessionId = `fake_sess_${crypto.randomBytes(8).toString('hex')}`;
+    const sessionId = `sim_${crypto.randomBytes(8).toString('hex')}`;
 
-    // Create a pending donation
+    // Create a pending donation with source: 'simulation'
     await createPendingDonation({
       id: donationId,
       donor_name: name,
@@ -60,7 +70,8 @@ export async function GET() {
       message,
       avatar_url: '',
       is_anonymous: isAnon,
-      stripe_session_id: sessionId
+      stripe_session_id: sessionId,
+      source: 'simulation',
     });
 
     // Mark as completed immediately
@@ -69,11 +80,13 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       trigger: "manual_simulation",
+      source: "simulation",
       donation: {
         id: donation?.id,
         name: donation?.is_anonymous ? 'ผู้สนับสนุนนิรนาม' : donation?.donor_name,
         amount: donation?.amount,
         message: donation?.message,
+        source: donation?.source,
         created_at: donation?.created_at
       }
     });

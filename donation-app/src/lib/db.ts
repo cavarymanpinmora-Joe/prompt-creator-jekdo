@@ -10,10 +10,16 @@ export interface Donation {
   status: 'pending' | 'completed' | 'failed';
   stripe_session_id: string;
   created_at: string;
+  source: 'stripe' | 'simulation';
+}
+
+interface SimulationConfig {
+  simulationEnabled: boolean;
 }
 
 interface DatabaseSchema {
   donations: Donation[];
+  config?: SimulationConfig;
 }
 
 type RedisClient = ReturnType<typeof createClient>;
@@ -49,10 +55,32 @@ async function readDb(): Promise<DatabaseSchema> {
   const rawData = await client.get(DB_KEY);
 
   if (!rawData) {
-    return { donations: [] };
+    return { donations: [], config: { simulationEnabled: true } };
   }
 
-  return JSON.parse(rawData) as DatabaseSchema;
+  const data = JSON.parse(rawData) as DatabaseSchema;
+  
+  // Auto-migration: tag old donations without source as 'simulation'
+  let migrated = false;
+  data.donations = data.donations.map((d) => {
+    if (!d.source) {
+      migrated = true;
+      return { ...d, source: 'simulation' as const };
+    }
+    return d;
+  });
+
+  // Ensure config exists
+  if (!data.config) {
+    data.config = { simulationEnabled: true };
+    migrated = true;
+  }
+
+  if (migrated) {
+    await writeDb(data);
+  }
+
+  return data;
 }
 
 async function writeDb(data: DatabaseSchema): Promise<void> {
@@ -68,7 +96,7 @@ export async function getCompletedDonations(): Promise<Donation[]> {
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 }
 
-// Get donation statistics
+// Get donation statistics (public: includes both sources for UI display)
 export async function getDonationStats() {
   const completed = await getCompletedDonations();
 
@@ -124,4 +152,37 @@ export async function completeDonation(stripeSessionId: string): Promise<Donatio
 export async function getDonationBySessionId(stripeSessionId: string): Promise<Donation | null> {
   const db = await readDb();
   return db.donations.find((d) => d.stripe_session_id === stripeSessionId) || null;
+}
+
+// ─── Simulation Config Helpers ───
+
+// Get simulation toggle state
+export async function isSimulationEnabled(): Promise<boolean> {
+  const db = await readDb();
+  return db.config?.simulationEnabled ?? true;
+}
+
+// Set simulation toggle state
+export async function setSimulationEnabled(enabled: boolean): Promise<void> {
+  const db = await readDb();
+  db.config = { ...db.config, simulationEnabled: enabled };
+  await writeDb(db);
+}
+
+// ─── Admin Report Helpers ───
+
+// Get only real Stripe donations (for financial reports)
+export async function getStripeDonations(): Promise<Donation[]> {
+  const db = await readDb();
+  return db.donations
+    .filter((d) => d.status === 'completed' && d.source === 'stripe')
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+}
+
+// Get only simulation donations (for audit trail)
+export async function getSimulationDonations(): Promise<Donation[]> {
+  const db = await readDb();
+  return db.donations
+    .filter((d) => d.status === 'completed' && d.source === 'simulation')
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 }

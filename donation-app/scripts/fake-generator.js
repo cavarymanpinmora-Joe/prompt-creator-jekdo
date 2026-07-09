@@ -175,8 +175,9 @@ async function runCycle(isTestMode) {
     avatar_url: '',
     is_anonymous: isAnon,
     status: 'completed',
-    stripe_session_id: `fake_sess_${crypto.randomBytes(8).toString('hex')}`,
-    created_at: new Date().toISOString()
+    stripe_session_id: `sim_${crypto.randomBytes(8).toString('hex')}`,
+    created_at: new Date().toISOString(),
+    source: 'simulation'
   };
 
   await insertFakeDonation(newDonation);

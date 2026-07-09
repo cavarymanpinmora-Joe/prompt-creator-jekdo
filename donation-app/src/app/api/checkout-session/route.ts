@@ -31,6 +31,7 @@ function donationFromStripeSession(session: Stripe.Checkout.Session): Donation {
     status: session.payment_status === 'paid' ? 'completed' : 'pending',
     stripe_session_id: session.id,
     created_at: session.created ? new Date(session.created * 1000).toISOString() : new Date().toISOString(),
+    source: 'stripe',
   };
 }
 
@@ -164,6 +165,7 @@ export async function POST(req: NextRequest) {
             avatar_url: avatar_url || '',
             is_anonymous: !!is_anonymous,
             stripe_session_id: session.id,
+            source: 'stripe',
           });
         } catch (storageError) {
           console.error('Unable to save pending donation; continuing to Stripe checkout:', storageError);
@@ -192,6 +194,7 @@ export async function POST(req: NextRequest) {
         avatar_url: avatar_url || '',
         is_anonymous: !!is_anonymous,
         stripe_session_id: mockSessionId,
+        source: 'stripe',
       });
     } catch (storageError) {
       console.error('Unable to save mock pending donation:', storageError);
