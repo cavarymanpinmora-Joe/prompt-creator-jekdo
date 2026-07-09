@@ -1,5 +1,4 @@
-import fs from 'fs/promises';
-import path from 'path';
+import { createClient } from 'redis';
 
 export interface Donation {
   id: string;
@@ -17,83 +16,48 @@ interface DatabaseSchema {
   donations: Donation[];
 }
 
-const DB_PATH = path.join(process.cwd(), 'donations.json');
+type RedisClient = ReturnType<typeof createClient>;
 
-// Vercel KV REST API credentials (auto-injected by Vercel when connected)
-const restUrl = process.env.STORAGE_REST_API_URL || process.env.KV_REST_API_URL;
-const restToken = process.env.STORAGE_REST_API_TOKEN || process.env.KV_REST_API_TOKEN;
+const DB_KEY = 'genius_king_donations';
+const redisUrl = process.env.REDIS_URL;
 
-// Helper to read the database
-async function readDb(): Promise<DatabaseSchema> {
-  if (restUrl && restToken) {
-    try {
-      const response = await fetch(`${restUrl}/get/genius_king_donations`, {
-        headers: {
-          Authorization: `Bearer ${restToken}`,
-        },
-        cache: 'no-store', // Disable Next.js cache for real-time reads
-      });
-      
-      if (response.ok) {
-        const resData = await response.json();
-        if (resData.result) {
-          return JSON.parse(resData.result) as DatabaseSchema;
-        }
-      } else {
-        console.error('Vercel KV REST GET returned status:', response.status);
-      }
-      return { donations: [] };
-    } catch (error) {
-      console.error('Error reading from Vercel KV REST:', error);
-      return { donations: [] };
-    }
+let redisClient: RedisClient | null = null;
+let redisConnectPromise: Promise<RedisClient> | null = null;
+
+async function getRedisClient(): Promise<RedisClient> {
+  if (!redisUrl) {
+    throw new Error('REDIS_URL is not configured');
   }
 
-  // Local fallback
-  try {
-    const data = await fs.readFile(DB_PATH, 'utf-8');
-    return JSON.parse(data) as DatabaseSchema;
-  } catch (error: unknown) {
-    // If file doesn't exist, initialize it
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
-      const initialData: DatabaseSchema = { donations: [] };
-      await writeDb(initialData);
-      return initialData;
-    }
-    console.error('Error reading database file:', error);
-    return { donations: [] };
+  if (redisClient?.isOpen) {
+    return redisClient;
   }
+
+  if (!redisConnectPromise) {
+    redisClient = createClient({ url: redisUrl });
+    redisClient.on('error', (error) => {
+      console.error('Redis client error:', error);
+    });
+    redisConnectPromise = redisClient.connect().then(() => redisClient as RedisClient);
+  }
+
+  return redisConnectPromise;
 }
 
-// Helper to write to the database
-async function writeDb(data: DatabaseSchema): Promise<void> {
-  if (restUrl && restToken) {
-    try {
-      const response = await fetch(`${restUrl}/set/genius_king_donations`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${restToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(JSON.stringify(data)), // Upstash REST API expects a JSON-string value
-      });
-      
-      if (!response.ok) {
-        console.error('Vercel KV REST SET returned status:', response.status);
-      }
-      return;
-    } catch (error) {
-      console.error('Error writing to Vercel KV REST:', error);
-      return;
-    }
+async function readDb(): Promise<DatabaseSchema> {
+  const client = await getRedisClient();
+  const rawData = await client.get(DB_KEY);
+
+  if (!rawData) {
+    return { donations: [] };
   }
 
-  // Local fallback
-  try {
-    await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
-  } catch (error) {
-    console.error('Error writing to database file:', error);
-  }
+  return JSON.parse(rawData) as DatabaseSchema;
+}
+
+async function writeDb(data: DatabaseSchema): Promise<void> {
+  const client = await getRedisClient();
+  await client.set(DB_KEY, JSON.stringify(data));
 }
 
 // Get all completed donations, sorted by date (newest first)
@@ -107,24 +71,24 @@ export async function getCompletedDonations(): Promise<Donation[]> {
 // Get donation statistics
 export async function getDonationStats() {
   const completed = await getCompletedDonations();
-  
+
   const totalRaised = completed.reduce((sum, d) => sum + d.amount, 0);
   const totalDonors = completed.length;
-  
+
   let topDonor: { name: string; amount: number } | null = null;
   if (completed.length > 0) {
     const sortedByAmount = [...completed].sort((a, b) => b.amount - a.amount);
     const top = sortedByAmount[0];
     topDonor = {
       name: top.is_anonymous ? 'ผู้สนับสนุนนิรนาม' : top.donor_name,
-      amount: top.amount
+      amount: top.amount,
     };
   }
-  
+
   return {
     totalRaised,
     totalDonors,
-    topDonor
+    topDonor,
   };
 }
 
@@ -134,9 +98,9 @@ export async function createPendingDonation(donation: Omit<Donation, 'status' | 
   const newDonation: Donation = {
     ...donation,
     status: 'pending',
-    created_at: new Date().toISOString()
+    created_at: new Date().toISOString(),
   };
-  
+
   db.donations.push(newDonation);
   await writeDb(db);
   return newDonation;
@@ -146,13 +110,13 @@ export async function createPendingDonation(donation: Omit<Donation, 'status' | 
 export async function completeDonation(stripeSessionId: string): Promise<Donation | null> {
   const db = await readDb();
   const index = db.donations.findIndex((d) => d.stripe_session_id === stripeSessionId);
-  
+
   if (index !== -1) {
     db.donations[index].status = 'completed';
     await writeDb(db);
     return db.donations[index];
   }
-  
+
   return null;
 }
 

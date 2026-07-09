@@ -1,10 +1,26 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const fs = require('fs').promises;
-const path = require('path');
 const crypto = require('crypto');
+const { createClient } = require('redis');
 
-// Resolve path to the database file
-const DB_PATH = path.resolve(__dirname, '../donations.json');
+const DB_KEY = 'genius_king_donations';
+let redisClient = null;
+
+async function getRedisClient() {
+  if (!process.env.REDIS_URL) {
+    throw new Error('REDIS_URL is not configured');
+  }
+
+  if (redisClient?.isOpen) {
+    return redisClient;
+  }
+
+  redisClient = createClient({ url: process.env.REDIS_URL });
+  redisClient.on('error', (error) => {
+    console.error('[Redis] Client error:', error);
+  });
+  await redisClient.connect();
+  return redisClient;
+}
 
 // Configuration
 const CONFIG = {
@@ -43,19 +59,18 @@ const MESSAGES = [
   "ฟังแล้วมีสมาธิและปรับพลังงานภายในตัวเราให้คิดบวกขึ้นเยอะเลย ขอบคุณมากค่ะ"
 ];
 
-// Helper to write completed donation to donations.json
+// Helper to write completed donation to Redis
 async function insertFakeDonation(donation) {
   try {
+    const client = await getRedisClient();
     let db = { donations: [] };
-    try {
-      const fileData = await fs.readFile(DB_PATH, 'utf-8');
+    const fileData = await client.get(DB_KEY);
+    if (fileData) {
       db = JSON.parse(fileData);
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
     }
 
     db.donations.push(donation);
-    await fs.writeFile(DB_PATH, JSON.stringify(db, null, 2), 'utf-8');
+    await client.set(DB_KEY, JSON.stringify(db));
     console.log(`[Success] Inserted fake donation: ${donation.donor_name} - ฿${donation.amount} ("${donation.message}")`);
   } catch (error) {
     console.error('[Error] Failed to insert fake donation:', error);
@@ -176,7 +191,7 @@ async function main() {
   console.log(" The Genius King - Fake Donation Generator");
   console.log("=========================================");
   console.log(`Mode: ${isTestMode ? 'FAST TESTING' : 'NORMAL PRODUCTION'}`);
-  console.log(`Database Path: ${DB_PATH}`);
+  console.log(`Redis Key: ${DB_KEY}`);
   
   if (process.env.GEMINI_API_KEY) {
     console.log("Status: Gemini API Dynamic Generation Active");

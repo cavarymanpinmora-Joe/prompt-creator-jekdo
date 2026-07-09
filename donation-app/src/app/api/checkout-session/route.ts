@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createPendingDonation, getDonationBySessionId, completeDonation } from '@/lib/db';
+import { createPendingDonation, getDonationBySessionId, completeDonation, type Donation } from '@/lib/db';
 import crypto from 'crypto';
 import Stripe from 'stripe';
 
@@ -8,6 +8,30 @@ let stripe: Stripe | null = null;
 
 if (stripeSecretKey) {
   stripe = new Stripe(stripeSecretKey);
+}
+
+function truncateMetadataValue(value: string, maxLength = 450) {
+  return value.length > maxLength ? value.slice(0, maxLength) : value;
+}
+
+function donationFromStripeSession(session: Stripe.Checkout.Session): Donation {
+  const metadata = session.metadata || {};
+  const metadataAmount = metadata.amount ? Number(metadata.amount) : NaN;
+  const amount = Number.isFinite(metadataAmount)
+    ? metadataAmount
+    : (session.amount_total || 0) / 100;
+
+  return {
+    id: metadata.donation_id || crypto.randomUUID(),
+    donor_name: metadata.donor_name || 'Anonymous',
+    amount,
+    message: metadata.message || '',
+    avatar_url: metadata.avatar_url || '',
+    is_anonymous: metadata.is_anonymous === 'true',
+    status: session.payment_status === 'paid' ? 'completed' : 'pending',
+    stripe_session_id: session.id,
+    created_at: session.created ? new Date(session.created * 1000).toISOString() : new Date().toISOString(),
+  };
 }
 
 export async function GET(req: NextRequest) {
@@ -21,13 +45,38 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const donation = await getDonationBySessionId(sessionId);
+    let donation: Donation | null = null;
+    try {
+      donation = await getDonationBySessionId(sessionId);
+    } catch (storageError) {
+      console.error('Donation lookup failed; continuing with Stripe session retrieval:', storageError);
+    }
 
     if (!donation) {
-      return NextResponse.json(
-        { success: false, error: 'Session not found' },
-        { status: 404 }
-      );
+      if (stripe && !sessionId.startsWith('mock_')) {
+        try {
+          const session = await stripe.checkout.sessions.retrieve(sessionId);
+          donation = donationFromStripeSession(session);
+
+          if (session.payment_status === 'paid') {
+            try {
+              await createPendingDonation(donation);
+              await completeDonation(sessionId);
+            } catch (storageError) {
+              console.error('Unable to persist Stripe donation after retrieval:', storageError);
+            }
+          }
+        } catch (stripeErr) {
+          console.error('Failed to retrieve Stripe session:', stripeErr);
+        }
+      }
+
+      if (!donation) {
+        return NextResponse.json(
+          { success: false, error: 'Session not found' },
+          { status: 404 }
+        );
+      }
     }
 
     // Auto-verify with Stripe on success redirection
@@ -35,7 +84,11 @@ export async function GET(req: NextRequest) {
       try {
         const session = await stripe.checkout.sessions.retrieve(sessionId);
         if (session.payment_status === 'paid') {
-          await completeDonation(sessionId);
+          try {
+            await completeDonation(sessionId);
+          } catch (storageError) {
+            console.error('Unable to mark donation as completed in storage:', storageError);
+          }
           donation.status = 'completed';
         }
       } catch (stripeErr) {
@@ -93,19 +146,28 @@ export async function POST(req: NextRequest) {
           cancel_url: `${origin}/`,
           metadata: {
             donation_id: donationId,
+            donor_name: truncateMetadataValue(donor_name),
+            amount: String(amount),
+            message: truncateMetadataValue(message || ''),
+            avatar_url: '',
+            is_anonymous: String(!!is_anonymous),
           },
         });
 
         // Save pending donation
-        await createPendingDonation({
-          id: donationId,
-          donor_name,
-          amount,
-          message: message || '',
-          avatar_url: avatar_url || '',
-          is_anonymous: !!is_anonymous,
-          stripe_session_id: session.id,
-        });
+        try {
+          await createPendingDonation({
+            id: donationId,
+            donor_name,
+            amount,
+            message: message || '',
+            avatar_url: avatar_url || '',
+            is_anonymous: !!is_anonymous,
+            stripe_session_id: session.id,
+          });
+        } catch (storageError) {
+          console.error('Unable to save pending donation; continuing to Stripe checkout:', storageError);
+        }
 
         return NextResponse.json({
           success: true,
@@ -121,15 +183,23 @@ export async function POST(req: NextRequest) {
     // 2. Mock Flow (If Stripe is not configured or fails)
     const mockSessionId = `mock_sess_${crypto.randomBytes(16).toString('hex')}`;
     
-    await createPendingDonation({
-      id: donationId,
-      donor_name,
-      amount,
-      message: message || '',
-      avatar_url: avatar_url || '',
-      is_anonymous: !!is_anonymous,
-      stripe_session_id: mockSessionId,
-    });
+    try {
+      await createPendingDonation({
+        id: donationId,
+        donor_name,
+        amount,
+        message: message || '',
+        avatar_url: avatar_url || '',
+        is_anonymous: !!is_anonymous,
+        stripe_session_id: mockSessionId,
+      });
+    } catch (storageError) {
+      console.error('Unable to save mock pending donation:', storageError);
+      return NextResponse.json(
+        { success: false, error: 'Storage is not available for mock checkout' },
+        { status: 503 }
+      );
+    }
 
     const mockCheckoutUrl = `/checkout/mock?session_id=${mockSessionId}`;
 

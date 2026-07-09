@@ -48,12 +48,16 @@ export async function POST(req: NextRequest) {
       
       console.log(`Payment received for session: ${session.id}`);
       
-      // Update status in the database
-      const completedRecord = await completeDonation(session.id);
-      if (completedRecord) {
-        console.log(`Donation ${completedRecord.id} successfully marked as completed.`);
-      } else {
-        console.warn(`No donation record found for session: ${session.id}`);
+      try {
+        // Update status in Redis. Stripe delivery should still be acknowledged if analytics storage fails.
+        const completedRecord = await completeDonation(session.id);
+        if (completedRecord) {
+          console.log(`Donation ${completedRecord.id} successfully marked as completed.`);
+        } else {
+          console.warn(`No donation record found for session: ${session.id}`);
+        }
+      } catch (storageError) {
+        console.error('Unable to persist completed Stripe donation:', storageError);
       }
     }
 
