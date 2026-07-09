@@ -7,9 +7,7 @@ const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 let stripe: Stripe | null = null;
 
 if (stripeSecretKey) {
-  stripe = new Stripe(stripeSecretKey, {
-    apiVersion: '2024-12-18.accredited' as any, // fallback or omit
-  });
+  stripe = new Stripe(stripeSecretKey);
 }
 
 export async function GET(req: NextRequest) {
@@ -114,7 +112,7 @@ export async function POST(req: NextRequest) {
           url: session.url,
           stripe_active: true,
         });
-      } catch (stripeError: any) {
+      } catch (stripeError: unknown) {
         console.error('Stripe Session Creation Error:', stripeError);
         // Fallback to mock session if Stripe fails to initialize properly
       }

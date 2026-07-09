@@ -6,12 +6,9 @@ import {
   Heart, 
   Users, 
   Trophy, 
-  Target, 
   Camera, 
   ArrowRight, 
-  Check, 
   EyeOff, 
-  Globe, 
   MessageSquare,
   Sparkles,
   Lock,
@@ -27,6 +24,16 @@ const CREATOR_INFO = {
 
 const PRESETS = [99, 199, 499, 999, 1999, 4999];
 
+interface DonationCard {
+  id: string;
+  donor_name: string;
+  amount: number;
+  message?: string;
+  avatar_url?: string;
+  is_anonymous: boolean;
+  created_at: string;
+}
+
 export default function Home() {
   // Stats state
   const [stats, setStats] = useState({
@@ -34,7 +41,7 @@ export default function Home() {
     totalDonors: 0,
     topDonor: null as { name: string; amount: number } | null
   });
-  const [donations, setDonations] = useState<any[]>([]);
+  const [donations, setDonations] = useState<DonationCard[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Form states
@@ -64,10 +71,17 @@ export default function Home() {
   };
 
   useEffect(() => {
-    fetchStatsAndDonations();
+    const runFetch = () => {
+      void fetchStatsAndDonations();
+    };
+
+    const initialFetch = window.setTimeout(runFetch, 0);
     // Poll updates every 6 seconds
-    const interval = setInterval(fetchStatsAndDonations, 6000);
-    return () => clearInterval(interval);
+    const interval = window.setInterval(runFetch, 6000);
+    return () => {
+      window.clearTimeout(initialFetch);
+      window.clearInterval(interval);
+    };
   }, []);
 
   // Determine current selected amount
@@ -510,7 +524,7 @@ export default function Home() {
                   <div className="mt-4 pt-3 border-t border-white/5 flex gap-2">
                     <MessageSquare className="w-4 h-4 text-yellow-500/50 shrink-0 mt-0.5" />
                     <p className="text-sm font-medium text-gray-300 italic">
-                      "{message.trim()}"
+                      &ldquo;{message.trim()}&rdquo;
                     </p>
                   </div>
                 )}
@@ -586,7 +600,7 @@ export default function Home() {
                           <div className="mt-4 pt-3 border-t border-white/5 flex gap-2">
                             <MessageSquare className="w-4 h-4 text-yellow-500/50 shrink-0 mt-0.5" />
                             <p className="text-sm font-medium text-gray-300 italic">
-                              "{d.message}"
+                              &ldquo;{d.message}&rdquo;
                             </p>
                           </div>
                         )}

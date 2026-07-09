@@ -53,9 +53,9 @@ async function readDb(): Promise<DatabaseSchema> {
   try {
     const data = await fs.readFile(DB_PATH, 'utf-8');
     return JSON.parse(data) as DatabaseSchema;
-  } catch (error: any) {
+  } catch (error: unknown) {
     // If file doesn't exist, initialize it
-    if (error.code === 'ENOENT') {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
       const initialData: DatabaseSchema = { donations: [] };
       await writeDb(initialData);
       return initialData;

@@ -6,13 +6,21 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { CheckCircle2, Heart, ArrowRight, Loader2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
+interface DonationDetails {
+  donor_name: string;
+  amount: number;
+  message?: string;
+  is_anonymous: boolean;
+  status: 'pending' | 'completed' | 'failed';
+}
+
 function SuccessPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const sessionId = searchParams.get('session_id');
 
   const [loading, setLoading] = useState<boolean>(true);
-  const [donation, setDonation] = useState<any>(null);
+  const [donation, setDonation] = useState<DonationDetails | null>(null);
   const [error, setError] = useState<string>('');
 
   useEffect(() => {
@@ -149,7 +157,7 @@ function SuccessPageContent() {
             <div className="mt-3 pt-3 border-t border-white/5">
               <span className="text-xs text-gray-500 block mb-1">ข้อความสนับสนุน</span>
               <p className="text-sm font-medium text-gray-300 italic">
-                "{donation.message}"
+                &ldquo;{donation.message}&rdquo;
               </p>
             </div>
           )}

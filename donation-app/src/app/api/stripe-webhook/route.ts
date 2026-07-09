@@ -6,9 +6,7 @@ const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
 const stripe = stripeSecretKey
-  ? new Stripe(stripeSecretKey, {
-      apiVersion: '2024-12-18.accredited' as any,
-    })
+  ? new Stripe(stripeSecretKey)
   : null;
 
 export async function POST(req: NextRequest) {
@@ -35,8 +33,9 @@ export async function POST(req: NextRequest) {
 
     try {
       event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
-    } catch (err: any) {
-      console.error('Webhook signature verification failed:', err.message);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown webhook error';
+      console.error('Webhook signature verification failed:', message);
       return NextResponse.json(
         { success: false, error: 'Webhook signature verification failed' },
         { status: 400 }

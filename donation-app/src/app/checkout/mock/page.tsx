@@ -26,8 +26,6 @@ function MockCheckoutContent() {
   // Fetch pending donation details (from the list of all donations)
   useEffect(() => {
     if (!sessionId) {
-      setError('ไม่พบรหัสเซสชันสำหรับการชำระเงิน');
-      setLoading(false);
       return;
     }
 
@@ -101,6 +99,23 @@ function MockCheckoutContent() {
     }
   };
 
+  if (!sessionId) {
+    return (
+      <div className="min-h-screen bg-[#0d0e12] flex items-center justify-center text-white font-sans p-6">
+        <div className="bg-[#161821]/80 backdrop-blur-md border border-red-500/30 rounded-2xl p-8 max-w-md w-full text-center shadow-xl">
+          <h2 className="text-2xl font-bold text-red-500 mb-4">เกิดข้อผิดพลาด</h2>
+          <p className="text-gray-300 mb-6">ไม่พบรหัสเซสชันสำหรับการชำระเงิน</p>
+          <button
+            onClick={() => router.push('/')}
+            className="w-full py-3 bg-gray-800 hover:bg-gray-700 text-white rounded-xl font-semibold transition"
+          >
+            กลับสู่หน้าหลัก
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0d0e12] flex items-center justify-center text-white font-sans">
@@ -165,7 +180,7 @@ function MockCheckoutContent() {
               {message && (
                 <div className="flex justify-between text-sm items-start gap-4">
                   <span className="text-gray-400 shrink-0">ข้อความ</span>
-                  <span className="font-medium text-gray-300 text-right italic">"{message}"</span>
+                  <span className="font-medium text-gray-300 text-right italic">&ldquo;{message}&rdquo;</span>
                 </div>
               )}
             </div>
